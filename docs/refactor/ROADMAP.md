@@ -3603,6 +3603,14 @@ merged first) adds `tests/db/dictionary-ingest-packs-routes.db.test.ts`; then W9
 - Verify: as W9-07a; no allowlist entry left for the files this wave claimed.
 - Rollback: `REVERT`.
 
+Roadmap correction (W9-07c): the "Characterized earlier" line of W9-07a was not true for this wave either. W3-10 pinned
+only the refusals of `POST /api/prompts`; the answers of `GET /api/knowledge/wiki-runs`, `GET
+/api/knowledge/wiki-runs/[id]`, `GET /api/prompts` and a successful `POST /api/prompts` had no byte-level test. The wave
+runs as two PRs: **W9-07c-char** (tests only, merged first) adds `tests/db/knowledge-prompts-routes.db.test.ts`; then
+W9-07c as written above. The "remainder" is empty: these three routes were the only `app/api` entries of the allowlist
+outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/dashboard/page.tsx`, `app/packs/page.tsx`,
+`app/page.tsx`, `contracts/workspace.ts` and `lib/api-response.ts`, which no W9-07 wave claims.
+
 ### W9-08 Boundary lint to error, approved-literal and ratchet floors
 - Type: ops; Size: ~100; Deps: W9-04c (and any `W9-04d`...), W9-07a, W9-07b, W9-07c; Parallel: no; OWNER-NOTIFY: no
 - Goal: SPEC G5 rules at error level with an empty allowlist; `status: 'approved'` allowed only in

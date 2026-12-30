@@ -1,0 +1,4535 @@
+{
+  "wave": "W9-07c",
+  "cases": {
+    "GET wiki-runs limit out of range": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "path": [],
+              "code": "too_small",
+              "message": "Too small: expected number to be >=1"
+            }
+          ]
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-runs non-numeric limit": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "path": [],
+              "code": "invalid_type",
+              "message": "Invalid input: expected number, received NaN"
+            }
+          ]
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-runs empty database": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [],
+          "groups": [],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 0,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 0,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": null,
+            "latestLocalDumpTimestamp": null,
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": null,
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [],
+            "currentCoverage": [],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs default groups": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 80,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api"
+              },
+              "createdAt": "2026-01-02T03:12:05.000Z",
+              "updatedAt": "2026-01-02T03:12:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 70,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api_fanon",
+                "dumpTimestamp": "<time>",
+                "coverageStatus": "delta"
+              },
+              "createdAt": "2026-01-02T03:11:05.000Z",
+              "updatedAt": "2026-01-02T03:11:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+              "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 60,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": true,
+              "summary": {
+                "since": "b",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "coverageStatus": "delta",
+                "namespaceScope": "main"
+              },
+              "createdAt": "2026-01-02T03:10:05.000Z",
+              "updatedAt": "2026-01-02T03:10:06.000Z",
+              "badge": "Needs Embed",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": true,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "pageCount": 7,
+                "sourceLabel": "local_xml_dump",
+                "dumpTimestamp": "<time>"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 20,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "full",
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 90
+              },
+              "createdAt": "2026-01-02T03:06:05.000Z",
+              "updatedAt": "2026-01-02T03:06:06.000Z",
+              "badge": "Legacy",
+              "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 100,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {},
+              "createdAt": "2026-01-02T03:14:05.000Z",
+              "updatedAt": "2026-01-02T03:14:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "mode": "merge_mark_missing",
+              "receivedCount": 0,
+              "processedCount": 90,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 6,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "other",
+                "coverageStatus": "limited"
+              },
+              "createdAt": "2026-01-02T03:13:05.000Z",
+              "updatedAt": "2026-01-02T03:13:06.000Z",
+              "badge": "Limited",
+              "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+              "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 80,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api"
+                },
+                "createdAt": "2026-01-02T03:12:05.000Z",
+                "updatedAt": "2026-01-02T03:12:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000008"
+              ],
+              "minCreatedAt": "2026-01-02T03:12:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:12:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "namespaceScope": "fanon",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 70,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api_fanon",
+                  "dumpTimestamp": "<time>",
+                  "coverageStatus": "delta"
+                },
+                "createdAt": "2026-01-02T03:11:05.000Z",
+                "updatedAt": "2026-01-02T03:11:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+                "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000007"
+              ],
+              "minCreatedAt": "2026-01-02T03:11:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:11:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000006",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 60,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": true,
+                "summary": {
+                  "since": "b",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main"
+                },
+                "createdAt": "2026-01-02T03:10:05.000Z",
+                "updatedAt": "2026-01-02T03:10:06.000Z",
+                "badge": "Needs Embed",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": true,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000006"
+              ],
+              "minCreatedAt": "2026-01-02T03:10:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:10:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "pageCount": 7,
+                  "sourceLabel": "local_xml_dump",
+                  "dumpTimestamp": "<time>"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000002",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 20,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "full",
+                  "sourceLabel": "sims_fandom_api",
+                  "maxRevisionId": 90
+                },
+                "createdAt": "2026-01-02T03:06:05.000Z",
+                "updatedAt": "2026-01-02T03:06:06.000Z",
+                "badge": "Legacy",
+                "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "bucket": "api_full",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000002"
+              ],
+              "minCreatedAt": "2026-01-02T03:06:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:06:05.000Z",
+              "latestRevisionId": 90,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000010",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 100,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {},
+                "createdAt": "2026-01-02T03:14:05.000Z",
+                "updatedAt": "2026-01-02T03:14:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000010"
+              ],
+              "minCreatedAt": "2026-01-02T03:14:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:14:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "mode": "merge_mark_missing",
+                "receivedCount": 0,
+                "processedCount": 90,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 6,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "other",
+                  "coverageStatus": "limited"
+                },
+                "createdAt": "2026-01-02T03:13:05.000Z",
+                "updatedAt": "2026-01-02T03:13:06.000Z",
+                "badge": "Limited",
+                "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+                "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000009"
+              ],
+              "minCreatedAt": "2026-01-02T03:13:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:13:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 10,
+            "activeTuningRows": 1,
+            "pendingWikiEmbeddings": 9,
+            "pendingTuningEmbeddings": 1,
+            "latestWikiRevisionTimestamp": "2026-01-02 05:04:05+00",
+            "latestLocalDumpTimestamp": "<time>",
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": "2026-01-02 05:04:05+00",
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "sims_fandom_api",
+                "sourceConfidence": "api_current",
+                "namespaceScope": "main",
+                "rows": 4
+              },
+              {
+                "sourceLabel": "local_xml_dump",
+                "sourceConfidence": "dump_fallback",
+                "namespaceScope": "unknown",
+                "rows": 3
+              },
+              {
+                "sourceLabel": "sims_fandom_api_fanon",
+                "sourceConfidence": "fanon_reference",
+                "namespaceScope": "fanon",
+                "rows": 2
+              },
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 1
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "api_current",
+                "rows": 4
+              },
+              {
+                "sourceConfidence": "dump_fallback",
+                "rows": 3
+              },
+              {
+                "sourceConfidence": "fanon_reference",
+                "rows": 2
+              },
+              {
+                "sourceConfidence": "unknown",
+                "rows": 1
+              }
+            ],
+            "sourceObservationCoverage": [
+              {
+                "sourceLabel": "sims_fandom_api",
+                "coverageState": "observed",
+                "rows": 3
+              },
+              {
+                "sourceLabel": "sims_fandom_api",
+                "coverageState": "incomplete_source",
+                "rows": 2
+              },
+              {
+                "sourceLabel": "local_xml_dump",
+                "coverageState": "observed",
+                "rows": 1
+              }
+            ]
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs limit cuts the groups": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 80,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api"
+              },
+              "createdAt": "2026-01-02T03:12:05.000Z",
+              "updatedAt": "2026-01-02T03:12:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 70,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api_fanon",
+                "dumpTimestamp": "<time>",
+                "coverageStatus": "delta"
+              },
+              "createdAt": "2026-01-02T03:11:05.000Z",
+              "updatedAt": "2026-01-02T03:11:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+              "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 80,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api"
+                },
+                "createdAt": "2026-01-02T03:12:05.000Z",
+                "updatedAt": "2026-01-02T03:12:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000008"
+              ],
+              "minCreatedAt": "2026-01-02T03:12:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:12:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "namespaceScope": "fanon",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 70,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api_fanon",
+                  "dumpTimestamp": "<time>",
+                  "coverageStatus": "delta"
+                },
+                "createdAt": "2026-01-02T03:11:05.000Z",
+                "updatedAt": "2026-01-02T03:11:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+                "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000007"
+              ],
+              "minCreatedAt": "2026-01-02T03:11:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:11:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 0,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 0,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": null,
+            "latestLocalDumpTimestamp": "<time>",
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": null,
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [],
+            "currentCoverage": [],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs with superseded runs": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 100,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {},
+              "createdAt": "2026-01-02T03:14:05.000Z",
+              "updatedAt": "2026-01-02T03:14:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "mode": "merge_mark_missing",
+              "receivedCount": 0,
+              "processedCount": 90,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 6,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "other",
+                "coverageStatus": "limited"
+              },
+              "createdAt": "2026-01-02T03:13:05.000Z",
+              "updatedAt": "2026-01-02T03:13:06.000Z",
+              "badge": "Limited",
+              "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+              "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 80,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api"
+              },
+              "createdAt": "2026-01-02T03:12:05.000Z",
+              "updatedAt": "2026-01-02T03:12:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 70,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api_fanon",
+                "dumpTimestamp": "<time>",
+                "coverageStatus": "delta"
+              },
+              "createdAt": "2026-01-02T03:11:05.000Z",
+              "updatedAt": "2026-01-02T03:11:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+              "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 60,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": true,
+              "summary": {
+                "since": "b",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "coverageStatus": "delta",
+                "namespaceScope": "main"
+              },
+              "createdAt": "2026-01-02T03:10:05.000Z",
+              "updatedAt": "2026-01-02T03:10:06.000Z",
+              "badge": "Needs Embed",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": true,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "mode": "merge",
+              "receivedCount": 4,
+              "processedCount": 50,
+              "insertedCount": 3,
+              "changedCount": 2,
+              "unchangedCount": 1,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "since": "a",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 101,
+                "coverageStatus": "delta",
+                "namespaceScope": "main",
+                "maxRevisionTimestamp": "2026-01-02T03:04:07Z"
+              },
+              "createdAt": "2026-01-02T03:09:05.000Z",
+              "updatedAt": "2026-01-02T03:09:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|101|2026-01-02T03:04:07Z",
+              "displayGroupKey": "sims_fandom_api|delta|main|a|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 40,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "since": "a",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 100,
+                "coverageStatus": "delta",
+                "namespaceScope": "main",
+                "maxRevisionTimestamp": "2026-01-02T03:04:06Z"
+              },
+              "createdAt": "2026-01-02T03:08:05.000Z",
+              "updatedAt": "2026-01-02T03:08:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|100|2026-01-02T03:04:06Z",
+              "displayGroupKey": "sims_fandom_api|delta|main|a|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000003",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 30,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "full",
+                "sourceLabel": "sims_fandom_api",
+                "supersededBy": "00000000-0000-4000-8000-000000000002",
+                "coverageStatus": "complete"
+              },
+              "createdAt": "2026-01-02T03:07:05.000Z",
+              "updatedAt": "2026-01-02T03:07:06.000Z",
+              "badge": "Superseded",
+              "fingerprint": "sims_fandom_api|full|main|n/a|30|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|full|main|n/a|30|n/a|n/a",
+              "bucket": "api_full",
+              "needsEmbed": false,
+              "supersededBy": "00000000-0000-4000-8000-000000000002"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 20,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "full",
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 90
+              },
+              "createdAt": "2026-01-02T03:06:05.000Z",
+              "updatedAt": "2026-01-02T03:06:06.000Z",
+              "badge": "Legacy",
+              "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "pageCount": 7,
+                "sourceLabel": "local_xml_dump",
+                "dumpTimestamp": "<time>"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000010",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 100,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {},
+                "createdAt": "2026-01-02T03:14:05.000Z",
+                "updatedAt": "2026-01-02T03:14:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000010"
+              ],
+              "minCreatedAt": "2026-01-02T03:14:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:14:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "mode": "merge_mark_missing",
+                "receivedCount": 0,
+                "processedCount": 90,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 6,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "other",
+                  "coverageStatus": "limited"
+                },
+                "createdAt": "2026-01-02T03:13:05.000Z",
+                "updatedAt": "2026-01-02T03:13:06.000Z",
+                "badge": "Limited",
+                "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+                "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000009"
+              ],
+              "minCreatedAt": "2026-01-02T03:13:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:13:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 80,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api"
+                },
+                "createdAt": "2026-01-02T03:12:05.000Z",
+                "updatedAt": "2026-01-02T03:12:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000008"
+              ],
+              "minCreatedAt": "2026-01-02T03:12:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:12:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "namespaceScope": "fanon",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 70,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api_fanon",
+                  "dumpTimestamp": "<time>",
+                  "coverageStatus": "delta"
+                },
+                "createdAt": "2026-01-02T03:11:05.000Z",
+                "updatedAt": "2026-01-02T03:11:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+                "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000007"
+              ],
+              "minCreatedAt": "2026-01-02T03:11:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:11:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000006",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 60,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": true,
+                "summary": {
+                  "since": "b",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main"
+                },
+                "createdAt": "2026-01-02T03:10:05.000Z",
+                "updatedAt": "2026-01-02T03:10:06.000Z",
+                "badge": "Needs Embed",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": true,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000006"
+              ],
+              "minCreatedAt": "2026-01-02T03:10:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:10:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|a|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "mode": "merge",
+                "receivedCount": 4,
+                "processedCount": 50,
+                "insertedCount": 3,
+                "changedCount": 2,
+                "unchangedCount": 1,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "since": "a",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "maxRevisionId": 101,
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main",
+                  "maxRevisionTimestamp": "2026-01-02T03:04:07Z"
+                },
+                "createdAt": "2026-01-02T03:09:05.000Z",
+                "updatedAt": "2026-01-02T03:09:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|101|2026-01-02T03:04:07Z",
+                "displayGroupKey": "sims_fandom_api|delta|main|a|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 2,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000005",
+                "00000000-0000-4000-8000-000000000004"
+              ],
+              "minCreatedAt": "2026-01-02T03:08:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:09:05.000Z",
+              "latestRevisionId": 101,
+              "latestRevisionTimestamp": "2026-01-02T03:04:07Z"
+            },
+            {
+              "key": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000002",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 20,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "full",
+                  "sourceLabel": "sims_fandom_api",
+                  "maxRevisionId": 90
+                },
+                "createdAt": "2026-01-02T03:06:05.000Z",
+                "updatedAt": "2026-01-02T03:06:06.000Z",
+                "badge": "Legacy",
+                "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "bucket": "api_full",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000002"
+              ],
+              "minCreatedAt": "2026-01-02T03:06:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:06:05.000Z",
+              "latestRevisionId": 90,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "pageCount": 7,
+                  "sourceLabel": "local_xml_dump",
+                  "dumpTimestamp": "<time>"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 0,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 0,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": null,
+            "latestLocalDumpTimestamp": "<time>",
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": null,
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [],
+            "currentCoverage": [],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs with superseded runs and a limit": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 100,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {},
+              "createdAt": "2026-01-02T03:14:05.000Z",
+              "updatedAt": "2026-01-02T03:14:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "mode": "merge_mark_missing",
+              "receivedCount": 0,
+              "processedCount": 90,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 6,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "other",
+                "coverageStatus": "limited"
+              },
+              "createdAt": "2026-01-02T03:13:05.000Z",
+              "updatedAt": "2026-01-02T03:13:06.000Z",
+              "badge": "Limited",
+              "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+              "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 80,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api"
+              },
+              "createdAt": "2026-01-02T03:12:05.000Z",
+              "updatedAt": "2026-01-02T03:12:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 70,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api_fanon",
+                "dumpTimestamp": "<time>",
+                "coverageStatus": "delta"
+              },
+              "createdAt": "2026-01-02T03:11:05.000Z",
+              "updatedAt": "2026-01-02T03:11:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+              "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 60,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": true,
+              "summary": {
+                "since": "b",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "coverageStatus": "delta",
+                "namespaceScope": "main"
+              },
+              "createdAt": "2026-01-02T03:10:05.000Z",
+              "updatedAt": "2026-01-02T03:10:06.000Z",
+              "badge": "Needs Embed",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": true,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "mode": "merge",
+              "receivedCount": 4,
+              "processedCount": 50,
+              "insertedCount": 3,
+              "changedCount": 2,
+              "unchangedCount": 1,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "since": "a",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 101,
+                "coverageStatus": "delta",
+                "namespaceScope": "main",
+                "maxRevisionTimestamp": "2026-01-02T03:04:07Z"
+              },
+              "createdAt": "2026-01-02T03:09:05.000Z",
+              "updatedAt": "2026-01-02T03:09:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|101|2026-01-02T03:04:07Z",
+              "displayGroupKey": "sims_fandom_api|delta|main|a|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000004",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 40,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "since": "a",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 100,
+                "coverageStatus": "delta",
+                "namespaceScope": "main",
+                "maxRevisionTimestamp": "2026-01-02T03:04:06Z"
+              },
+              "createdAt": "2026-01-02T03:08:05.000Z",
+              "updatedAt": "2026-01-02T03:08:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|100|2026-01-02T03:04:06Z",
+              "displayGroupKey": "sims_fandom_api|delta|main|a|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000003",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 30,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "full",
+                "sourceLabel": "sims_fandom_api",
+                "supersededBy": "00000000-0000-4000-8000-000000000002",
+                "coverageStatus": "complete"
+              },
+              "createdAt": "2026-01-02T03:07:05.000Z",
+              "updatedAt": "2026-01-02T03:07:06.000Z",
+              "badge": "Superseded",
+              "fingerprint": "sims_fandom_api|full|main|n/a|30|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|full|main|n/a|30|n/a|n/a",
+              "bucket": "api_full",
+              "needsEmbed": false,
+              "supersededBy": "00000000-0000-4000-8000-000000000002"
+            }
+          ],
+          "groups": [
+            {
+              "key": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000010",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 100,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {},
+                "createdAt": "2026-01-02T03:14:05.000Z",
+                "updatedAt": "2026-01-02T03:14:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000010"
+              ],
+              "minCreatedAt": "2026-01-02T03:14:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:14:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "mode": "merge_mark_missing",
+                "receivedCount": 0,
+                "processedCount": 90,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 6,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "other",
+                  "coverageStatus": "limited"
+                },
+                "createdAt": "2026-01-02T03:13:05.000Z",
+                "updatedAt": "2026-01-02T03:13:06.000Z",
+                "badge": "Limited",
+                "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+                "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000009"
+              ],
+              "minCreatedAt": "2026-01-02T03:13:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:13:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 80,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api"
+                },
+                "createdAt": "2026-01-02T03:12:05.000Z",
+                "updatedAt": "2026-01-02T03:12:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000008"
+              ],
+              "minCreatedAt": "2026-01-02T03:12:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:12:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "namespaceScope": "fanon",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 70,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api_fanon",
+                  "dumpTimestamp": "<time>",
+                  "coverageStatus": "delta"
+                },
+                "createdAt": "2026-01-02T03:11:05.000Z",
+                "updatedAt": "2026-01-02T03:11:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+                "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000007"
+              ],
+              "minCreatedAt": "2026-01-02T03:11:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:11:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000006",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 60,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": true,
+                "summary": {
+                  "since": "b",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main"
+                },
+                "createdAt": "2026-01-02T03:10:05.000Z",
+                "updatedAt": "2026-01-02T03:10:06.000Z",
+                "badge": "Needs Embed",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": true,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000006"
+              ],
+              "minCreatedAt": "2026-01-02T03:10:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:10:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|a|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000005",
+                "mode": "merge",
+                "receivedCount": 4,
+                "processedCount": 50,
+                "insertedCount": 3,
+                "changedCount": 2,
+                "unchangedCount": 1,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "since": "a",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "maxRevisionId": 101,
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main",
+                  "maxRevisionTimestamp": "2026-01-02T03:04:07Z"
+                },
+                "createdAt": "2026-01-02T03:09:05.000Z",
+                "updatedAt": "2026-01-02T03:09:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|101|2026-01-02T03:04:07Z",
+                "displayGroupKey": "sims_fandom_api|delta|main|a|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 2,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000005",
+                "00000000-0000-4000-8000-000000000004"
+              ],
+              "minCreatedAt": "2026-01-02T03:08:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:09:05.000Z",
+              "latestRevisionId": 101,
+              "latestRevisionTimestamp": "2026-01-02T03:04:07Z"
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 0,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 0,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": null,
+            "latestLocalDumpTimestamp": "<time>",
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": null,
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [],
+            "currentCoverage": [],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs unknown includeSuperseded value means no": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 80,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api"
+              },
+              "createdAt": "2026-01-02T03:12:05.000Z",
+              "updatedAt": "2026-01-02T03:12:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 70,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api_fanon",
+                "dumpTimestamp": "<time>",
+                "coverageStatus": "delta"
+              },
+              "createdAt": "2026-01-02T03:11:05.000Z",
+              "updatedAt": "2026-01-02T03:11:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+              "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 60,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": true,
+              "summary": {
+                "since": "b",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "coverageStatus": "delta",
+                "namespaceScope": "main"
+              },
+              "createdAt": "2026-01-02T03:10:05.000Z",
+              "updatedAt": "2026-01-02T03:10:06.000Z",
+              "badge": "Needs Embed",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": true,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "pageCount": 7,
+                "sourceLabel": "local_xml_dump",
+                "dumpTimestamp": "<time>"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 20,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "full",
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 90
+              },
+              "createdAt": "2026-01-02T03:06:05.000Z",
+              "updatedAt": "2026-01-02T03:06:06.000Z",
+              "badge": "Legacy",
+              "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 100,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {},
+              "createdAt": "2026-01-02T03:14:05.000Z",
+              "updatedAt": "2026-01-02T03:14:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "mode": "merge_mark_missing",
+              "receivedCount": 0,
+              "processedCount": 90,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 6,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "other",
+                "coverageStatus": "limited"
+              },
+              "createdAt": "2026-01-02T03:13:05.000Z",
+              "updatedAt": "2026-01-02T03:13:06.000Z",
+              "badge": "Limited",
+              "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+              "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 80,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api"
+                },
+                "createdAt": "2026-01-02T03:12:05.000Z",
+                "updatedAt": "2026-01-02T03:12:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000008"
+              ],
+              "minCreatedAt": "2026-01-02T03:12:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:12:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "namespaceScope": "fanon",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 70,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api_fanon",
+                  "dumpTimestamp": "<time>",
+                  "coverageStatus": "delta"
+                },
+                "createdAt": "2026-01-02T03:11:05.000Z",
+                "updatedAt": "2026-01-02T03:11:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+                "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000007"
+              ],
+              "minCreatedAt": "2026-01-02T03:11:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:11:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000006",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 60,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": true,
+                "summary": {
+                  "since": "b",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main"
+                },
+                "createdAt": "2026-01-02T03:10:05.000Z",
+                "updatedAt": "2026-01-02T03:10:06.000Z",
+                "badge": "Needs Embed",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": true,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000006"
+              ],
+              "minCreatedAt": "2026-01-02T03:10:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:10:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "pageCount": 7,
+                  "sourceLabel": "local_xml_dump",
+                  "dumpTimestamp": "<time>"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000002",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 20,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "full",
+                  "sourceLabel": "sims_fandom_api",
+                  "maxRevisionId": 90
+                },
+                "createdAt": "2026-01-02T03:06:05.000Z",
+                "updatedAt": "2026-01-02T03:06:06.000Z",
+                "badge": "Legacy",
+                "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "bucket": "api_full",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000002"
+              ],
+              "minCreatedAt": "2026-01-02T03:06:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:06:05.000Z",
+              "latestRevisionId": 90,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000010",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 100,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {},
+                "createdAt": "2026-01-02T03:14:05.000Z",
+                "updatedAt": "2026-01-02T03:14:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000010"
+              ],
+              "minCreatedAt": "2026-01-02T03:14:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:14:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "mode": "merge_mark_missing",
+                "receivedCount": 0,
+                "processedCount": 90,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 6,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "other",
+                  "coverageStatus": "limited"
+                },
+                "createdAt": "2026-01-02T03:13:05.000Z",
+                "updatedAt": "2026-01-02T03:13:06.000Z",
+                "badge": "Limited",
+                "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+                "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000009"
+              ],
+              "minCreatedAt": "2026-01-02T03:13:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:13:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 0,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 0,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": null,
+            "latestLocalDumpTimestamp": "<time>",
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": null,
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [],
+            "currentCoverage": [],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs freshness up to date": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "local_xml_dump"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "displayGroupKey": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "local_xml_dump"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+                "displayGroupKey": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 10,
+            "activeTuningRows": 1,
+            "pendingWikiEmbeddings": 9,
+            "pendingTuningEmbeddings": 1,
+            "latestWikiRevisionTimestamp": "2026-01-02 03:04:05+00",
+            "latestLocalDumpTimestamp": null,
+            "wikiFreshness": {
+              "status": "up_to_date",
+              "latestDbRevisionTimestamp": "2026-01-02 03:04:05+00",
+              "latestRecentChangeTimestamp": "2026-01-02T03:04:05Z",
+              "latestRecentChangeTitle": "Page 1",
+              "latestRecentChangeRevisionId": 50,
+              "behindSeconds": 0,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": [
+                {
+                  "title": "Page 2",
+                  "apiRevisionId": 50,
+                  "apiTimestamp": "2026-01-02T03:09:05Z",
+                  "dbRevisionId": 50,
+                  "dbTimestamp": "2026-01-02 02:54:05+00",
+                  "sourceUrl": "https://sims.fandom.com/wiki/Page_2"
+                }
+              ]
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "sims_fandom_api",
+                "sourceConfidence": "api_current",
+                "namespaceScope": "main",
+                "rows": 4
+              },
+              {
+                "sourceLabel": "local_xml_dump",
+                "sourceConfidence": "dump_fallback",
+                "namespaceScope": "unknown",
+                "rows": 3
+              },
+              {
+                "sourceLabel": "sims_fandom_api_fanon",
+                "sourceConfidence": "fanon_reference",
+                "namespaceScope": "fanon",
+                "rows": 2
+              },
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 1
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "api_current",
+                "rows": 4
+              },
+              {
+                "sourceConfidence": "dump_fallback",
+                "rows": 3
+              },
+              {
+                "sourceConfidence": "fanon_reference",
+                "rows": 2
+              },
+              {
+                "sourceConfidence": "unknown",
+                "rows": 1
+              }
+            ],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs freshness five minutes behind": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "local_xml_dump"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "displayGroupKey": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "local_xml_dump"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+                "displayGroupKey": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 10,
+            "activeTuningRows": 1,
+            "pendingWikiEmbeddings": 9,
+            "pendingTuningEmbeddings": 1,
+            "latestWikiRevisionTimestamp": "2026-01-02 03:04:05+00",
+            "latestLocalDumpTimestamp": null,
+            "wikiFreshness": {
+              "status": "up_to_date",
+              "latestDbRevisionTimestamp": "2026-01-02 03:04:05+00",
+              "latestRecentChangeTimestamp": "2026-01-02T03:09:05Z",
+              "latestRecentChangeTitle": "Page 1",
+              "latestRecentChangeRevisionId": 50,
+              "behindSeconds": 300,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": [
+                {
+                  "title": "Page 1",
+                  "apiRevisionId": 50,
+                  "apiTimestamp": "2026-01-02T03:09:05Z",
+                  "dbRevisionId": 50,
+                  "dbTimestamp": "2026-01-02 03:04:05+00",
+                  "sourceUrl": "https://sims.fandom.com/wiki/Page_1"
+                }
+              ]
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "sims_fandom_api",
+                "sourceConfidence": "api_current",
+                "namespaceScope": "main",
+                "rows": 4
+              },
+              {
+                "sourceLabel": "local_xml_dump",
+                "sourceConfidence": "dump_fallback",
+                "namespaceScope": "unknown",
+                "rows": 3
+              },
+              {
+                "sourceLabel": "sims_fandom_api_fanon",
+                "sourceConfidence": "fanon_reference",
+                "namespaceScope": "fanon",
+                "rows": 2
+              },
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 1
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "api_current",
+                "rows": 4
+              },
+              {
+                "sourceConfidence": "dump_fallback",
+                "rows": 3
+              },
+              {
+                "sourceConfidence": "fanon_reference",
+                "rows": 2
+              },
+              {
+                "sourceConfidence": "unknown",
+                "rows": 1
+              }
+            ],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs freshness behind": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "local_xml_dump"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "displayGroupKey": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "local_xml_dump"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+                "displayGroupKey": "local_xml_dump|local|unknown|n/a|10|n/a|n/a",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 10,
+            "activeTuningRows": 1,
+            "pendingWikiEmbeddings": 9,
+            "pendingTuningEmbeddings": 1,
+            "latestWikiRevisionTimestamp": "2026-01-02 03:04:05+00",
+            "latestLocalDumpTimestamp": null,
+            "wikiFreshness": {
+              "status": "behind",
+              "latestDbRevisionTimestamp": "2026-01-02 03:04:05+00",
+              "latestRecentChangeTimestamp": "2026-01-02T03:09:06Z",
+              "latestRecentChangeTitle": "Page 1",
+              "latestRecentChangeRevisionId": 50,
+              "behindSeconds": 301,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": [
+                {
+                  "title": "Page 1",
+                  "apiRevisionId": 50,
+                  "apiTimestamp": "2026-01-02T03:09:06Z",
+                  "dbRevisionId": 50,
+                  "dbTimestamp": "2026-01-02 03:04:05+00",
+                  "sourceUrl": "https://sims.fandom.com/wiki/Page_1"
+                }
+              ]
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "sims_fandom_api",
+                "sourceConfidence": "api_current",
+                "namespaceScope": "main",
+                "rows": 4
+              },
+              {
+                "sourceLabel": "local_xml_dump",
+                "sourceConfidence": "dump_fallback",
+                "namespaceScope": "unknown",
+                "rows": 3
+              },
+              {
+                "sourceLabel": "sims_fandom_api_fanon",
+                "sourceConfidence": "fanon_reference",
+                "namespaceScope": "fanon",
+                "rows": 2
+              },
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 1
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "api_current",
+                "rows": 4
+              },
+              {
+                "sourceConfidence": "dump_fallback",
+                "rows": 3
+              },
+              {
+                "sourceConfidence": "fanon_reference",
+                "rows": 2
+              },
+              {
+                "sourceConfidence": "unknown",
+                "rows": 1
+              }
+            ],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs freshness needs a delta, with stale and other-namespace pages": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [
+            {
+              "id": "00000000-0000-4000-8000-000000000008",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 80,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api"
+              },
+              "createdAt": "2026-01-02T03:12:05.000Z",
+              "updatedAt": "2026-01-02T03:12:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 70,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "delta",
+                "sourceLabel": "sims_fandom_api_fanon",
+                "dumpTimestamp": "<time>",
+                "coverageStatus": "delta"
+              },
+              "createdAt": "2026-01-02T03:11:05.000Z",
+              "updatedAt": "2026-01-02T03:11:06.000Z",
+              "badge": "Delta",
+              "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+              "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 60,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": true,
+              "summary": {
+                "since": "b",
+                "apiMode": "delta",
+                "pageCount": 2,
+                "chunkCount": 5,
+                "sourceLabel": "sims_fandom_api",
+                "coverageStatus": "delta",
+                "namespaceScope": "main"
+              },
+              "createdAt": "2026-01-02T03:10:05.000Z",
+              "updatedAt": "2026-01-02T03:10:06.000Z",
+              "badge": "Needs Embed",
+              "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+              "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "needsEmbed": true,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 10,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "pageCount": 7,
+                "sourceLabel": "local_xml_dump",
+                "dumpTimestamp": "<time>"
+              },
+              "createdAt": "2026-01-02T03:05:05.000Z",
+              "updatedAt": "2026-01-02T03:05:06.000Z",
+              "badge": "Complete",
+              "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000002",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 20,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "apiMode": "full",
+                "sourceLabel": "sims_fandom_api",
+                "maxRevisionId": 90
+              },
+              "createdAt": "2026-01-02T03:06:05.000Z",
+              "updatedAt": "2026-01-02T03:06:06.000Z",
+              "badge": "Legacy",
+              "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000010",
+              "mode": "merge",
+              "receivedCount": 0,
+              "processedCount": 100,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 0,
+              "pendingVectorRefresh": false,
+              "summary": {},
+              "createdAt": "2026-01-02T03:14:05.000Z",
+              "updatedAt": "2026-01-02T03:14:06.000Z",
+              "badge": "Incomplete",
+              "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000009",
+              "mode": "merge_mark_missing",
+              "receivedCount": 0,
+              "processedCount": 90,
+              "insertedCount": 0,
+              "changedCount": 0,
+              "unchangedCount": 0,
+              "missingCount": 6,
+              "pendingVectorRefresh": false,
+              "summary": {
+                "sourceLabel": "other",
+                "coverageStatus": "limited"
+              },
+              "createdAt": "2026-01-02T03:13:05.000Z",
+              "updatedAt": "2026-01-02T03:13:06.000Z",
+              "badge": "Limited",
+              "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+              "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "needsEmbed": false,
+              "supersededBy": null
+            }
+          ],
+          "groups": [
+            {
+              "key": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000008",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 80,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api"
+                },
+                "createdAt": "2026-01-02T03:12:05.000Z",
+                "updatedAt": "2026-01-02T03:12:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "sims_fandom_api|delta|main|n/a|80|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|unknown_since|n/a|80",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000008"
+              ],
+              "minCreatedAt": "2026-01-02T03:12:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:12:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+              "bucket": "api_delta",
+              "namespaceScope": "fanon",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000007",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 70,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "delta",
+                  "sourceLabel": "sims_fandom_api_fanon",
+                  "dumpTimestamp": "<time>",
+                  "coverageStatus": "delta"
+                },
+                "createdAt": "2026-01-02T03:11:05.000Z",
+                "updatedAt": "2026-01-02T03:11:06.000Z",
+                "badge": "Delta",
+                "fingerprint": "sims_fandom_api_fanon|delta|fanon|n/a|70|n/a|2026-01-01T12:00:00Z",
+                "displayGroupKey": "sims_fandom_api_fanon|delta|fanon|unknown_since|n/a|70",
+                "bucket": "api_delta",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000007"
+              ],
+              "minCreatedAt": "2026-01-02T03:11:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:11:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|delta|main|b|2|5",
+              "bucket": "api_delta",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000006",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 60,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": true,
+                "summary": {
+                  "since": "b",
+                  "apiMode": "delta",
+                  "pageCount": 2,
+                  "chunkCount": 5,
+                  "sourceLabel": "sims_fandom_api",
+                  "coverageStatus": "delta",
+                  "namespaceScope": "main"
+                },
+                "createdAt": "2026-01-02T03:10:05.000Z",
+                "updatedAt": "2026-01-02T03:10:06.000Z",
+                "badge": "Needs Embed",
+                "fingerprint": "sims_fandom_api|delta|main|2|5|n/a|n/a",
+                "displayGroupKey": "sims_fandom_api|delta|main|b|2|5",
+                "bucket": "api_delta",
+                "needsEmbed": true,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000006"
+              ],
+              "minCreatedAt": "2026-01-02T03:10:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:10:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+              "bucket": "local_dump",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 10,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "pageCount": 7,
+                  "sourceLabel": "local_xml_dump",
+                  "dumpTimestamp": "<time>"
+                },
+                "createdAt": "2026-01-02T03:05:05.000Z",
+                "updatedAt": "2026-01-02T03:05:06.000Z",
+                "badge": "Complete",
+                "fingerprint": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "displayGroupKey": "local_xml_dump|local|unknown|7|10|n/a|2026-01-01T00:00:00Z",
+                "bucket": "local_dump",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "minCreatedAt": "2026-01-02T03:05:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:05:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "sims_fandom_api|full|main|n/a|20|90|n/a",
+              "bucket": "api_full",
+              "namespaceScope": "main",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000002",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 20,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "apiMode": "full",
+                  "sourceLabel": "sims_fandom_api",
+                  "maxRevisionId": 90
+                },
+                "createdAt": "2026-01-02T03:06:05.000Z",
+                "updatedAt": "2026-01-02T03:06:06.000Z",
+                "badge": "Legacy",
+                "fingerprint": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "displayGroupKey": "sims_fandom_api|full|main|n/a|20|90|n/a",
+                "bucket": "api_full",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000002"
+              ],
+              "minCreatedAt": "2026-01-02T03:06:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:06:05.000Z",
+              "latestRevisionId": 90,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000010",
+                "mode": "merge",
+                "receivedCount": 0,
+                "processedCount": 100,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 0,
+                "pendingVectorRefresh": false,
+                "summary": {},
+                "createdAt": "2026-01-02T03:14:05.000Z",
+                "updatedAt": "2026-01-02T03:14:06.000Z",
+                "badge": "Incomplete",
+                "fingerprint": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "displayGroupKey": "unknown_source|local|unknown|n/a|100|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000010"
+              ],
+              "minCreatedAt": "2026-01-02T03:14:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:14:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            },
+            {
+              "key": "other|local|unknown|n/a|90|n/a|n/a",
+              "bucket": "unknown",
+              "namespaceScope": "unknown",
+              "latest": {
+                "id": "00000000-0000-4000-8000-000000000009",
+                "mode": "merge_mark_missing",
+                "receivedCount": 0,
+                "processedCount": 90,
+                "insertedCount": 0,
+                "changedCount": 0,
+                "unchangedCount": 0,
+                "missingCount": 6,
+                "pendingVectorRefresh": false,
+                "summary": {
+                  "sourceLabel": "other",
+                  "coverageStatus": "limited"
+                },
+                "createdAt": "2026-01-02T03:13:05.000Z",
+                "updatedAt": "2026-01-02T03:13:06.000Z",
+                "badge": "Limited",
+                "fingerprint": "other|local|unknown|n/a|90|n/a|n/a",
+                "displayGroupKey": "other|local|unknown|n/a|90|n/a|n/a",
+                "bucket": "unknown",
+                "needsEmbed": false,
+                "supersededBy": null
+              },
+              "historyCount": 1,
+              "runIds": [
+                "00000000-0000-4000-8000-000000000009"
+              ],
+              "minCreatedAt": "2026-01-02T03:13:05.000Z",
+              "maxCreatedAt": "2026-01-02T03:13:05.000Z",
+              "latestRevisionId": null,
+              "latestRevisionTimestamp": null
+            }
+          ],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 4,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 4,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": "2026-01-02 03:04:05+00",
+            "latestLocalDumpTimestamp": "<time>",
+            "wikiFreshness": {
+              "status": "needs_delta",
+              "latestDbRevisionTimestamp": "2026-01-02 03:04:05+00",
+              "latestRecentChangeTimestamp": "2026-01-02T04:04:06Z",
+              "latestRecentChangeTitle": "New page/Sub & more",
+              "latestRecentChangeRevisionId": 51,
+              "behindSeconds": 3601,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [
+                {
+                  "title": "Namespace 1",
+                  "timestamp": "2026-01-02T03:04:15Z",
+                  "revisionId": 1,
+                  "namespaceId": 1
+                },
+                {
+                  "title": "Namespace 2",
+                  "timestamp": "2026-01-02T03:04:15Z",
+                  "revisionId": 1,
+                  "namespaceId": 2
+                },
+                {
+                  "title": "Namespace 4",
+                  "timestamp": "2026-01-02T03:04:15Z",
+                  "revisionId": 1,
+                  "namespaceId": 4
+                },
+                {
+                  "title": "Namespace 6",
+                  "timestamp": "2026-01-02T03:04:15Z",
+                  "revisionId": 1,
+                  "namespaceId": 6
+                },
+                {
+                  "title": "Namespace 10",
+                  "timestamp": "2026-01-02T03:04:15Z",
+                  "revisionId": 1,
+                  "namespaceId": 10
+                }
+              ],
+              "stalePages": [
+                {
+                  "title": "New page/Sub & more",
+                  "apiRevisionId": 51,
+                  "apiTimestamp": "2026-01-02T04:04:06Z",
+                  "dbRevisionId": null,
+                  "dbTimestamp": null,
+                  "sourceUrl": "https://sims.fandom.com/wiki/New_page/Sub_%26_more"
+                },
+                {
+                  "title": "Old revision",
+                  "apiRevisionId": 50,
+                  "apiTimestamp": "2026-01-02T03:04:05Z",
+                  "dbRevisionId": 49,
+                  "dbTimestamp": "2026-01-02 03:04:05+00",
+                  "sourceUrl": "https://sims.fandom.com/wiki/Old_revision"
+                },
+                {
+                  "title": "Old time",
+                  "apiRevisionId": 50,
+                  "apiTimestamp": "2026-01-02T03:04:05Z",
+                  "dbRevisionId": 50,
+                  "dbTimestamp": "2026-01-02 03:04:04+00",
+                  "sourceUrl": "https://sims.fandom.com/wiki/Old_time"
+                },
+                {
+                  "title": "No revision",
+                  "apiRevisionId": null,
+                  "apiTimestamp": "2026-01-02T03:04:05Z",
+                  "dbRevisionId": null,
+                  "dbTimestamp": null,
+                  "sourceUrl": "https://sims.fandom.com/wiki/No_revision"
+                },
+                {
+                  "title": "Gone",
+                  "apiRevisionId": 50,
+                  "apiTimestamp": "2026-01-02T03:04:05Z",
+                  "dbRevisionId": null,
+                  "dbTimestamp": null,
+                  "sourceUrl": "https://sims.fandom.com/wiki/Gone"
+                }
+              ]
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 4
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "unknown",
+                "rows": 4
+              }
+            ],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs freshness when the wiki answers 503": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [],
+          "groups": [],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 1,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 1,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": "2026-01-02 03:04:05+00",
+            "latestLocalDumpTimestamp": null,
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": "2026-01-02 03:04:05+00",
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "error": "MediaWiki recentchanges failed with HTTP 503",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 1
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "unknown",
+                "rows": 1
+              }
+            ],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-runs freshness when the wiki answers no object": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "runs": [],
+          "groups": [],
+          "database": {
+            "name": "sims4_hub_test",
+            "physicalDatabaseCount": 1,
+            "note": "This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.",
+            "activeWikiRows": 1,
+            "activeTuningRows": 0,
+            "pendingWikiEmbeddings": 1,
+            "pendingTuningEmbeddings": 0,
+            "latestWikiRevisionTimestamp": "2026-01-02 03:04:05+00",
+            "latestLocalDumpTimestamp": null,
+            "wikiFreshness": {
+              "status": "unknown",
+              "latestDbRevisionTimestamp": "2026-01-02 03:04:05+00",
+              "latestRecentChangeTimestamp": null,
+              "latestRecentChangeTitle": null,
+              "latestRecentChangeRevisionId": null,
+              "behindSeconds": null,
+              "checkedAt": "<time>",
+              "namespaceScope": "main",
+              "namespaceIds": [
+                0
+              ],
+              "excludedRecentChanges": [],
+              "stalePages": []
+            },
+            "activeWikiSourceMix": [
+              {
+                "sourceLabel": "unknown",
+                "sourceConfidence": "unknown",
+                "namespaceScope": "unknown",
+                "rows": 1
+              }
+            ],
+            "currentCoverage": [
+              {
+                "sourceConfidence": "unknown",
+                "rows": 1
+              }
+            ],
+            "sourceObservationCoverage": []
+          }
+        }
+      },
+      "requests": [
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2&rcnamespace=0",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        },
+        {
+          "url": "https://sims.fandom.com/api.php?action=query&list=recentchanges&rclimit=10&rcshow=%21bot&rcprop=title%7Ctimestamp%7Cids%7Cflags&format=json&formatversion=2",
+          "headers": {
+            "User-Agent": "sims4-translation-hub-wiki-freshness/1.0"
+          },
+          "cache": "no-store",
+          "abortable": true
+        }
+      ],
+      "prompts": []
+    },
+    "GET wiki-run invalid id": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "path": [
+                "id"
+              ],
+              "code": "invalid_format",
+              "message": "Invalid UUID"
+            }
+          ]
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run missing id": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Wiki import run with id '00000000-0000-4000-8000-000000000404' not found"
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run id of another scope": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Wiki import run with id '00000000-0000-4000-8000-000000000001' not found"
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run without rows or summary": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "run": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "mode": "merge",
+            "receivedCount": 0,
+            "processedCount": 10,
+            "insertedCount": 0,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {},
+            "createdAt": "2026-01-02T03:05:05.000Z",
+            "updatedAt": "2026-01-02T03:05:06.000Z"
+          },
+          "counters": {
+            "byState": {},
+            "byContextKind": {},
+            "counterSource": "current_db",
+            "latestRevision": {
+              "maxRevisionTimestamp": null,
+              "maxRevisionId": null
+            }
+          },
+          "samples": {
+            "importedPages": [],
+            "sampleSource": "current_db"
+          },
+          "titleLookup": null
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run counters and samples from the rows": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "run": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "mode": "merge",
+            "receivedCount": 0,
+            "processedCount": 10,
+            "insertedCount": 0,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "sourceLabel": "sims_fandom_api"
+            },
+            "createdAt": "2026-01-02T03:05:05.000Z",
+            "updatedAt": "2026-01-02T03:05:06.000Z"
+          },
+          "counters": {
+            "byState": {
+              "changed": 1,
+              "inserted": 2
+            },
+            "byContextKind": {
+              "trait": 1,
+              "unknown": 2
+            },
+            "counterSource": "current_db",
+            "latestRevision": {
+              "maxRevisionTimestamp": "2026-01-02 03:04:10+00",
+              "maxRevisionId": 70
+            }
+          },
+          "samples": {
+            "importedPages": [
+              {
+                "id": 3,
+                "title": "Page 3",
+                "sourceKey": "wiki:Page 3",
+                "sourceUrl": null,
+                "canonicalSourceLabel": "sims_fandom_api",
+                "canonicalSourceMode": "api_full",
+                "sourceConfidence": "api_current",
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "changed",
+                "summaryPreview": "Summary 3"
+              },
+              {
+                "id": 2,
+                "title": "Page 2",
+                "sourceKey": "wiki:Page 2",
+                "sourceUrl": "https://sims.fandom.com/wiki/Page_2",
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 1,
+                "totalChunks": 2,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "Summary 2"
+              },
+              {
+                "id": 1,
+                "title": "Page 1",
+                "sourceKey": "wiki:Page 1",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 70,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": "trait",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "sampleSource": "current_db"
+          },
+          "titleLookup": null
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run counters and samples from the summary": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "run": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "mode": "merge",
+            "receivedCount": 0,
+            "processedCount": 10,
+            "insertedCount": 0,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "stateCounts": {
+                "inserted": 12
+              },
+              "maxRevisionId": 71,
+              "contextKindCounts": {
+                "trait": 9,
+                "unknown": 3
+              },
+              "sampleImportedPages": [
+                {
+                  "title": "Sample",
+                  "sourceKey": "wiki:Sample",
+                  "sourceUrl": "https://sims.fandom.com/wiki/Sample",
+                  "chunkIndex": 1,
+                  "revisionId": 5,
+                  "contextKind": "trait",
+                  "totalChunks": 3,
+                  "lifecycleState": "inserted",
+                  "summaryPreview": "Preview",
+                  "sourceConfidence": "api_current",
+                  "revisionTimestamp": "2026-01-02T03:04:08Z",
+                  "canonicalSourceMode": "api_full",
+                  "canonicalSourceLabel": "sims_fandom_api"
+                },
+                {
+                  "title": "Older keys",
+                  "summary": "Summary",
+                  "wikiRevisionId": 6,
+                  "lastImportState": "changed",
+                  "knowledgeLifecycle": "missing",
+                  "wikiRevisionTimestamp": "2026-01-02T03:04:09Z"
+                },
+                "not an object"
+              ],
+              "maxRevisionTimestamp": "2026-01-02T03:04:14Z"
+            },
+            "createdAt": "2026-01-02T03:05:05.000Z",
+            "updatedAt": "2026-01-02T03:05:06.000Z"
+          },
+          "counters": {
+            "byState": {
+              "inserted": 12
+            },
+            "byContextKind": {
+              "trait": 9,
+              "unknown": 3
+            },
+            "counterSource": "summary",
+            "latestRevision": {
+              "maxRevisionTimestamp": "2026-01-02T03:04:14Z",
+              "maxRevisionId": 71
+            }
+          },
+          "samples": {
+            "importedPages": [
+              {
+                "id": -1,
+                "title": "Sample",
+                "sourceKey": "wiki:Sample",
+                "sourceUrl": "https://sims.fandom.com/wiki/Sample",
+                "canonicalSourceLabel": "sims_fandom_api",
+                "canonicalSourceMode": "api_full",
+                "sourceConfidence": "api_current",
+                "wikiRevisionId": 5,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:08Z",
+                "contextKind": "trait",
+                "chunkIndex": 1,
+                "totalChunks": 3,
+                "knowledgeLifecycle": "inserted",
+                "lastImportState": "inserted",
+                "summaryPreview": "Preview"
+              },
+              {
+                "id": -2,
+                "title": "Older keys",
+                "sourceKey": "wiki:Older keys",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 6,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:09Z",
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "missing",
+                "lastImportState": "changed",
+                "summaryPreview": "Summary"
+              },
+              {
+                "id": -3,
+                "title": "Unknown wiki page",
+                "sourceKey": "wiki:Unknown wiki page",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "unknown",
+                "summaryPreview": ""
+              }
+            ],
+            "sampleSource": "summary"
+          },
+          "titleLookup": null
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run context counts only in the summary": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "run": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "mode": "merge",
+            "receivedCount": 0,
+            "processedCount": 10,
+            "insertedCount": 0,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "contextKindCounts": {
+                "trait": 9
+              }
+            },
+            "createdAt": "2026-01-02T03:05:05.000Z",
+            "updatedAt": "2026-01-02T03:05:06.000Z"
+          },
+          "counters": {
+            "byState": {
+              "changed": 1,
+              "inserted": 2
+            },
+            "byContextKind": {
+              "trait": 9
+            },
+            "counterSource": "summary",
+            "latestRevision": {
+              "maxRevisionTimestamp": "2026-01-02 03:04:10+00",
+              "maxRevisionId": 70
+            }
+          },
+          "samples": {
+            "importedPages": [
+              {
+                "id": 3,
+                "title": "Page 3",
+                "sourceKey": "wiki:Page 3",
+                "sourceUrl": null,
+                "canonicalSourceLabel": "sims_fandom_api",
+                "canonicalSourceMode": "api_full",
+                "sourceConfidence": "api_current",
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "changed",
+                "summaryPreview": "Summary 3"
+              },
+              {
+                "id": 2,
+                "title": "Page 2",
+                "sourceKey": "wiki:Page 2",
+                "sourceUrl": "https://sims.fandom.com/wiki/Page_2",
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 1,
+                "totalChunks": 2,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "Summary 2"
+              },
+              {
+                "id": 1,
+                "title": "Page 1",
+                "sourceKey": "wiki:Page 1",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 70,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": "trait",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "sampleSource": "current_db"
+          },
+          "titleLookup": null
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run title lookup": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "run": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "mode": "merge",
+            "receivedCount": 0,
+            "processedCount": 10,
+            "insertedCount": 0,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "sourceLabel": "sims_fandom_api"
+            },
+            "createdAt": "2026-01-02T03:05:05.000Z",
+            "updatedAt": "2026-01-02T03:05:06.000Z"
+          },
+          "counters": {
+            "byState": {
+              "changed": 1,
+              "inserted": 2
+            },
+            "byContextKind": {
+              "trait": 1,
+              "unknown": 2
+            },
+            "counterSource": "current_db",
+            "latestRevision": {
+              "maxRevisionTimestamp": "2026-01-02 03:04:10+00",
+              "maxRevisionId": 70
+            }
+          },
+          "samples": {
+            "importedPages": [
+              {
+                "id": 3,
+                "title": "Page 3",
+                "sourceKey": "wiki:Page 3",
+                "sourceUrl": null,
+                "canonicalSourceLabel": "sims_fandom_api",
+                "canonicalSourceMode": "api_full",
+                "sourceConfidence": "api_current",
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "changed",
+                "summaryPreview": "Summary 3"
+              },
+              {
+                "id": 2,
+                "title": "Page 2",
+                "sourceKey": "wiki:Page 2",
+                "sourceUrl": "https://sims.fandom.com/wiki/Page_2",
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 1,
+                "totalChunks": 2,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "Summary 2"
+              },
+              {
+                "id": 1,
+                "title": "Page 1",
+                "sourceKey": "wiki:Page 1",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 70,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": "trait",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "sampleSource": "current_db"
+          },
+          "titleLookup": {
+            "query": "PAGE",
+            "matches": [
+              {
+                "id": 6,
+                "title": "Unrelated",
+                "sourceKey": "wiki:Unrelated",
+                "sourceUrl": "https://sims.fandom.com/wiki/page_9",
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "unchanged",
+                "summaryPreview": "Summary 6"
+              },
+              {
+                "id": 3,
+                "title": "Page 3",
+                "sourceKey": "wiki:Page 3",
+                "sourceUrl": null,
+                "canonicalSourceLabel": "sims_fandom_api",
+                "canonicalSourceMode": "api_full",
+                "sourceConfidence": "api_current",
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "changed",
+                "summaryPreview": "Summary 3"
+              },
+              {
+                "id": 2,
+                "title": "Page 2",
+                "sourceKey": "wiki:Page 2",
+                "sourceUrl": "https://sims.fandom.com/wiki/Page_2",
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 1,
+                "totalChunks": 2,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "Summary 2"
+              },
+              {
+                "id": 5,
+                "title": "Page 5",
+                "sourceKey": "wiki:Page 5",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 99,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "unchanged",
+                "summaryPreview": "Summary 5"
+              },
+              {
+                "id": 1,
+                "title": "Page 1",
+                "sourceKey": "wiki:Page 1",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 70,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": "trait",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "observations": [
+              {
+                "sourceKey": "wiki:Unrelated",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "sourceLabel": "sims_fandom_api",
+                "sourceMode": "api_full",
+                "coverageState": "observed",
+                "title": "Unrelated",
+                "sourceUrl": "https://sims.fandom.com/wiki/page_9",
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "summaryPreview": "Observed 3"
+              },
+              {
+                "sourceKey": "wiki:Page 2",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "sourceLabel": "local_xml_dump",
+                "sourceMode": "dump",
+                "coverageState": "absent_in_complete_source",
+                "title": "Page 2",
+                "sourceUrl": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "summaryPreview": "Observed 2"
+              },
+              {
+                "sourceKey": "wiki:Page 1",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "sourceLabel": "sims_fandom_api",
+                "sourceMode": "api_full",
+                "coverageState": "observed",
+                "title": "Page 1",
+                "sourceUrl": null,
+                "wikiRevisionId": 70,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": "trait",
+                "summaryPreview": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+              }
+            ]
+          }
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET wiki-run title lookup without a match": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "run": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "mode": "merge",
+            "receivedCount": 0,
+            "processedCount": 10,
+            "insertedCount": 0,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "sourceLabel": "sims_fandom_api"
+            },
+            "createdAt": "2026-01-02T03:05:05.000Z",
+            "updatedAt": "2026-01-02T03:05:06.000Z"
+          },
+          "counters": {
+            "byState": {
+              "changed": 1,
+              "inserted": 2
+            },
+            "byContextKind": {
+              "trait": 1,
+              "unknown": 2
+            },
+            "counterSource": "current_db",
+            "latestRevision": {
+              "maxRevisionTimestamp": "2026-01-02 03:04:10+00",
+              "maxRevisionId": 70
+            }
+          },
+          "samples": {
+            "importedPages": [
+              {
+                "id": 3,
+                "title": "Page 3",
+                "sourceKey": "wiki:Page 3",
+                "sourceUrl": null,
+                "canonicalSourceLabel": "sims_fandom_api",
+                "canonicalSourceMode": "api_full",
+                "sourceConfidence": "api_current",
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "changed",
+                "summaryPreview": "Summary 3"
+              },
+              {
+                "id": 2,
+                "title": "Page 2",
+                "sourceKey": "wiki:Page 2",
+                "sourceUrl": "https://sims.fandom.com/wiki/Page_2",
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": null,
+                "wikiRevisionTimestamp": null,
+                "contextKind": null,
+                "chunkIndex": 1,
+                "totalChunks": 2,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "Summary 2"
+              },
+              {
+                "id": 1,
+                "title": "Page 1",
+                "sourceKey": "wiki:Page 1",
+                "sourceUrl": null,
+                "canonicalSourceLabel": null,
+                "canonicalSourceMode": null,
+                "sourceConfidence": null,
+                "wikiRevisionId": 70,
+                "wikiRevisionTimestamp": "2026-01-02T03:04:10.000Z",
+                "contextKind": "trait",
+                "chunkIndex": 0,
+                "totalChunks": 1,
+                "knowledgeLifecycle": "active",
+                "lastImportState": "inserted",
+                "summaryPreview": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "sampleSource": "current_db"
+          },
+          "titleLookup": {
+            "query": "nothing",
+            "matches": [],
+            "observations": []
+          }
+        }
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET prompts empty": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": []
+      },
+      "requests": [],
+      "prompts": []
+    },
+    "GET prompts": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "modelName": "model-a",
+            "evaluationPrompt": "Evaluate as model-a",
+            "fallbackPrompt": "Translate as model-a",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "modelName": "model-b",
+            "evaluationPrompt": "Evaluate as model-b",
+            "fallbackPrompt": "Translate as model-b",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          }
+        ]
+      },
+      "requests": [],
+      "prompts": [
+        {
+          "modelName": "model-a",
+          "evaluationPrompt": "Evaluate as model-a",
+          "fallbackPrompt": "Translate as model-a",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        },
+        {
+          "modelName": "model-b",
+          "evaluationPrompt": "Evaluate as model-b",
+          "fallbackPrompt": "Translate as model-b",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        }
+      ]
+    },
+    "POST prompts new model": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "message": "Prompt saved successfully."
+      },
+      "requests": [],
+      "prompts": [
+        {
+          "modelName": "model-a",
+          "evaluationPrompt": "Evaluate as model-a",
+          "fallbackPrompt": "Translate as model-a",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        },
+        {
+          "modelName": "model-b",
+          "evaluationPrompt": "Evaluate as model-b",
+          "fallbackPrompt": "Translate as model-b",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        },
+        {
+          "modelName": "model-c",
+          "evaluationPrompt": "Evaluate it now",
+          "fallbackPrompt": "Translate it now",
+          "createdAt": "<time>",
+          "updatedAt": "<time>"
+        }
+      ]
+    },
+    "POST prompts existing model": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "message": "Prompt saved successfully."
+      },
+      "requests": [],
+      "prompts": [
+        {
+          "modelName": "model-a",
+          "evaluationPrompt": "Evaluate it now",
+          "fallbackPrompt": "Translate it now",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "<time>"
+        },
+        {
+          "modelName": "model-b",
+          "evaluationPrompt": "Evaluate as model-b",
+          "fallbackPrompt": "Translate as model-b",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        }
+      ]
+    },
+    "POST prompts model name the column refuses": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "INTERNAL_ERROR",
+          "message": "An unexpected error occurred"
+        }
+      },
+      "requests": [],
+      "prompts": [
+        {
+          "modelName": "model-a",
+          "evaluationPrompt": "Evaluate as model-a",
+          "fallbackPrompt": "Translate as model-a",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        },
+        {
+          "modelName": "model-b",
+          "evaluationPrompt": "Evaluate as model-b",
+          "fallbackPrompt": "Translate as model-b",
+          "createdAt": "2026-01-02T03:04:05.000Z",
+          "updatedAt": "2026-01-02T03:04:06.000Z"
+        }
+      ]
+    }
+  }
+}

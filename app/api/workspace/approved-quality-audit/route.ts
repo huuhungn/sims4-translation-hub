@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { buildApprovedQualityAudit } from '@/scripts/ops/approved-quality-sweep';
+import { buildApprovedQualityAudit } from '@/services/ops/approved-quality-audit';
 import { AppError, formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';

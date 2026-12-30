@@ -3271,6 +3271,10 @@ W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the 
   two PRs: **W8-11a**, tests only: `tests/db/explicit-approve-routes.db.test.ts` calls both routes on seeded rows and
   pins that an explicit approval replaces the text of any row, protected ones included; **W8-11b**, the change of the
   steps above, which keeps the W8-11a fixture unchanged.
+- **Roadmap correction (race case file, W8-11b).** The race case is a new file, `tests/db/auto-approve-race.db.test.ts`,
+  not a case of the W0-09b test: the judge stub needs the parsed env of `tests/db/eval-replay-env.ts`, which changes the
+  memory-trust reasons the W0-09b fixture records. The W0-09b test gains the automatic (not explicit) approval as a
+  writer instead.
 
 ### W8-12 Audit rows record the real outcome
 - Type: behavior-change; Size: ~120; Deps: W7-05; Parallel: yes with W8-02..W8-09, W8-13, W8-14 (not W8-11: same

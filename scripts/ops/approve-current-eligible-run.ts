@@ -8,6 +8,7 @@ import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluat
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import { listOpsJobs } from '../../services/ops.service';
+import { unprotectedStatusSql } from '../../services/translation-status-sql';
 import { parseFlags, readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
 import { REPORT_DIR, timestampSlug, writeReportPair } from './_lib/reports';
@@ -137,7 +138,7 @@ async function listEligibleRows(args: RunArgs, freshness: Awaited<ReturnType<typ
       best_score.value ->> 'modelName' as "modelName"
     from translations target
     cross join lateral jsonb_array_elements(coalesce(target.candidate_scores, '[]'::jsonb)) as best_score(value)
-    where target.status <> 'approved'
+    where ${unprotectedStatusSql(sql`target.status`)}
       and ${freshScoreSql(sql, 'best_score.value', freshness, '\n      and ')}
       and coalesce((best_score.value ->> 'autoApproveEligible')::boolean, false) = true
       and case

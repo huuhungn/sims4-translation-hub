@@ -147,6 +147,16 @@ const finalize = (forceApprove: boolean): Writer => ({
   ),
 });
 
+/** Approves the one suggestion of every row, as a person's choice (explicit) or as an automatic approval. */
+const approveSuggestions = (explicit?: true): Writer => ({
+  setup: async (seeded) => void (await seedSuggestions(seeded)),
+  run: async (seeded) => {
+    const suggestions = await db.select().from(translationSuggestions).orderBy(asc(translationSuggestions.id));
+    const byTranslation = new Map(suggestions.map((suggestion) => [suggestion.translationId, suggestion.id]));
+    return eachRow((row) => approveTranslationSuggestion({ suggestionId: byTranslation.get(row.id)!, approvedBy: EDITOR, explicit }))(seeded);
+  },
+});
+
 const WRITERS: Record<string, Writer> = {
   approveWorkspaceString: { run: eachRow((row) => approveWorkspaceString(row.id, EDITOR)) },
   unapproveWorkspaceString: { run: eachRow((row) => unapproveWorkspaceString(row.id, EDITOR)) },
@@ -165,14 +175,8 @@ const WRITERS: Record<string, Writer> = {
       return { bulkApprove: approved, entries, revert: await revertBulkApproval(entries, EDITOR) };
     },
   },
-  approveTranslationSuggestion: {
-    setup: async (seeded) => void (await seedSuggestions(seeded)),
-    run: async (seeded) => {
-      const suggestions = await db.select().from(translationSuggestions).orderBy(asc(translationSuggestions.id));
-      const byTranslation = new Map(suggestions.map((suggestion) => [suggestion.translationId, suggestion.id]));
-      return eachRow((row) => approveTranslationSuggestion({ suggestionId: byTranslation.get(row.id)!, approvedBy: EDITOR }))(seeded);
-    },
-  },
+  approveTranslationSuggestion: approveSuggestions(true),
+  'approveTranslationSuggestion automatic': approveSuggestions(),
   'finalizeWorkspaceOptionEvaluations autoApprove': finalize(false),
   'finalizeWorkspaceOptionEvaluations autoApprove forceApprove': finalize(true),
   'POST /api/workspace/migrate-imports': {

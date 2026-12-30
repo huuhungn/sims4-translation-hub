@@ -44,7 +44,7 @@ assert.doesNotMatch(workspacePageSource, /Pending Best/);
 assert.match(workspacePageSource, /function isSafeRecommendedWorkspaceOption/);
 assert.match(workspacePageSource, /key === 'enter'[\s\S]*handleApproveRecommendedAndAdvanceRef\.current/);
 assert.match(workspacePageSource, /Chưa có phương án đề xuất\/tốt nhất an toàn cho Ctrl\+Enter/);
-assert.match(workspacePageSource, /\/api\/workspace\/strings\/bulk-approve-best/);
+assert.match(workspacePageSource, /workspaceApi\.bulkApproveBest\(selectedApprovableIds\)/);
 assert.match(workspacePageSource, /Duyệt phương án tốt nhất/);
 assert.match(workspacePageSource, /Bản nháp đã nhập/);
 assert.match(workspacePageSource, /Gợi ý AI/);

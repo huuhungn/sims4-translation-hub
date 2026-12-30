@@ -81,7 +81,7 @@ assert.match(workspacePageSource, /APPROVED_WARNING_EVALUATION_CHUNK_SIZE = 1/);
 assert.match(workspacePageSource, /APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS = 600_000/);
 assert.match(workspacePageSource, /runCircuitKey: `approved-warning-review-\$\{Date\.now\(\)\}`/);
 assert.match(workspacePageSource, /Đã xếp hàng chấm điểm chất lượng \(chỉ chấm, không duyệt\)/);
-assert.match(workspacePageSource, /\/api\/workspace\/approved-quality-audit\?maxFindings=1000/);
+assert.match(workspacePageSource, /workspaceApi\.fetchApprovedQualityAudit\(\)/);
 assert.doesNotMatch(workspacePageSource, /Shortcuts: Tab\/Shift\+Tab/);
 assert.doesNotMatch(workspacePageSource, /Review AI drafts, apply terminology rules/);
 assert.doesNotMatch(workspacePageSource, /Approved Quality Review/);

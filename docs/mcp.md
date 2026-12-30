@@ -38,8 +38,9 @@ Environment:
 - `SIMS4_HUB_BASE_URL`: Next.js app URL. Defaults to `http://127.0.0.1:3000`.
 - `SIMS4_MCP_EDITOR_ID`: value sent as `x-editor-id`. Defaults to `admin@sims4.local`.
 - `SIMS4_MCP_ENABLE_WRITES`: defaults to `1` in this project's Codex configs so admin workflow tools can queue/evaluate/approve/cancel through the app API. Set it to `0` for read-only review sessions.
+- `SIMS4_MCP_ENABLE_BULK_DESTRUCTIVE`: gates bulk unapprove, deletes and resets (`sims4_workspace_bulk_unapprove_strings`, `sims4_workspace_delete_suggestion`, `sims4_glossary_delete`, `sims4_dictionary_reference_reset`, `sims4_dictionary_reindex_failures_clear`, `sims4_rag_trace_prune`). Unset, it follows `SIMS4_MCP_ENABLE_WRITES`. Set it to `0` to keep the other write tools and refuse these; `1` has no effect while writes are off.
 - `SIMS4_MCP_TIMEOUT_MS`: HTTP timeout for app API calls. Defaults to `30000`.
-- `SIMS4_MCP_ADMIN_PASSWORD`: optional. If present, the MCP client sends Basic Auth as `admin:<password>` for protected admin API routes. If omitted, the server falls back to `ADMIN_PASSWORD` from the process env or the repo `.env`.
+- `SIMS4_MCP_ADMIN_PASSWORD`: optional. If present, the MCP client sends Basic Auth as `admin:<password>` for protected admin API routes. If omitted, the server uses `ADMIN_PASSWORD` from the process env, then falls back to the repo `.env`. The `.env` fallback is deprecated and logs a warning to stderr: pass the password in the MCP client env.
 
 Read-only tools:
 

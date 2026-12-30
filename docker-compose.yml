@@ -5,6 +5,7 @@ x-app-env: &app-env
   DATABASE_URL: postgres://postgres:postgres@db:5432/sims4_translation_hub
   REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+  ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?set ADMIN_SESSION_SECRET in .env}
   OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
   OLLAMA_FALLBACK_BASE_URLS: ${OLLAMA_DOCKER_FALLBACK_BASE_URLS:-http://host.docker.internal:11434,http://127.0.0.1:11434,http://localhost:11434}
   OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}

@@ -204,10 +204,17 @@ function readRepoEnvValue(name: string): string | undefined {
         .find((entry) => entry.trim().startsWith(`${name}=`));
       if (!line) continue;
 
-      return line
+      const value = line
         .slice(line.indexOf('=') + 1)
         .trim()
         .replace(/^['"]|['"]$/g, '');
+      if (value) {
+        // stderr only: stdout carries the MCP protocol.
+        console.error(
+          `[sims4-hub-mcp] ${name} was read from ${filePath}. This fallback is deprecated: pass SIMS4_MCP_ADMIN_PASSWORD in the MCP client env.`
+        );
+      }
+      return value;
     } catch {
       // Missing .env files are normal when clients inject env directly.
     }

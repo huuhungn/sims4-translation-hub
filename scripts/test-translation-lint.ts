@@ -120,6 +120,11 @@ assert.equal(codes('Pay 1,234.50', 'Trả 1234,50').includes('number_mismatch'),
 assert.ok(codes('Cost: 0.125', 'Giá: 125').includes('number_mismatch'), 'fractions are not thousands');
 assert.ok(codes('Temperature: -5', 'Nhiệt độ: 5').includes('number_mismatch'), 'sign matters');
 assert.equal(codes('Ages 5-6', 'Tuổi 5-6').includes('number_mismatch'), false, 'ranges are not negatives');
+assert.equal(codes('S', 'T7').includes('number_mismatch'), false, 'a weekday letter becomes a numbered weekday');
+assert.equal(codes("<span class = 'monday'>M</span> <span class = 'tuesday'>T</span>", "<span class = 'monday'>T2</span> <span class = 'tuesday'>T3</span>").includes('number_mismatch'), false);
+assert.equal(codes('<b>M</b><b>T</b>', '<b>T2</b><b>T3</b>').includes('number_mismatch'), false, 'tags without a space between them');
+assert.ok(codes('S', 'T8').includes('number_mismatch'), 'there is no weekday T8');
+assert.ok(codes('Model T', 'Mẫu T5').includes('number_mismatch'), 'only for a source made of weekday letters');
 
 // Repeated words, with Vietnamese reduplication allowed.
 assert.ok(codes('The house', 'Ngôi nhà của của bạn').includes('repeated_word'));
@@ -302,6 +307,10 @@ assert.equal(normalizeTypographicDashes(`trung cổ nà${EM}${ELLIPSIS} ý tôi`
 assert.equal(fixFor(`Hi${EM}there`, `Chào${EM}bạn`, 'typographic_dash'), 'Chào - bạn');
 assert.equal(fixFor('{0.String}—{1.String}', `{0.String}${EM}{1.String}`, 'typographic_dash'), '{0.String} - {1.String}');
 assert.ok(!codes('Hi - there', 'Chào - bạn').includes('typographic_dash'));
+assert.equal(fixFor('There is {2.String|enAn} here', 'Ở đây có {2.String|enAn}', 'english_token_modifier'), 'Ở đây có {2.String}');
+assert.equal(fixFor('The {1.String|enHouseholdNamePlural}', 'Nhà {1.String|enHouseholdNamePlural}', 'english_token_modifier'), 'Nhà {1.String}');
+assert.ok(!codes('There is {2.String|enAn} here', 'Ở đây có {2.String}').some((code) => code === 'english_token_modifier' || code === 'syntax_mismatch'));
+assert.ok(!codes('{0.SimPronounSubjective|xxUpper} is here', '{0.SimPronounSubjective|xxUpper} ở đây').includes('english_token_modifier'));
 assert.ok(!codes(`Hi ${EM} there`, 'Chào - bạn').includes('number_mismatch'));
 assert.ok(!codes(`Born 1883${EN}1920`, 'Sinh 1883-1920').includes('number_mismatch'));
 assert.equal(normalizeTypographicDashes(`Giảm ${EN}20%`), 'Giảm -20%');

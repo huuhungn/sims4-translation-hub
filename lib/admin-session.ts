@@ -2,6 +2,8 @@ const ADMIN_USERNAME = 'admin';
 const ADMIN_ROLE = 'super-admin';
 export const ADMIN_SESSION_COOKIE_NAME = 'sims4_admin_session';
 export const ADMIN_REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
+export const ADMIN_SESSION_SECRET_MIN_LENGTH = 32;
 
 export type AdminRole = typeof ADMIN_ROLE;
 
@@ -9,7 +11,7 @@ export type AdminSessionClaims = {
   sub: typeof ADMIN_USERNAME;
   role: AdminRole;
   iat: number;
-  exp: number | null;
+  exp: number;
   remember: boolean;
 };
 
@@ -21,7 +23,11 @@ export type AdminUser = {
 const encoder = new TextEncoder();
 
 function getSessionSecret(): string {
-  return process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_PASSWORD || 'dev-only-admin-session-secret';
+  const secret = process.env.ADMIN_SESSION_SECRET ?? '';
+  if (secret.length < ADMIN_SESSION_SECRET_MIN_LENGTH) {
+    throw new Error(`ADMIN_SESSION_SECRET must have at least ${ADMIN_SESSION_SECRET_MIN_LENGTH} characters`);
+  }
+  return secret;
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -85,7 +91,7 @@ function isAdminSessionClaims(value: unknown): value is AdminSessionClaims {
     candidate.sub === ADMIN_USERNAME &&
     candidate.role === ADMIN_ROLE &&
     typeof candidate.iat === 'number' &&
-    (typeof candidate.exp === 'number' || candidate.exp === null) &&
+    typeof candidate.exp === 'number' &&
     typeof candidate.remember === 'boolean'
   );
 }
@@ -107,7 +113,7 @@ export async function createAdminSessionToken(options: { remember: boolean }): P
     sub: ADMIN_USERNAME,
     role: ADMIN_ROLE,
     iat: issuedAt,
-    exp: options.remember ? issuedAt + ADMIN_REMEMBER_MAX_AGE_SECONDS : null,
+    exp: issuedAt + (options.remember ? ADMIN_REMEMBER_MAX_AGE_SECONDS : ADMIN_SESSION_MAX_AGE_SECONDS),
     remember: options.remember,
   };
   const payload = base64UrlEncodeText(JSON.stringify(claims));
@@ -135,7 +141,7 @@ export async function verifyAdminSessionToken(token: string | undefined | null):
     if (!isAdminSessionClaims(claims)) {
       return null;
     }
-    if (claims.exp !== null && claims.exp < Math.floor(Date.now() / 1000)) {
+    if (claims.exp < Math.floor(Date.now() / 1000)) {
       return null;
     }
 

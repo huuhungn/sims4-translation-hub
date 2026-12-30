@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ADMIN_SESSION_SECRET_MIN_LENGTH } from './admin-session';
 
 /**
  * Zod schema for all environment variables.
@@ -104,7 +105,9 @@ export const envSchema = z.object({
   // App
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   ADMIN_PASSWORD: z.string().min(1, 'ADMIN_PASSWORD is required for the dashboard'),
-  ADMIN_SESSION_SECRET: z.string().default(''),
+  ADMIN_SESSION_SECRET: z
+    .string()
+    .min(ADMIN_SESSION_SECRET_MIN_LENGTH, `ADMIN_SESSION_SECRET must have at least ${ADMIN_SESSION_SECRET_MIN_LENGTH} characters`),
 });
 
 export type Env = z.infer<typeof envSchema>;

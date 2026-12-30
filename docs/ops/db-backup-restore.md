@@ -2,14 +2,14 @@
 
 `scripts/ops/backup-db.ps1` dumps the hub database to `D:\dev-cold` and checks the dump. It only reads the hub
 database; with `-VerifyRestore` it also restores into a throwaway database and drops it afterwards.
-`-Slim` skips the data of the regenerable vector tables, `-Keep N` trims old dumps of one series, `-KeepTotal N` caps all full dumps and `-StartDb` brings the
+`-Slim` skips the data of the regenerable vector tables, `-Keep N` trims old dumps of one series, `-KeepTotal N` caps all full dumps, `-KeepSlimTotal N` caps all slim dumps and `-StartDb` brings the
 database container up (and down again) by itself, so the whole thing can run unattended from a scheduled task.
 
 ## File naming
 
 `<Topic>_<Purpose>_<YYYY-MM-DD>_v<N>.dump`, for example `Sims4Hub_DbBackup_2026-12-14_v1.dump`.
 `N` starts at 1 and goes up for each extra dump on the same day, so nothing is overwritten. Each dump gets a
-`<file>.sha256` next to it. `-Keep N` (below) rotates one series; `-KeepTotal N` (default 3) caps the verified full dumps of the topic across all purposes. A slim dump
+`<file>.sha256` next to it. `-Keep N` (below) rotates one series; `-KeepTotal N` (default 2) caps the verified full dumps of the topic across all purposes and `-KeepSlimTotal N` (default 2) the slim ones. A slim dump
 (`-Slim`) always goes into its own series: the purpose gets a `Slim` suffix (`DbBackup` becomes `DbBackupSlim`,
 `BeforeImport` becomes `BeforeImportSlim`), so rotation can never touch full dumps. A purpose that already ends in
 `Slim` (in any letter case) is rejected without `-Slim`, and `-Slim` does not append a second suffix to it.
@@ -56,7 +56,7 @@ fixups file, then `--section=post-data`.
 
 ### Rotation (`-Keep N`)
 
-`-Keep 0` (the default) keeps everything in the series; `-KeepTotal` (default 3, full runs with `-VerifyRestore`, see the next section) still caps the full dumps across purposes. With `-Keep N` the script, only after the new dump passed the table of
+`-Keep 0` (the default) keeps everything in the series; `-KeepTotal` (default 2, full runs with `-VerifyRestore`) and `-KeepSlimTotal` (default 2, slim runs), see the next sections, still cap the dumps across purposes. With `-Keep N` the script, only after the new dump passed the table of
 contents check (and the restore check when `-VerifyRestore` is set), deletes verified dumps (those that have a
 `.sha256`) with the same `<Topic>_<Purpose>_` prefix beyond the `N` newest, together with their companion files
 (`<dump>.sha256`). This run's dump always counts as one of the `N`. A dump without a `.sha256` (for example a
@@ -71,25 +71,34 @@ with code 3 (the new dump is fine; the old ones were not all removed).
 ### Total cap (`-KeepTotal N`)
 
 Every purpose is its own series, so `-Keep` never trims `PreDeploy` against `RefactorBase` and the destination fills
-up (a full dump is about 9.7 GB). `-KeepTotal N` (default 3, range 0 to 1000) therefore also caps all verified full
+up (a full dump is about 9.7 GB). `-KeepTotal N` (default 2, range 0 to 1000) therefore also caps all verified full
 dumps of this run's `<Topic>`, whatever their purpose. It runs after the per-series rotation, only after a full
 (not `-Slim`) dump that was checked with `-VerifyRestore` (a dump that passed only the table of contents check, for
 example a truncated one on a full disk, must not delete dumps that passed a restore check), and keeps the `N` newest, ordered by the `yyyy-MM-dd` date in the file name and then by the
 file's last write time (version numbers of different purposes are not comparable). This run's dump always counts as
 one of the `N`; older ones are deleted with their companion files. Never touched: slim dumps (a purpose ending in
-`Slim`, any letter case; they have their own series and `-Keep`), dumps without a `.sha256`, `.bad` files, other
+`Slim`, any letter case; they have their own cap, see below), dumps without a `.sha256`, `.bad` files, other
 topics and any other file. A slim run never applies the cap, so it can never delete a full dump; a full run without `-VerifyRestore` skips it
-and logs `keep-total=skipped(no-verify-restore)` (a slim run logs `keep-total=n/a(slim)`). `-KeepTotal 0` turns the
+and logs `keep-total=skipped(no-verify-restore)`. `-KeepTotal 0` turns the
 cap off. `-Keep` larger than `-KeepTotal` cannot keep more than `-KeepTotal` full dumps: the script warns and adds
 `keep-exceeds-keep-total` to the log line. A cap failure is handled like a rotation failure (`OK, rotation failed`, exit code 3).
+
+### Slim cap (`-KeepSlimTotal N`)
+
+A purpose per release (`R16z8epSlim`, `R16z8eqSlim`, ...) starts a new series each time, so `-Keep` never trimmed them:
+79 slim dumps took 61 GB in nine days. Every `-Slim` run therefore keeps only the `N` newest verified slim dumps
+of the topic across all purposes (default 2, 0 turns it off), by the same rules as the total cap. It needs no
+`-VerifyRestore`, like `-Keep`, and never deletes a full dump. The log line shows `keep-slim-total=N` with the dumps
+kept and deleted. The cap crosses series, so two later slim runs also remove the scheduled task's restore-checked
+`DbBackupSlim` dump, even when those runs had no `-VerifyRestore`. To keep one slim dump longer, pin it.
 
 ### Pinned dumps (`<dump>.pin`)
 
 A dump that must outlive both rotations (for example the refactor base that the `MCP-CHECK` and `NET-CHECK` baselines
 were captured on, see `docs/refactor/ROADMAP.md`, "Pinned SCRATCH for baselines") gets a companion file
 `<dump>.pin` next to it, for example `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin`. Its content is free text: one line
-with the reason and the date it was pinned. While the `.pin` file exists, neither `-Keep` nor `-KeepTotal` deletes
-the dump, and neither counts it: `-Keep N` and `-KeepTotal N` still keep `N` unpinned dumps, so a pinned dump costs
+with the reason and the date it was pinned. While the `.pin` file exists, none of `-Keep`, `-KeepTotal` and `-KeepSlimTotal` deletes
+the dump, and none counts it: they still keep `N` unpinned dumps, so a pinned dump costs
 disk space on top of the cap (about 9.7 GB for a full one). The log line of every good dump (`OK` or `OK, rotation failed`) lists the
 topic's pinned dumps as `pinned=[...]`. Do not rename a pinned dump (the `.pin` file is matched by name). To unpin, delete the `.pin` file by
 hand; the next run then rotates the dump like any other. A `.pin` left behind by a lost dump keeps its version number
@@ -121,7 +130,7 @@ Builds a temp folder of fake files (the new dump, older verified dumps, a partia
 dump, a full-series dump, another topic, a csv), checks what rotation keeps and deletes (including `-Keep 1` with a
 differently written destination path, and the `.slim-fixups.sql` companions), applies it, checks the total cap
 (mixed purposes, ordering by date then write time with a same-date tie-break between two candidates, slim, unverified, `.bad`, other-topic and other files untouched,
-the current dump never a delete candidate, `-KeepTotal 0` deleting nothing), checks the fixup statements
+the current dump never a delete candidate, `-KeepTotal 0` deleting nothing), checks the slim cap the same way, checks the fixup statements
 generated from a fake foreign key list (including the NOT NULL refusal), checks the Slim purpose guard in any letter
 case, checks that pinned dumps survive both `-Keep` and `-KeepTotal` without taking a slot (and that
 `Remove-RotatedDump` refuses one), and prints `[selftest] PASSED`. It never
@@ -224,7 +233,9 @@ and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not runnin
 ## Restore for real
 
 Restore into a new database first and swap names only after it reads back, so a failed restore never leaves the
-hub without a database. Take a fresh dump first (`-Purpose BeforeRestore`).
+hub without a database. First pin the dump you are about to restore (`Set-Content "$dump.pin" 'restore target'`), because
+the total cap could delete it when the next step makes a new dump, then take a fresh dump (`-Purpose BeforeRestore`).
+Delete the `.pin` file when the restore is done.
 
 ```powershell
 $dump = 'D:\dev-cold\Sims4Hub_DbBackup_2026-12-14_v1.dump'

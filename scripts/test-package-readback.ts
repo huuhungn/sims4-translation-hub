@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { buildStblInstance, writeStblPackage } from '../lib/package-writer';
 import { normalizeStblText, writeStbl } from '../lib/stbl-writer';
 import { markTestStringIfFits } from '../lib/test-package-marker';
-import { compareWithExpected, readPackageStbls, stripTestMarker, type ExpectedPack } from './release/package-readback';
+import { compareWithExpected, findKeyConflicts, readPackageStbls, stripTestMarker, type ExpectedPack } from './release/package-readback';
 
 const packA = [
   { instance_id: '0x00000001', text: 'Xin chào' },
@@ -79,6 +79,12 @@ const tables = compareWithExpected(extra, expected, false);
 assert.deepEqual(tables.unknownTables, [`0x${buildStblInstance('pack-x').toString(16).padStart(16, '0')}`]);
 assert.deepEqual(tables.missingTables, ['pack-0', 'pack-1']);
 assert.equal(tables.missing.length, 3);
+
+// One key in two tables: the same text is harmless, a different text is a conflict.
+const table = (instance: bigint, strings: [number, string][]) => ({ type: 0x220557da, group: 0, instance, strings: new Map(strings) });
+assert.deepEqual(findKeyConflicts([table(1n, [[0x3262cb21, 'a'], [2, 'same']]), table(2n, [[0x3262cb21, 'b'], [2, 'same']])], new Map([[1n, { name: 'base', strings: new Map() }]])), [
+  'base / 0x0000000000000002 0x3262CB21',
+]);
 
 // Game-style package: constant type in the index flags, one uncompressed STBL and one deleted entry.
 const stbl = writeStbl([{ instance_id: '0x00000042', text: 'Hello' }]);

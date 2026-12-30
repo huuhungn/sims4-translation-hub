@@ -601,6 +601,7 @@ function EditPackModalForm({
                   src={form.headerImage}
                   alt="Xem trước ảnh bìa"
                   fill
+                  unoptimized
                   sizes="(max-width: 768px) 100vw, 672px"
                   className="object-fill"
                   onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}

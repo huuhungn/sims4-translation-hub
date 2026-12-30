@@ -13,7 +13,6 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'app/api/ai/rag-health/route.ts': 'app/api/ai/rag-health/route.ts',
   'app/api/ai/rag-health/warmup/route.ts': 'app/api/ai/rag-health/warmup/route.ts',
   'app/api/ai/rag-quality/route.ts': 'app/api/ai/rag-quality/route.ts',
-  'app/api/debug/seed/route.ts': 'app/api/debug/seed/route.ts',
   'app/api/dictionary/reference-reindex/route.ts': 'app/api/dictionary/reference-reindex/route.ts',
   'app/api/etl/knowledge-sync/route.ts': 'app/api/etl/knowledge-sync/route.ts',
   'app/api/glossary/impact-audit/route.ts': 'app/api/glossary/impact-audit/route.ts',

@@ -13,6 +13,7 @@ import { archiveLockedTranslations, lockTranslationsForDelete, translationIdIn }
 import { recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 import { resolveWorkspaceAssignment } from '@/services/workspace/assignment';
 import {
+  bulkDeleteRowSet,
   ConfirmationRequiredError,
   createBulkDeleteConfirmationToken,
   readBulkDeleteConfirmationToken,
@@ -151,6 +152,9 @@ async function resolveBulkDeleteScope(input: BulkDeleteFilterInput) {
   const includeApproved = input.includeApproved === true;
   return {
     whereExpr,
+    deleteWhere: includeApproved
+      ? whereExpr
+      : requireBulkDeleteWhere(and(whereExpr, unprotectedStatusSql(translations.status))),
     includeApproved,
     confirmationScope: {
       actor: input.editedBy,
@@ -181,9 +185,12 @@ export async function confirmBulkDeleteByFilter(
   input: BulkDeleteFilterInput
 ): Promise<{ confirmationToken: string; deletableCount: number; skippedProtected: number }> {
   try {
-    const { whereExpr, includeApproved, confirmationScope } = await resolveBulkDeleteScope(input);
-    const counted = await countBulkDeleteScope(db, whereExpr, includeApproved);
-    return { ...counted, confirmationToken: createBulkDeleteConfirmationToken(confirmationScope, counted.deletableCount) };
+    const { whereExpr, deleteWhere, includeApproved, confirmationScope } = await resolveBulkDeleteScope(input);
+    const { skippedProtected } = await countBulkDeleteScope(db, whereExpr, includeApproved);
+    // Same order as lockTranslationsForDelete, so the same rows give the same row set.
+    const rows = await db.select({ id: translations.id }).from(translations).where(deleteWhere).orderBy(asc(translations.id));
+    const ids = rows.map((row) => row.id);
+    return { deletableCount: ids.length, skippedProtected, confirmationToken: createBulkDeleteConfirmationToken(confirmationScope, ids) };
   } catch (error) {
     throw new DatabaseError('Failed to count the workspace strings to delete', error);
   }
@@ -193,11 +200,8 @@ export async function bulkDeleteWorkspaceStringsByFilter(
   input: BulkDeleteFilterInput & { confirmationToken?: string }
 ): Promise<{ deletedCount: number; skippedProtected: number }> {
   try {
-    const { whereExpr, includeApproved, confirmationScope } = await resolveBulkDeleteScope(input);
-    const confirmedCount = readBulkDeleteConfirmationToken(confirmationScope, input.confirmationToken);
-    const deleteWhere = includeApproved
-      ? whereExpr
-      : requireBulkDeleteWhere(and(whereExpr, unprotectedStatusSql(translations.status)));
+    const { whereExpr, deleteWhere, includeApproved, confirmationScope } = await resolveBulkDeleteScope(input);
+    const confirmedRowSet = readBulkDeleteConfirmationToken(confirmationScope, input.confirmationToken);
 
     const result = await db.transaction(async (tx) => {
       const { deletableCount, skippedProtected } = await countBulkDeleteScope(tx, whereExpr, includeApproved);
@@ -207,10 +211,8 @@ export async function bulkDeleteWorkspaceStringsByFilter(
 
       // Count what is locked and deleted: rows can change status between the count above and the lock.
       const deletedIds = await lockTranslationsForDelete(tx, deleteWhere);
-      if (deletedIds.length !== confirmedCount) {
-        throw new ConfirmationRequiredError(
-          `The confirmed delete was for ${confirmedCount} strings, but the scope now has ${deletedIds.length}.`
-        );
+      if (bulkDeleteRowSet(deletedIds) !== confirmedRowSet) {
+        throw new ConfirmationRequiredError('The strings in this scope changed after the confirmation.');
       }
       await archiveLockedTranslations(tx, deletedIds, input.editedBy);
       await tx.delete(translations).where(translationIdIn(deletedIds));

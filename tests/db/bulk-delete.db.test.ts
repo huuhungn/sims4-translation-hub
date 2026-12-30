@@ -1,7 +1,7 @@
 // Workspace bulk delete on real Postgres: the scope delete (`scope: "all"` in the route) keeps approved and
 // human_edited rows unless `includeApproved` is passed (W1-06); the id delete refuses protected rows (W1-11).
 // Both copy what they delete into `translation_archive` and queue the semantic removal (W8-03a). The scope delete needs
-// the token of a confirmation for the same scope and the same number of rows (W8-03b).
+// the token of a confirmation for the same scope and the same rows (W8-03b).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -220,18 +220,21 @@ test('scope delete without the token of the same scope deletes nothing', async (
   assert.deepEqual(await semanticRemovalIds(), []);
 });
 
-test('scope delete is refused when the number of rows changed after the confirmation', async () => {
-  const { file, rows } = await seedTranslationStatuses(['pending', 'ai_translated', 'approved']);
-  const scope = { editedBy: 'tester', fileId: file.id };
-  const { confirmationToken } = await confirmBulkDeleteByFilter(scope);
-  await db.update(translations).set({ status: 'pending' }).where(eq(translations.id, rows[2].id));
+for (const swapped of [false, true]) {
+  test(`scope delete is refused when ${swapped ? 'as many other rows are' : 'another row is'} in the scope after the confirmation`, async () => {
+    const { file, rows } = await seedTranslationStatuses(['pending', 'ai_translated', 'approved']);
+    const scope = { editedBy: 'tester', fileId: file.id };
+    const { confirmationToken } = await confirmBulkDeleteByFilter(scope);
+    await db.update(translations).set({ status: 'pending' }).where(eq(translations.id, rows[2].id));
+    if (swapped) await db.update(translations).set({ status: 'approved' }).where(eq(translations.id, rows[0].id));
 
-  await assert.rejects(bulkDeleteWorkspaceStringsByFilter({ ...scope, confirmationToken }), {
-    name: 'ConfirmationRequiredError',
-    message: /was for 2 strings, but the scope now has 3/,
+    await assert.rejects(bulkDeleteWorkspaceStringsByFilter({ ...scope, confirmationToken }), {
+      name: 'ConfirmationRequiredError',
+      message: /changed after the confirmation/,
+    });
+
+    assert.equal((await remainingStatuses(file.id)).length, 3);
+    assert.deepEqual(await archivedCopies(), []);
+    assert.deepEqual(await semanticRemovalIds(), []);
   });
-
-  assert.equal((await remainingStatuses(file.id)).length, 3);
-  assert.deepEqual(await archivedCopies(), []);
-  assert.deepEqual(await semanticRemovalIds(), []);
-});
+}

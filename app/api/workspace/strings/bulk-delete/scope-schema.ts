@@ -5,7 +5,8 @@ import { TRANSLATION_STATUSES } from '@/types';
 export const bulkDeleteScopeSchema = z.object({
   scope: z.literal('all'),
   filters: z
-    .object({
+    // Strict: a filter this delete does not know must refuse it, not widen it.
+    .strictObject({
       fileId: z.string().uuid().optional(),
       status: z.enum(TRANSLATION_STATUSES).optional(),
       search: z.string().trim().max(300).optional(),

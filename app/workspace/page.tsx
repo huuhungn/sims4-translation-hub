@@ -1651,6 +1651,13 @@ function WorkspacePageContent() {
 
     return allAvailableSelected ? undefined : selected;
   }, [fileOptions, selectedPackKeys, workspaceKind]);
+  // Vanilla rows span many pack files, so only a single selected pack maps to one file to export or to bulk delete.
+  const exportFileId =
+    workspaceKind === 'vanilla'
+      ? selectedPackKeys.length === 1
+        ? (fileOptions.find((option) => option.sourceScopeKey === selectedPackKeys[0])?.id ?? null)
+        : null
+      : selectedFileId;
   const hasActiveWorkspaceFilter =
     statusFilter !== 'all' ||
     sourceFilter !== 'all' ||
@@ -4825,16 +4832,30 @@ function WorkspacePageContent() {
     });
   };
 
+  const bulkDeleteScopeKey = `${scopeKey}:${searchQuery}`;
+  const bulkDeleteScopeKeyRef = useRef(bulkDeleteScopeKey);
+  useEffect(() => {
+    bulkDeleteScopeKeyRef.current = bulkDeleteScopeKey;
+  }, [bulkDeleteScopeKey]);
   // A ref, not `bulkDeleting`: that would disable the button that was pressed, and the dialog could not give it the focus back.
   const countingBulkDeleteRef = useRef(false);
   const handleBulkDelete = async () => {
     if (selectedCount === 0 || bulkDeleting || countingBulkDeleteRef.current) return;
 
     if (allWorkspaceSelected) {
+      // The server deletes by file, status and search only: any other narrowing would delete rows the list hides.
+      if (sourceFilter !== 'all' || aiScoreFilter !== 'all' || contentFilter !== 'all') {
+        setErrorMessage('Không xóa được cả phạm vi khi đang lọc theo nguồn, điểm AI hoặc nội dung. Hãy bỏ các bộ lọc đó, hoặc chọn từng chuỗi cần xóa.');
+        return;
+      }
+      if (!exportFileId) {
+        setErrorMessage('Chỉ xóa được cả phạm vi khi chọn đúng một pack. Hãy chọn một pack, hoặc chọn từng chuỗi cần xóa.');
+        return;
+      }
       const scope: WorkspaceBulkDeleteScope = {
         scope: 'all',
         filters: {
-          fileId: selectedFileId ?? undefined,
+          fileId: exportFileId,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           search: searchQuery.trim() || undefined,
         },
@@ -4854,15 +4875,15 @@ function WorkspacePageContent() {
         if (!response.ok || !payload.success || !payload.data) {
           throw new Error(getErrorMessageFromPayload(payload, 'Không đếm được số chuỗi sẽ xóa'));
         }
-        // The selection was dropped (a new filter, another project) while the server counted.
-        if (!allWorkspaceSelectedRef.current) return;
+        // The selection was dropped, or made again for another scope, while the server counted.
+        if (!allWorkspaceSelectedRef.current || bulkDeleteScopeKeyRef.current !== bulkDeleteScopeKey) return;
 
         const { confirmationToken, deletableCount, skippedProtected } = payload.data;
         if (deletableCount === 0) {
           setErrorMessage('Không có chuỗi nào để xóa trong phạm vi này. Chuỗi đã duyệt hoặc đã sửa tay luôn được giữ lại.');
           return;
         }
-        setConfirmDialog({
+        const dialog: WorkspaceConfirmDialogState = {
           action: 'bulk-delete',
           request: { ...scope, confirmationToken },
           title: 'Xóa tất cả chuỗi trong phạm vi?',
@@ -4871,7 +4892,9 @@ function WorkspacePageContent() {
             (skippedProtected > 0 ? ` ${formatNumber(skippedProtected)} chuỗi đã duyệt hoặc đã sửa tay được giữ lại.` : ''),
           confirmLabel: 'Xóa tất cả trong phạm vi',
           tone: 'danger',
-        });
+        };
+        // A dialog opened while the server counted stays: its button must not turn into this delete.
+        setConfirmDialog((current) => current ?? dialog);
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : 'Không đếm được số chuỗi sẽ xóa');
       } finally {
@@ -5703,13 +5726,6 @@ function WorkspacePageContent() {
   }, [detail]);
   const sourceMissing = detail?.sourceLifecycle === 'missing' || Boolean(detail?.sourceChangeSummary?.missing);
 
-  // Vanilla rows span many pack files, so only a single selected pack maps to one exportable file.
-  const exportFileId =
-    workspaceKind === 'vanilla'
-      ? selectedPackKeys.length === 1
-        ? (fileOptions.find((option) => option.sourceScopeKey === selectedPackKeys[0])?.id ?? null)
-        : null
-      : selectedFileId;
   const changePackSelection = (nextValues: string[]) => {
     clearSelection();
     setHistoryStack([]);

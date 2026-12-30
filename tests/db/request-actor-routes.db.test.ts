@@ -291,7 +291,7 @@ const STABLE: Array<[RegExp, string]> = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>'],
   [/(workspace-bulk-ai-[a-z_-]+)-[0-9a-z]{8,9}-[0-9a-z]{1,6}$/, '$1-*'],
   [/0x0{10}[0-9a-f]{6}/g, '<instance>'],
-  [/^\d{13}(\.\d+)\.[\w-]{43}$/, '<expiry>$1.<signature>'],
+  [/^\d{13}(\.\d+)-[\w-]{43}\.[\w-]{43}$/, '<expiry>$1.<signature>'],
   [/(English text|Test project|Test file|test-project-|test-file-) ?\d+/g, '$1 <n>'],
 ];
 function normalize(value: unknown): unknown {

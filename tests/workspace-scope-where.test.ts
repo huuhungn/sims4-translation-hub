@@ -210,7 +210,7 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
 
         const confirmationToken = createBulkDeleteConfirmationToken(
           { actor: 'tester', fileId: fileId ?? defaultScope.fileId, status, search, includeApproved: false },
-          2
+          [1, 2]
         );
         assert.deepEqual(await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId, status, search, confirmationToken }), {
           deletedCount: 2,
@@ -262,7 +262,7 @@ test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the count
   });
   const confirmationToken = createBulkDeleteConfirmationToken(
     { actor: 'tester', fileId: fileScope.fileId, includeApproved: true },
-    2
+    [1, 2]
   );
   assert.deepEqual(
     await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: fileScope.fileId, includeApproved: true, confirmationToken }),

@@ -48,7 +48,10 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   ],
   'app/api/ollama/models/route.ts': 'app/api/ollama/models/route.ts',
   'app/api/packs/sync/route.ts': 'app/api/packs/sync/route.ts',
-  'app/api/packs/unmapped/[id]/map/route.ts': 'app/api/packs/unmapped/[id]/map/route.ts',
+  'app/api/packs/unmapped/[id]/map/route.ts': [
+    'app/api/packs/unmapped/[id]/map/route.ts',
+    'services/unmapped-dlc.service.ts',
+  ],
   'app/api/workspace/approved-quality-audit/route.ts': 'app/api/workspace/approved-quality-audit/route.ts',
   'app/api/workspace/batch-translate/route.ts': 'app/api/workspace/batch-translate/route.ts',
   'app/api/workspace/evaluate/route.ts': 'app/api/workspace/evaluate/route.ts',

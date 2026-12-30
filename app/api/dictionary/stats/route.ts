@@ -1,21 +1,12 @@
 import { NextResponse } from 'next/server';
-import { count } from 'drizzle-orm';
-import { db } from '@/db';
-import { lot51StringSources } from '@/db/schema';
 import { formatErrorResponse } from '@/lib/errors';
+import { getDictionaryStats } from '@/services/dictionary-strings.service';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const [row] = await db.select({ count: count() }).from(lot51StringSources);
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        totalRecords: Number(row?.count ?? 0),
-      },
-    });
+    return NextResponse.json({ success: true, data: await getDictionaryStats() });
   } catch (error) {
     const formatted = formatErrorResponse(error);
     return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });

@@ -3316,6 +3316,15 @@ W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the 
 - Acceptance: no route reads `x-editor-id` directly; a forged header cannot change the recorded actor of a session
   request.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-30, W8-13a). (1) Split. 18 of the 29 route files were listed in
+  `tests/architecture/untouched-writers.json` with `characterizedBy: null`, so CI refuses added lines there. `W8-13a`
+  (tests only) records what those routes write and whom they name (`tests/db/request-actor-routes.db.test.ts`; W8-11a
+  covers `approved-consistency` and `suggestions/[id]/approve`). `W8-13b` is the change above. (2) A session records
+  `admin@sims4.local`, the string the UI already stores, not the bare user name `admin`: the stored actor is also the key
+  that finds a person's own human draft (`translation_suggestions.created_by`, `buildSuggestionSelects` and
+  `createTranslationSuggestion`), so another string would hide every existing draft from the workspace. An MCP client
+  gets drafts of its own for the same reason. (3) A request that carries neither mechanism is refused with 401 by the
+  resolver. The proxy already refuses it, so no client sees a difference.
 
 ### W8-14 Harden: mod-project delete archives and needs a confirmation token
 - Type: security-fix; Size: ~250; Deps: W8-02 (live-applied), W8-03a, W8-03b (the token helper), W3-12; Parallel: yes

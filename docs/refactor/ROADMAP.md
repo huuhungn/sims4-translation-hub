@@ -3265,6 +3265,12 @@ W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the 
 - Acceptance: no automatic approve path replaces the text of a row that is approved or human_edited at `UPDATE` time;
   explicit approvals unchanged.
 - Rollback: `REVERT`.
+- **Roadmap correction (split, characterize-first rule).** `app/api/workspace/suggestions/[id]/approve/route.ts` and
+  `services/approved-consistency.service.ts` must pass the explicit flag, but `tests/architecture/untouched-writers.json`
+  still listed both with `characterizedBy: null` (flagged by W3-11), so CI refuses added lines there. The wave runs as
+  two PRs: **W8-11a**, tests only: `tests/db/explicit-approve-routes.db.test.ts` calls both routes on seeded rows and
+  pins that an explicit approval replaces the text of any row, protected ones included; **W8-11b**, the change of the
+  steps above, which keeps the W8-11a fixture unchanged.
 
 ### W8-12 Audit rows record the real outcome
 - Type: behavior-change; Size: ~120; Deps: W7-05; Parallel: yes with W8-02..W8-09, W8-13, W8-14 (not W8-11: same

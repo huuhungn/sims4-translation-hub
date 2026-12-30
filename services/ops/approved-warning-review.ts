@@ -448,9 +448,12 @@ async function writeReports(report: ApprovedWarningReviewReport, requestedPath: 
   return reportWithPaths;
 }
 
-export async function buildApprovedWarningReviewReport(args: Pick<ReviewArgs, 'reportPath'>): Promise<ApprovedWarningReviewReport> {
+export async function buildApprovedWarningReviewReport(
+  args: Pick<ReviewArgs, 'reportPath'> & { signal?: AbortSignal }
+): Promise<ApprovedWarningReviewReport> {
   const audit = await buildApprovedQualityAudit({
     includePasses: false,
+    signal: args.signal,
   });
   const warningFindings = audit.findings.filter((finding) => finding.severity === 'warning');
   const rows = warningFindings.map(toReviewRow).sort((left, right) => {

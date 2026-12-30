@@ -3294,13 +3294,16 @@ W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the 
   details only), tests.
 - Steps: one change commit. The finalize audit row is written after the approval attempt: `autoApprove` is true only
   when a row was approved, the requested value moves to a new `autoApproveRequested` key, and `approvalStatus` is
-  added. `markBatchTranslationFailure` adds `.returning({ id })` to its `UPDATE` and logs `statusChanged: true|false`.
+  added. `markBatchTranslationFailure` returns the status before its `UPDATE` and logs `statusChanged: true|false`.
   `git grep` the readers of these detail keys (`lib/`, `app/`, `services/`, `scripts/ops/`) first; a reader that relies
   on the old `autoApprove` meaning switches to `autoApproveRequested` in the same commit, listed in the PR.
 - Verify: `STD` with `test:db`; tests show old and new details for a skipped protected row (finalize) and for a
   protected and an unprotected row (batch failure); no other matrix output changes.
 - Acceptance: both audit rows say what the write did.
 - Rollback: `REVERT`.
+- Roadmap correction (W8-12): the step said `.returning({ id })`, so `statusChanged` would mean "the `UPDATE` matched a
+  row". A retried batch job marks its rows again, and the second run would log `statusChanged: true` for a row that was
+  already `needs_review`. The step now returns the previous status; the DB test covers the second run.
 
 ### W8-13 Harden: server-side actor resolver
 - Type: security-fix; Size: ~350 (split `W8-13a`/`b` by the size rule if over); Deps: W8-06a; Parallel: yes with

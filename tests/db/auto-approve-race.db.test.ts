@@ -81,5 +81,9 @@ for (const [name, review] of Object.entries(REVIEWS)) {
     const versions = await db.select().from(translationVersions).where(eq(translationVersions.editedBy, 'system'));
     const audits = await db.select().from(auditLog).where(and(eq(auditLog.action, 'translation.suggestion_approved'), eq(auditLog.performedBy, 'system')));
     assert.deepEqual([versions.length, audits.length], autoApproved ? [1, 1] : [0, 0]);
+    // The finalize audit row says what the write did, not what the caller asked for.
+    const [finalized] = await db.select().from(auditLog).where(eq(auditLog.action, 'translation.option_evaluation_finalized'));
+    const { autoApproveRequested, autoApprove, approvalStatus } = finalized.details as Record<string, unknown>;
+    assert.deepEqual([autoApproveRequested, autoApprove, approvalStatus], [true, autoApproved, review.approvalStatus]);
   });
 }

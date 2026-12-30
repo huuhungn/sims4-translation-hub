@@ -542,7 +542,7 @@ export async function markBatchTranslationFailure(
 ): Promise<void> {
   try {
     const now = new Date();
-    await db
+    const [updated] = await db
       .update(translations)
       .set({
         status: 'needs_review',
@@ -553,15 +553,20 @@ export async function markBatchTranslationFailure(
       .where(and(
         eq(translations.id, translationId),
         unprotectedStatusSql(translations.status)
-      ));
+      ))
+      // A subquery in RETURNING reads the statement's snapshot, so this is the status before the update.
+      .returning({
+        previousStatus: sql<TranslationStatus>`(select t.status from ${translations} t where t.id = ${translationId})`,
+      });
 
-    // Still written for a skipped protected row: it records that the AI run failed, not a status change.
+    // Still written for a skipped protected row: the AI run failed, and statusChanged says whether the row was demoted.
     await db.insert(auditLog).values({
       action: 'translation.batch_ai_failed',
       entityType: 'translations',
       entityId: translationId,
       details: {
         reason,
+        statusChanged: updated !== undefined && updated.previousStatus !== 'needs_review',
       },
       performedBy: 'system',
     });

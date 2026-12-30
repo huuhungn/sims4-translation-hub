@@ -212,7 +212,7 @@ export async function bulkDeleteWorkspaceStringsByFilter(
       // Count what is locked and deleted: rows can change status between the count above and the lock.
       const deletedIds = await lockTranslationsForDelete(tx, deleteWhere);
       if (bulkDeleteRowSet(deletedIds) !== confirmedRowSet) {
-        throw new ConfirmationRequiredError('The strings in this scope changed after the confirmation.');
+        throw new ConfirmationRequiredError('The strings in this scope changed after the confirmation.', confirmationScope);
       }
       await archiveLockedTranslations(tx, deletedIds, input.editedBy);
       await tx.delete(translations).where(translationIdIn(deletedIds));

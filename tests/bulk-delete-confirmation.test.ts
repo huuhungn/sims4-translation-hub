@@ -40,6 +40,16 @@ test('a token is refused for any other scope or actor', () => {
   }
 });
 
+test('a project delete token holds for its own project and actor only, and never for a bulk delete', () => {
+  const project = { actor: SCOPE.actor, projectId: SCOPE.fileId };
+  const token = createBulkDeleteConfirmationToken(project, IDS);
+  assert.equal(readBulkDeleteConfirmationToken(project, token), bulkDeleteRowSet(IDS));
+  for (const other of [{ ...project, actor: 'mcp:default' }, { ...project, projectId: '33333333-3333-4333-8333-333333333333' }, SCOPE]) {
+    assert.throws(() => readBulkDeleteConfirmationToken(other, token), refused(/does not match/), JSON.stringify(other));
+  }
+  assert.throws(() => readBulkDeleteConfirmationToken(project, undefined), refused(new RegExp(`/api/projects/${project.projectId}/delete-confirmation`)));
+});
+
 test('a missing, edited or foreign token is refused', async () => {
   const token = createBulkDeleteConfirmationToken(SCOPE, IDS);
   const [expiresAt, rowSet, signature] = token.split('.');

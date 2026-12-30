@@ -17,6 +17,11 @@ const updateProjectSchema = z.object({
   namespace: z.string().trim().optional().nullable(),
 });
 
+const deleteProjectSchema = z.object({
+  // From POST ./delete-confirmation. Without a valid one the delete answers 409 and removes nothing.
+  confirmationToken: z.string().max(500).optional(),
+});
+
 export async function PUT(
   request: NextRequest,
   context: { params: Promise<{ projectId: string }> }
@@ -45,8 +50,11 @@ export async function DELETE(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
+    // No body means no token: the service refuses it.
+    const { confirmationToken } = deleteProjectSchema.parse(await request.json().catch(() => ({})));
     const result = await deleteProjectCascade({
       projectId: params.projectId,
+      confirmationToken,
       deletedBy: await resolveRequestActor(request),
     });
 

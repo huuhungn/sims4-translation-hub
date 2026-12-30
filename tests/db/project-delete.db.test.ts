@@ -1,14 +1,15 @@
 // Mod-project delete characterization (W3-12): `deleteProjectCascade` (services/project.service.ts, behind
 // `DELETE /api/projects/[projectId]`) on a seeded mod project with two files and one translation per status, each with
-// a version row, a suggestion and a semantic-memory row, next to a second mod project that must stay untouched. Today's outcome
-// (approved and human_edited rows deleted too, no archive), the route success response and its refusals are recorded from unchanged code in
-// tests/fixtures/project-delete.expected.json; W8-14 changes the delete, and its fixture diff is the review item.
+// a version row, a suggestion and a semantic-memory row, next to a second mod project that must stay untouched. The outcome
+// (approved and human_edited rows deleted too), the route success response and its refusals are recorded in
+// tests/fixtures/project-delete.expected.json. Since W8-14 the delete copies the rows and their versions into
+// `translation_archive` and needs the token of a confirmation for the same project and the same rows.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_PROJECT_DELETE_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { after, test } from 'node:test';
-import { asc } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { db } from '@/db';
 import {
@@ -17,12 +18,14 @@ import {
   projectSourceStrings,
   projects,
   semanticTranslationMemory,
+  translationArchive,
   translationSuggestions,
   translations,
   translationVersions,
 } from '@/db/schema';
+import { POST as requestConfirmation } from '@/app/api/projects/[projectId]/delete-confirmation/route';
 import { DELETE } from '@/app/api/projects/[projectId]/route';
-import { deleteProjectCascade } from '@/services/project.service';
+import { confirmProjectDelete, deleteProjectCascade } from '@/services/project.service';
 import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
 import { recordQueuedJobs } from './queue-recorder';
@@ -167,12 +170,47 @@ async function countsByProject(names: Map<string, string>) {
   };
 }
 
-async function callDelete(projectId: string) {
+async function callDelete(projectId: string, body?: unknown) {
   const response = await DELETE(
-    new NextRequest(`http://localhost/api/projects/${projectId}`, { method: 'DELETE', headers: { ...(await signedInHeaders()), 'x-editor-id': 'tester' } }),
+    new NextRequest(`http://localhost/api/projects/${projectId}`, {
+      method: 'DELETE',
+      headers: { ...(await signedInHeaders()), 'x-editor-id': 'tester' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
     { params: Promise.resolve({ projectId }) },
   );
   return { status: response.status, body: await response.text() };
+}
+
+async function callConfirmation(projectId: string) {
+  const response = await requestConfirmation(
+    new NextRequest(`http://localhost/api/projects/${projectId}/delete-confirmation`, { method: 'POST', headers: await signedInHeaders() }),
+    { params: Promise.resolve({ projectId }) },
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+async function readArchive() {
+  return await db
+    .select({
+      translationId: translationArchive.translationId,
+      translation: translationArchive.translation,
+      versions: translationArchive.versions,
+      deletedBy: translationArchive.deletedBy,
+    })
+    .from(translationArchive)
+    .orderBy(asc(translationArchive.translationId));
+}
+
+/** What the archive must hold after the delete of this project, read before it. */
+async function liveCopies(projectId: string) {
+  return [
+    ...(await db.execute(sql`
+      select id as "translationId", to_jsonb(t) as translation, 'tester' as "deletedBy",
+        (select jsonb_agg(to_jsonb(v)) from translation_versions v where v.translation_id = t.id) as versions
+      from translations t where project_id = ${projectId} order by id
+    `)),
+  ];
 }
 
 // The read keeps a path literal for the text-assert ratchet; this keeps it on the same file as the write.
@@ -205,9 +243,15 @@ test('deleteProjectCascade removes every row of the mod project, approved and hu
   ]);
   const before = await countsByProject(names);
   const keptBefore = await readTables();
+  const expectedArchive = await liveCopies(doomed.project.id);
 
-  const returns = await deleteProjectCascade({ projectId: doomed.project.id, deletedBy: 'tester' });
+  const input = { projectId: doomed.project.id, deletedBy: 'tester' };
+  const { confirmationToken, translationCount } = await confirmProjectDelete(input);
+  const returns = await deleteProjectCascade({ ...input, confirmationToken });
 
+  assert.equal(translationCount, TRANSLATION_STATUSES.length);
+  assert.equal(expectedArchive.length, TRANSLATION_STATUSES.length);
+  assert.deepEqual(await readArchive(), expectedArchive);
   const tables = await readTables();
   check('delete', {
     returns,
@@ -226,17 +270,65 @@ test('deleteProjectCascade removes every row of the mod project, approved and hu
   assert.deepEqual((await countsByProject(names)).translationStatuses, { '<project-kept>': [...TRANSLATION_STATUSES] });
 });
 
-// The route's success bytes, so a later change to the DELETE contract (W8-14 confirmation token) diffs against them.
+// The route's success bytes, so a later change to the DELETE contract diffs against them.
 test('DELETE deletes a mod project and returns the cascade summary', async () => {
   const doomed = await seedProjectRows('route', 'mod');
-  const response = await callDelete(doomed.project.id);
+  const confirmation = await callConfirmation(doomed.project.id);
+  assert.equal(confirmation.status, 200);
+  assert.equal(confirmation.body.data.translationCount, TRANSLATION_STATUSES.length);
+  const response = await callDelete(doomed.project.id, { confirmationToken: confirmation.body.data.confirmationToken });
   assert.equal((await readTables()).projects.length, 0);
   check('deleteThroughRoute', { ...response, body: response.body.replaceAll(doomed.project.id, '<project-route>') }, new Map());
+});
+
+// Before W8-14 the first call of this test deleted the project.
+test('DELETE without the token of the same project refuses with 409 and deletes nothing', async () => {
+  const doomed = await seedProjectRows('doomed', 'mod');
+  const other = await seedProjectRows('other', 'mod');
+  const before = await readTables();
+  const { confirmationToken } = (await callConfirmation(other.project.id)).body.data;
+  for (const body of [undefined, {}, { confirmationToken }]) {
+    const response = await callDelete(doomed.project.id, body);
+    assert.equal(response.status, 409, JSON.stringify(body));
+    assert.equal(JSON.parse(response.body).error.code, 'CONFIRMATION_REQUIRED');
+  }
+  assert.deepEqual(await readTables(), before);
+  assert.deepEqual(await readArchive(), []);
+});
+
+test('the delete is refused when the project has other translations than the confirmed ones', async () => {
+  const { project } = await seedProjectRows('doomed', 'mod');
+  const input = { projectId: project.id, deletedBy: 'tester' };
+  const { confirmationToken } = await confirmProjectDelete(input);
+  const [first] = await db.select({ id: translations.id }).from(translations).orderBy(asc(translations.id)).limit(1);
+  await db.delete(translations).where(eq(translations.id, first.id));
+  const before = await readTables();
+  await assert.rejects(deleteProjectCascade({ ...input, confirmationToken }), {
+    name: 'ConfirmationRequiredError',
+    message: /changed after the confirmation/,
+  });
+  assert.deepEqual(await readTables(), before);
+  assert.deepEqual(await readArchive(), []);
+});
+
+test('when the archive cannot be written, the project stays', async () => {
+  const { project } = await seedProjectRows('doomed', 'mod');
+  const input = { projectId: project.id, deletedBy: 'tester' };
+  const { confirmationToken } = await confirmProjectDelete(input);
+  const before = await readTables();
+  await db.execute(sql`alter table translation_archive add constraint refuse_all check (false)`);
+  try {
+    await assert.rejects(deleteProjectCascade({ ...input, confirmationToken }), { name: 'DatabaseError' });
+  } finally {
+    await db.execute(sql`alter table translation_archive drop constraint refuse_all`);
+  }
+  assert.deepEqual(await readTables(), before);
 });
 
 test('DELETE refuses a missing project with 404 and deletes nothing', async () => {
   const kept = await seedProjectRows('kept', 'mod');
   const before = await readTables();
+  assert.equal((await callConfirmation(MISSING_PROJECT_ID)).status, 404);
   const response = await callDelete(MISSING_PROJECT_ID);
   assert.deepEqual(await readTables(), before);
   check('refuseMissingProject', response, new Map([[kept.project.id, '<project-kept>']]));
@@ -245,6 +337,7 @@ test('DELETE refuses a missing project with 404 and deletes nothing', async () =
 test('DELETE refuses a non-mod project with 400 and deletes nothing', async () => {
   const vanilla = await seedProjectRows('vanilla', 'vanilla');
   const before = await readTables();
+  assert.equal((await callConfirmation(vanilla.project.id)).status, 400);
   const response = await callDelete(vanilla.project.id);
   assert.deepEqual(await readTables(), before);
   check('refuseVanillaProject', response, new Map([[vanilla.project.id, '<project-vanilla>']]));

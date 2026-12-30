@@ -7,7 +7,15 @@ import path from 'node:path';
 const ROOT = path.join(__dirname, '..', '..');
 
 export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
-  'app/ai-tasks/page.tsx': 'app/ai-tasks/page.tsx',
+  'app/ai-tasks/page.tsx': [
+    'app/ai-tasks/page.tsx',
+    'app/ai-tasks/_lib/types.ts',
+    'app/ai-tasks/_lib/payload-readers.ts',
+    'app/ai-tasks/_lib/job-format.ts',
+    'app/ai-tasks/_components/JobRowOpenMenu.tsx',
+    'app/ai-tasks/_components/JobDetailPanel.tsx',
+    'app/ai-tasks/_components/EvaluationSourceTimingPanel.tsx',
+  ],
   'app/api/ai/context-preview/route.ts': 'app/api/ai/context-preview/route.ts',
   'app/api/ai/debug-bundle/route.ts': 'app/api/ai/debug-bundle/route.ts',
   'app/api/ai/rag-health/route.ts': 'app/api/ai/rag-health/route.ts',
@@ -76,7 +84,20 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'components/prompts/RagQualityPanel.tsx',
     'components/prompts/tone-classes.ts',
   ],
-  'app/workspace/page.tsx': 'app/workspace/page.tsx',
+  'app/workspace/page.tsx': [
+    'app/workspace/page.tsx',
+    'app/workspace/_lib/types.ts',
+    'app/workspace/_lib/constants.ts',
+    'app/workspace/_lib/paging.ts',
+    'app/workspace/_lib/suggestion-quality.ts',
+    'app/workspace/_lib/lint-dismissals.ts',
+    'app/workspace/_lib/suggestion-options.ts',
+    'app/workspace/_lib/queue-status.ts',
+    'app/workspace/_lib/labels.ts',
+    'app/workspace/_lib/text-highlight.tsx',
+    'app/workspace/_lib/text-diff.tsx',
+    'components/workspace/review-audit.tsx',
+  ],
   'components/UploadCenterPage.tsx': 'components/UploadCenterPage.tsx',
   'components/packs/PacksExplorer.tsx': 'components/packs/PacksExplorer.tsx',
   'db/schema/sourceImportRuns.ts': 'db/schema/sourceImportRuns.ts',

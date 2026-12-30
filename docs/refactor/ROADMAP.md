@@ -3575,6 +3575,13 @@ user.
 - Verify: `STD` with `test:db`; `MOVE-CHECK` on the move commit; `MCP-CHECK`; allowlist entries for these files removed.
 - Rollback: `REVERT`.
 
+Roadmap correction (W9-07a): the "Characterized earlier" line was not true for this wave. W3-10 pinned the refusals of
+write handlers only, so the answers of the three routes (`app/api/ai/context-preview`, `app/api/ai/debug-bundle`,
+`app/api/workspace/queue-status`) had no byte-level test, and the four `queue-status` entries of
+`tests/architecture/untouched-writers.json` still had `characterizedBy: null` (the route marks an orphaned AI placeholder
+as failed). The wave runs as two PRs: **W9-07a-char** (tests only, merged first) adds
+`tests/db/ai-workspace-routes.db.test.ts` and sets those entries; then W9-07a as written above.
+
 ### W9-07b Thin API routes: `dictionary`, `ingest`, `packs`
 - Type: refactor; Size: ~350; Deps: D5 (W5-09 and W3-10 inside); Parallel: as W9-07a; OWNER-NOTIFY: no
 - Files: allowlisted route files under `app/api/dictionary/`, `app/api/ingest/`, `app/api/packs/`.

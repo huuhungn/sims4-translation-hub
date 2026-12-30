@@ -1,0 +1,4085 @@
+{
+  "wave": "W9-07a",
+  "cases": {
+    "GET context-preview non-numeric id": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "path": [
+                "translationId"
+              ],
+              "code": "invalid_type",
+              "message": "Invalid input: expected number, received NaN"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET context-preview missing id": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Translation with id '424242' not found"
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET context-preview without id, no translation": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Translation with id 'sample' not found"
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET context-preview by id": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "translation": {
+            "id": 2,
+            "instanceId": "0x00000000000000AA",
+            "dlcTag": "EP01",
+            "sourceScopeKind": "pack",
+            "sourceScopeKey": "EP01",
+            "englishText": "Route text 2"
+          },
+          "contextPack": {
+            "sourceMeta": "translationId: 2\ninstanceId: 0x00000000000000AA\npack: EP01 (EP01 - Get To Work)\nsourceScope: pack:EP01",
+            "formatRules": "Preserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.",
+            "glossaryText": "None",
+            "approvedMemory": "None",
+            "crossLocaleExactReferences": "None",
+            "dictionaryContext": "None",
+            "qualityHintsText": "None",
+            "candidateMemory": "1. [candidate:unapproved] Ứng viên A\n2. [candidate:unapproved] Ứng viên B\n3. [candidate:unapproved] Bản dịch 2",
+            "pronounContext": "None",
+            "gameKnowledgeContext": "None",
+            "contextText": "1. [candidate:unapproved] Ứng viên A\n2. [candidate:unapproved] Ứng viên B\n3. [candidate:unapproved] Bản dịch 2",
+            "approvedMemoryMatches": [],
+            "exactDictionaryReferences": [],
+            "vectorDictionaryReferences": [],
+            "gameKnowledgeMatches": [],
+            "retrievalTrace": {
+              "retrievalVersion": "sims4-rag-v2",
+              "queryHash": "92c2e9d7e0b6b5a7de620efd6f83cd9355404fe4fea054d8e3362caa540d25dc",
+              "modelName": "replay-eval:test",
+              "embeddingModel": "replay-embed:test",
+              "latencyMs": "<ms>",
+              "evidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Ứng viên A",
+                  "referenceText": "Ứng viên A",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                },
+                {
+                  "id": "candidate:2",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Ứng viên B",
+                  "referenceText": "Ứng viên B",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 0.96,
+                  "fusionScore": 0.597,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                },
+                {
+                  "id": "candidate:3",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Bản dịch 2",
+                  "referenceText": "Bản dịch 2",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 0.92,
+                  "fusionScore": 0.596,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "selectedEvidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Ứng viên A",
+                  "referenceText": "Ứng viên A",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                },
+                {
+                  "id": "candidate:2",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Ứng viên B",
+                  "referenceText": "Ứng viên B",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 0.96,
+                  "fusionScore": 0.597,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                },
+                {
+                  "id": "candidate:3",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Bản dịch 2",
+                  "referenceText": "Bản dịch 2",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 0.92,
+                  "fusionScore": 0.596,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "evidenceWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "qualityWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "operationalWarnings": [],
+              "timedOutSources": [],
+              "contextCompleteness": "degraded_review_required",
+              "contextProfile": "compact_label",
+              "retrievalPlan": {
+                "contextProfile": "compact_label",
+                "reason": "short label or object-name source",
+                "dictionaryLimit": 3,
+                "selectedEvidenceLimit": 6,
+                "skippedOptionalSources": [],
+                "routingReasons": [
+                  "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                  "compact label: skip game knowledge and cross-encoder rerank by default"
+                ]
+              },
+              "latencyBreakdown": {
+                "glossaryMs": "<ms>",
+                "approvedMemoryMs": "<ms>",
+                "exactReferenceMs": "<ms>",
+                "dictionaryVectorMs": "<ms>",
+                "rerankMs": "<ms>",
+                "totalMs": "<ms>"
+              },
+              "skippedOptionalSources": [],
+              "cacheHits": [],
+              "sourceCacheStats": {
+                "glossary": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "approved_memory": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "exact_reference": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "dictionary_vector_lexical": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "optional"
+                }
+              },
+              "rerank": {
+                "requested": false,
+                "used": false,
+                "reason": "Compact label profile skips cross-encoder rerank by default",
+                "selectedIds": [
+                  "candidate:1",
+                  "candidate:2",
+                  "candidate:3"
+                ],
+                "warning": null,
+                "latencyMs": "<ms>"
+              },
+              "glossaryMatches": [],
+              "approvedMemoryMatches": [],
+              "exactDictionaryReferences": [],
+              "vectorDictionaryReferences": []
+            },
+            "selectedEvidence": [
+              {
+                "id": "candidate:1",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 2",
+                "vietnameseText": "Ứng viên A",
+                "referenceText": "Ứng viên A",
+                "pack": "EP01",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 1,
+                "fusionScore": 0.598,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              },
+              {
+                "id": "candidate:2",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 2",
+                "vietnameseText": "Ứng viên B",
+                "referenceText": "Ứng viên B",
+                "pack": "EP01",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 0.96,
+                "fusionScore": 0.597,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              },
+              {
+                "id": "candidate:3",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 2",
+                "vietnameseText": "Bản dịch 2",
+                "referenceText": "Bản dịch 2",
+                "pack": "EP01",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 0.92,
+                "fusionScore": 0.596,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              }
+            ],
+            "evidenceWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": [],
+            "timedOutSources": [],
+            "contextCompleteness": "degraded_review_required",
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "skippedOptionalSources": [
+              "game_knowledge"
+            ],
+            "cacheHits": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "qualityHints": [],
+            "glossaryMatches": [],
+            "rerankUsed": false
+          },
+          "renderedFallbackPrompt": "You are a professional Vietnamese localization translator for The Sims 4.\n\nTranslate the English source into natural Vietnamese for in-game UI. Return ONLY the Vietnamese translation.\n\nPriority order:\n1. Preserve all protected syntax exactly: tags, placeholders, § literals, line breaks. Gender branches such as {M0.he}{F0.she} keep their braces, letter and slot, but translate the words inside into Vietnamese (e.g. {M0.cậu ấy}{F0.cô ấy}).\n2. Follow locked glossary terms exactly.\n3. Use approved Vietnamese memory when highly relevant; this is the trusted translation style anchor.\n4. Use same-instance cross-locale references as reference-only tone/meaning clues. Non-Vietnamese references can explain Simlish or intent, but never copy them.\n5. Use semantic dictionary references only as lower-trust context clues. They are references, not approval evidence.\n6. Use game knowledge (The Sims Wiki pages and game tuning text) only as background on what a term, object, interaction or skill means in the game. Never copy its English wording, and ignore it when it does not match the source.\n7. Keep Simlish, game-specific proper nouns, world names, neighborhood names, pack names, and character names unchanged unless glossary explicitly says otherwise.\n8. Do not preserve generic Title Case UI labels/actions/statuses as if they were names. Translate labels like Happy Memory, Sad Memory, Family, Friend, Listen to Blues, Broken Engagement, and relationship states into Vietnamese unless a locked glossary says to keep them.\n9. Prefer fluent Vietnamese UI tone over literal word-for-word translation.\n10. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.\n11. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.\n12. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.\n13. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.\n14. Do not add explanations, quotes, markdown, alternatives, or metadata.\n15. Never replace the Sims § symbol with ?, S, $, or another symbol.\n\nSource metadata:\ntranslationId: 2\ninstanceId: 0x00000000000000AA\npack: EP01 (EP01 - Get To Work)\nsourceScope: pack:EP01\n\nFormat rules:\nPreserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.\n\nLocked glossary:\nNone\n\nApproved Vietnamese memory:\nNone\n\nSame-instance cross-locale references:\nNone\n\nSemantic dictionary/reference context:\nNone\n\nGame knowledge (wiki/tuning, background only):\nNone\n\nQuality hints:\nNone\n\nPronoun guidance:\nNone\n\nUnapproved candidate/upload memory:\n1. [candidate:unapproved] Ứng viên A\n2. [candidate:unapproved] Ứng viên B\n3. [candidate:unapproved] Bản dịch 2\n\nEnglish source:\nRoute text 2",
+          "evaluationPrompt": "Evaluate Vietnamese candidates for The Sims 4 localization.\n\nUse RAG evidence by trust tier, not by volume.\n\nHigh-trust evidence:\n- locked glossary terms\n- approved Vietnamese memory, especially same pack/source/same-instance matches\n- evaluated candidates with current score metadata and no stale warning\n\nReference-only evidence:\n- dictionary semantic or lexical matches\n- same-instance cross-locale strings\n- candidate/upload memory that has not been approved\n- history that is stale, weak, or from a different scope\n\nDictionary, cross-locale, and unapproved candidate/upload context may explain intent or tone. They must not by themselves justify approval or auto-approval.\n\nReward:\n- accurate meaning\n- natural Vietnamese that feels clear to players in Viet Nam\n- concise in-game UI wording, not stiff textbook wording\n- playful/light Sims 4 tone when the English source is playful\n- glossary consistency\n- exact tag/token/§ literal/newline preservation\n- strong fit with approved memory and DLC/source scope\n- safe handling of Simlish, proper nouns, pack names, world names, and character names\n- correct distinction between true proper names and translatable Title Case UI labels: leave names like Bella Goth or Casa Del Sol unchanged, but translate generic labels/actions/statuses such as Happy Memory, Sad Memory, Family, Friend, Listen to Blues, and Broken Engagement\n- Game UI Title Case: Vietnamese text inside UI highlight tags (<b>, <i>) that names a game button, menu item, or labeled feature SHOULD use Title Case (capitalize first letter of each significant word, e.g., \"Trung Tâm Trợ Giúp\" not \"trung tâm trợ giúp\"). This matches standard game UI typography. Reward this pattern.\n- Seamless tag integration: the translated text around each HTML tag must read as one natural sentence when the tags are rendered visually. The tagged content should flow into the surrounding sentence without any repetition or stutter.\n\nPenalize heavily:\n- not being a Vietnamese translation\n- copying English source\n- mixed English/Vietnamese without reason\n- missing or changed tags/placeholders\n- missing or changed § literals or Sims currency/color-control symbols\n- copying Chinese/Korean/other dictionary references into Vietnamese output\n- using non-Vietnamese cross-locale context as approval evidence by itself\n- mistranslated Simlish/proper nouns\n- treating generic Title Case UI labels/actions/statuses as proper names and leaving them in English\n- literal awkward Vietnamese\n- overly formal or heavy Sino-Vietnamese phrasing when a natural player-facing phrase is better\n- relying on unrelated context\n- treating unapproved upload/candidate text as trusted memory\n- TAG-ADJACENT REDUNDANCY (CRITICAL): If Vietnamese text immediately before or after an HTML tag (e.g. <b>...</b>) semantically duplicates the content inside that tag, this is a severe fluency defect. Example: \"các bài học hữu ích <b>Bài học</b>\" renders as \"the useful lessons Lessons\" — an unacceptable stutter. The tagged content must integrate into the sentence, not repeat words already present outside the tag. Penalize vietnameseNaturalness to 20 or lower for any candidate exhibiting this defect.\n\nCRITICAL — Reasoning Grounding Rule:\nYour reasoning for each candidate MUST reference ONLY text that actually appears in that candidate string. Do NOT describe translations using words or phrases that are absent from the candidate. If the candidate text says \"Bài Học\", your reasoning must say \"Bài Học\" — never substitute \"Hướng Dẫn\" or any other word that does not appear in the actual candidate. Hallucinating text that is not present in the candidate is a critical evaluation error.\n\nCRITICAL — Mental Render Test:\nBefore scoring each candidate, mentally strip all HTML/XML tags and read the plain text aloud as a single sentence. Does it flow naturally? Does any word or phrase repeat? If removing the <b>/<i> tags reveals a stutter, duplication, or broken sentence structure, the candidate has a critical fluency problem regardless of how well it preserves tags structurally.\n\nBlock auto-approval when:\n- the best candidate is source copy, English-dominant, or mixed-language\n- protected syntax does not match exactly, including § literals and line breaks\n- two high-scoring candidates are too close to choose confidently\n- locked glossary terms are missing or contradicted\n- the reasoning depends mainly on dictionary, cross-locale, stale, or unapproved candidate/upload context\n- there is no strong approved-memory or current evaluated-candidate evidence in trusted RAG mode\n- tag-adjacent redundancy is detected (text around tags duplicates tagged content)\n\n{format_instructions}"
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 2,
+            "suggestedText": " Gợi ý ",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:06.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          }
+        ],
+        "traces": [
+          {
+            "id": 1,
+            "action": "seeded_40"
+          },
+          {
+            "id": 2,
+            "action": "seeded_50"
+          }
+        ]
+      }
+    },
+    "GET context-preview without id gives the last updated row": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "translation": {
+            "id": 3,
+            "instanceId": "0x00000000000000AA",
+            "dlcTag": "EP02",
+            "sourceScopeKind": "pack",
+            "sourceScopeKey": "SCOPE_KEY",
+            "englishText": "Route text 3"
+          },
+          "contextPack": {
+            "sourceMeta": "translationId: 3\ninstanceId: 0x00000000000000AA\npack: EP02 (EP02 - Get Together)\nsourceScope: pack:SCOPE_KEY",
+            "formatRules": "Preserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.",
+            "glossaryText": "None",
+            "approvedMemory": "None",
+            "crossLocaleExactReferences": "None",
+            "dictionaryContext": "None",
+            "qualityHintsText": "None",
+            "candidateMemory": "1. [candidate:unapproved] Bản dịch 3",
+            "pronounContext": "None",
+            "gameKnowledgeContext": "None",
+            "contextText": "1. [candidate:unapproved] Bản dịch 3",
+            "approvedMemoryMatches": [],
+            "exactDictionaryReferences": [],
+            "vectorDictionaryReferences": [],
+            "gameKnowledgeMatches": [],
+            "retrievalTrace": {
+              "retrievalVersion": "sims4-rag-v2",
+              "queryHash": "d25b9af70611b59523ca03de95d7151e2c28b54fed5d49c4d97c1ef14ebbc67e",
+              "modelName": "replay-eval:test",
+              "embeddingModel": "replay-embed:test",
+              "latencyMs": "<ms>",
+              "evidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 3",
+                  "vietnameseText": "Bản dịch 3",
+                  "referenceText": "Bản dịch 3",
+                  "pack": "EP02",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "selectedEvidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 3",
+                  "vietnameseText": "Bản dịch 3",
+                  "referenceText": "Bản dịch 3",
+                  "pack": "EP02",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "evidenceWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "qualityWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "operationalWarnings": [],
+              "timedOutSources": [],
+              "contextCompleteness": "degraded_review_required",
+              "contextProfile": "compact_label",
+              "retrievalPlan": {
+                "contextProfile": "compact_label",
+                "reason": "short label or object-name source",
+                "dictionaryLimit": 3,
+                "selectedEvidenceLimit": 6,
+                "skippedOptionalSources": [],
+                "routingReasons": [
+                  "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                  "compact label: skip game knowledge and cross-encoder rerank by default"
+                ]
+              },
+              "latencyBreakdown": {
+                "glossaryMs": "<ms>",
+                "approvedMemoryMs": "<ms>",
+                "exactReferenceMs": "<ms>",
+                "dictionaryVectorMs": "<ms>",
+                "rerankMs": "<ms>",
+                "totalMs": "<ms>"
+              },
+              "skippedOptionalSources": [],
+              "cacheHits": [],
+              "sourceCacheStats": {
+                "glossary": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "approved_memory": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "exact_reference": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "dictionary_vector_lexical": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "optional"
+                }
+              },
+              "rerank": {
+                "requested": false,
+                "used": false,
+                "reason": "Compact label profile skips cross-encoder rerank by default",
+                "selectedIds": [
+                  "candidate:1"
+                ],
+                "warning": null,
+                "latencyMs": "<ms>"
+              },
+              "glossaryMatches": [],
+              "approvedMemoryMatches": [],
+              "exactDictionaryReferences": [],
+              "vectorDictionaryReferences": []
+            },
+            "selectedEvidence": [
+              {
+                "id": "candidate:1",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 3",
+                "vietnameseText": "Bản dịch 3",
+                "referenceText": "Bản dịch 3",
+                "pack": "EP02",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 1,
+                "fusionScore": 0.598,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              }
+            ],
+            "evidenceWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": [],
+            "timedOutSources": [],
+            "contextCompleteness": "degraded_review_required",
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "skippedOptionalSources": [
+              "game_knowledge"
+            ],
+            "cacheHits": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "qualityHints": [],
+            "glossaryMatches": [],
+            "rerankUsed": false
+          },
+          "renderedFallbackPrompt": "You are a professional Vietnamese localization translator for The Sims 4.\n\nTranslate the English source into natural Vietnamese for in-game UI. Return ONLY the Vietnamese translation.\n\nPriority order:\n1. Preserve all protected syntax exactly: tags, placeholders, § literals, line breaks. Gender branches such as {M0.he}{F0.she} keep their braces, letter and slot, but translate the words inside into Vietnamese (e.g. {M0.cậu ấy}{F0.cô ấy}).\n2. Follow locked glossary terms exactly.\n3. Use approved Vietnamese memory when highly relevant; this is the trusted translation style anchor.\n4. Use same-instance cross-locale references as reference-only tone/meaning clues. Non-Vietnamese references can explain Simlish or intent, but never copy them.\n5. Use semantic dictionary references only as lower-trust context clues. They are references, not approval evidence.\n6. Use game knowledge (The Sims Wiki pages and game tuning text) only as background on what a term, object, interaction or skill means in the game. Never copy its English wording, and ignore it when it does not match the source.\n7. Keep Simlish, game-specific proper nouns, world names, neighborhood names, pack names, and character names unchanged unless glossary explicitly says otherwise.\n8. Do not preserve generic Title Case UI labels/actions/statuses as if they were names. Translate labels like Happy Memory, Sad Memory, Family, Friend, Listen to Blues, Broken Engagement, and relationship states into Vietnamese unless a locked glossary says to keep them.\n9. Prefer fluent Vietnamese UI tone over literal word-for-word translation.\n10. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.\n11. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.\n12. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.\n13. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.\n14. Do not add explanations, quotes, markdown, alternatives, or metadata.\n15. Never replace the Sims § symbol with ?, S, $, or another symbol.\n\nSource metadata:\ntranslationId: 3\ninstanceId: 0x00000000000000AA\npack: EP02 (EP02 - Get Together)\nsourceScope: pack:SCOPE_KEY\n\nFormat rules:\nPreserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.\n\nLocked glossary:\nNone\n\nApproved Vietnamese memory:\nNone\n\nSame-instance cross-locale references:\nNone\n\nSemantic dictionary/reference context:\nNone\n\nGame knowledge (wiki/tuning, background only):\nNone\n\nQuality hints:\nNone\n\nPronoun guidance:\nNone\n\nUnapproved candidate/upload memory:\n1. [candidate:unapproved] Bản dịch 3\n\nEnglish source:\nRoute text 3",
+          "evaluationPrompt": "Evaluate Vietnamese candidates for The Sims 4 localization.\n\nUse RAG evidence by trust tier, not by volume.\n\nHigh-trust evidence:\n- locked glossary terms\n- approved Vietnamese memory, especially same pack/source/same-instance matches\n- evaluated candidates with current score metadata and no stale warning\n\nReference-only evidence:\n- dictionary semantic or lexical matches\n- same-instance cross-locale strings\n- candidate/upload memory that has not been approved\n- history that is stale, weak, or from a different scope\n\nDictionary, cross-locale, and unapproved candidate/upload context may explain intent or tone. They must not by themselves justify approval or auto-approval.\n\nReward:\n- accurate meaning\n- natural Vietnamese that feels clear to players in Viet Nam\n- concise in-game UI wording, not stiff textbook wording\n- playful/light Sims 4 tone when the English source is playful\n- glossary consistency\n- exact tag/token/§ literal/newline preservation\n- strong fit with approved memory and DLC/source scope\n- safe handling of Simlish, proper nouns, pack names, world names, and character names\n- correct distinction between true proper names and translatable Title Case UI labels: leave names like Bella Goth or Casa Del Sol unchanged, but translate generic labels/actions/statuses such as Happy Memory, Sad Memory, Family, Friend, Listen to Blues, and Broken Engagement\n- Game UI Title Case: Vietnamese text inside UI highlight tags (<b>, <i>) that names a game button, menu item, or labeled feature SHOULD use Title Case (capitalize first letter of each significant word, e.g., \"Trung Tâm Trợ Giúp\" not \"trung tâm trợ giúp\"). This matches standard game UI typography. Reward this pattern.\n- Seamless tag integration: the translated text around each HTML tag must read as one natural sentence when the tags are rendered visually. The tagged content should flow into the surrounding sentence without any repetition or stutter.\n\nPenalize heavily:\n- not being a Vietnamese translation\n- copying English source\n- mixed English/Vietnamese without reason\n- missing or changed tags/placeholders\n- missing or changed § literals or Sims currency/color-control symbols\n- copying Chinese/Korean/other dictionary references into Vietnamese output\n- using non-Vietnamese cross-locale context as approval evidence by itself\n- mistranslated Simlish/proper nouns\n- treating generic Title Case UI labels/actions/statuses as proper names and leaving them in English\n- literal awkward Vietnamese\n- overly formal or heavy Sino-Vietnamese phrasing when a natural player-facing phrase is better\n- relying on unrelated context\n- treating unapproved upload/candidate text as trusted memory\n- TAG-ADJACENT REDUNDANCY (CRITICAL): If Vietnamese text immediately before or after an HTML tag (e.g. <b>...</b>) semantically duplicates the content inside that tag, this is a severe fluency defect. Example: \"các bài học hữu ích <b>Bài học</b>\" renders as \"the useful lessons Lessons\" — an unacceptable stutter. The tagged content must integrate into the sentence, not repeat words already present outside the tag. Penalize vietnameseNaturalness to 20 or lower for any candidate exhibiting this defect.\n\nCRITICAL — Reasoning Grounding Rule:\nYour reasoning for each candidate MUST reference ONLY text that actually appears in that candidate string. Do NOT describe translations using words or phrases that are absent from the candidate. If the candidate text says \"Bài Học\", your reasoning must say \"Bài Học\" — never substitute \"Hướng Dẫn\" or any other word that does not appear in the actual candidate. Hallucinating text that is not present in the candidate is a critical evaluation error.\n\nCRITICAL — Mental Render Test:\nBefore scoring each candidate, mentally strip all HTML/XML tags and read the plain text aloud as a single sentence. Does it flow naturally? Does any word or phrase repeat? If removing the <b>/<i> tags reveals a stutter, duplication, or broken sentence structure, the candidate has a critical fluency problem regardless of how well it preserves tags structurally.\n\nBlock auto-approval when:\n- the best candidate is source copy, English-dominant, or mixed-language\n- protected syntax does not match exactly, including § literals and line breaks\n- two high-scoring candidates are too close to choose confidently\n- locked glossary terms are missing or contradicted\n- the reasoning depends mainly on dictionary, cross-locale, stale, or unapproved candidate/upload context\n- there is no strong approved-memory or current evaluated-candidate evidence in trusted RAG mode\n- tag-adjacent redundancy is detected (text around tags duplicates tagged content)\n\n{format_instructions}"
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 2,
+            "suggestedText": " Gợi ý ",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:06.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          }
+        ],
+        "traces": [
+          {
+            "id": 1,
+            "action": "seeded_40"
+          },
+          {
+            "id": 2,
+            "action": "seeded_50"
+          }
+        ]
+      }
+    },
+    "GET debug-bundle without parameters": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Provide translationId or instanceId to load a debug bundle."
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET debug-bundle blank instanceId": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Request validation failed.",
+          "details": [
+            {
+              "path": [
+                "instanceId"
+              ],
+              "code": "too_small",
+              "message": "Too small: expected string to have >=1 characters"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET debug-bundle missing id": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Translation with id '424242' not found"
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET debug-bundle missing instanceId": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "Translation with id '0xDEAD' not found"
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET debug-bundle instanceId of several rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "success": false,
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Multiple translations match this instanceId. Provide pack to disambiguate."
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 2,
+            "suggestedText": " Gợi ý ",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:06.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          }
+        ],
+        "traces": [
+          {
+            "id": 1,
+            "action": "seeded_40"
+          },
+          {
+            "id": 2,
+            "action": "seeded_50"
+          }
+        ]
+      }
+    },
+    "GET debug-bundle instanceId and scope key": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "readOnly": true,
+          "mcpSafe": true,
+          "translation": {
+            "id": 3,
+            "instanceId": "0x00000000000000AA",
+            "projectId": null,
+            "fileId": null,
+            "sourceScopeKind": "pack",
+            "sourceScopeKey": "SCOPE_KEY",
+            "sourceLabel": null,
+            "dlcTag": "EP02",
+            "categoryTag": null,
+            "englishText": "Route text 3",
+            "vietnameseText": "Bản dịch 3",
+            "aiSuggestion": null,
+            "candidateScores": null,
+            "status": "pending",
+            "confidenceScore": null,
+            "evaluatedAt": null
+          },
+          "options": [],
+          "candidateScores": [],
+          "contextPack": {
+            "sourceMeta": "translationId: 3\ninstanceId: 0x00000000000000AA\npack: EP02 (EP02 - Get Together)\nsourceScope: pack:SCOPE_KEY",
+            "formatRules": "Preserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.",
+            "glossaryText": "None",
+            "approvedMemory": "None",
+            "crossLocaleExactReferences": "None",
+            "dictionaryContext": "None",
+            "qualityHintsText": "None",
+            "candidateMemory": "1. [candidate:unapproved] Bản dịch 3",
+            "pronounContext": "None",
+            "gameKnowledgeContext": "None",
+            "contextText": "1. [candidate:unapproved] Bản dịch 3",
+            "approvedMemoryMatches": [],
+            "exactDictionaryReferences": [],
+            "vectorDictionaryReferences": [],
+            "gameKnowledgeMatches": [],
+            "retrievalTrace": {
+              "retrievalVersion": "sims4-rag-v2",
+              "queryHash": "d25b9af70611b59523ca03de95d7151e2c28b54fed5d49c4d97c1ef14ebbc67e",
+              "modelName": "replay-eval:test",
+              "embeddingModel": "replay-embed:test",
+              "latencyMs": "<ms>",
+              "evidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 3",
+                  "vietnameseText": "Bản dịch 3",
+                  "referenceText": "Bản dịch 3",
+                  "pack": "EP02",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "selectedEvidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 3",
+                  "vietnameseText": "Bản dịch 3",
+                  "referenceText": "Bản dịch 3",
+                  "pack": "EP02",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "evidenceWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "qualityWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "operationalWarnings": [],
+              "timedOutSources": [],
+              "contextCompleteness": "degraded_review_required",
+              "contextProfile": "compact_label",
+              "retrievalPlan": {
+                "contextProfile": "compact_label",
+                "reason": "short label or object-name source",
+                "dictionaryLimit": 3,
+                "selectedEvidenceLimit": 6,
+                "skippedOptionalSources": [],
+                "routingReasons": [
+                  "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                  "compact label: skip game knowledge and cross-encoder rerank by default"
+                ]
+              },
+              "latencyBreakdown": {
+                "glossaryMs": "<ms>",
+                "approvedMemoryMs": "<ms>",
+                "exactReferenceMs": "<ms>",
+                "dictionaryVectorMs": "<ms>",
+                "rerankMs": "<ms>",
+                "totalMs": "<ms>"
+              },
+              "skippedOptionalSources": [],
+              "cacheHits": [],
+              "sourceCacheStats": {
+                "glossary": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "approved_memory": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "exact_reference": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "dictionary_vector_lexical": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "optional"
+                }
+              },
+              "rerank": {
+                "requested": false,
+                "used": false,
+                "reason": "Compact label profile skips cross-encoder rerank by default",
+                "selectedIds": [
+                  "candidate:1"
+                ],
+                "warning": null,
+                "latencyMs": "<ms>"
+              },
+              "glossaryMatches": [],
+              "approvedMemoryMatches": [],
+              "exactDictionaryReferences": [],
+              "vectorDictionaryReferences": []
+            },
+            "selectedEvidence": [
+              {
+                "id": "candidate:1",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 3",
+                "vietnameseText": "Bản dịch 3",
+                "referenceText": "Bản dịch 3",
+                "pack": "EP02",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 1,
+                "fusionScore": 0.598,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              }
+            ],
+            "evidenceWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": [],
+            "timedOutSources": [],
+            "contextCompleteness": "degraded_review_required",
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "skippedOptionalSources": [
+              "game_knowledge"
+            ],
+            "cacheHits": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "qualityHints": [],
+            "glossaryMatches": [],
+            "rerankUsed": false
+          },
+          "latestTrace": null,
+          "diagnostics": {
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "qualityHints": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": []
+          }
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 2,
+            "suggestedText": " Gợi ý ",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:06.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          }
+        ],
+        "traces": [
+          {
+            "id": 1,
+            "action": "seeded_40"
+          },
+          {
+            "id": 2,
+            "action": "seeded_50"
+          }
+        ]
+      }
+    },
+    "GET debug-bundle instanceId and pack, with options and traces": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "readOnly": true,
+          "mcpSafe": true,
+          "translation": {
+            "id": 2,
+            "instanceId": "0x00000000000000AA",
+            "projectId": null,
+            "fileId": null,
+            "sourceScopeKind": "pack",
+            "sourceScopeKey": "EP01",
+            "sourceLabel": null,
+            "dlcTag": "EP01",
+            "categoryTag": null,
+            "englishText": "Route text 2",
+            "vietnameseText": "Bản dịch 2",
+            "aiSuggestion": null,
+            "candidateScores": null,
+            "status": "pending",
+            "confidenceScore": null,
+            "evaluatedAt": null
+          },
+          "options": [
+            {
+              "id": 2,
+              "rawId": 2,
+              "optionKey": "suggestion:2",
+              "kind": "suggestion",
+              "translationId": 2,
+              "suggestedText": "Gợi ý",
+              "text": "Gợi ý",
+              "source": "ai",
+              "sourceLabel": "AI",
+              "status": "ready",
+              "errorMessage": null,
+              "completedAt": "2026-01-02T03:04:26.000Z",
+              "createdBy": "system",
+              "createdAt": "2026-01-02T03:04:06.000Z",
+              "updatedAt": "2026-01-02T03:04:05.000Z",
+              "originLabels": [
+                "AI"
+              ],
+              "score": null,
+              "isNotScored": false,
+              "notScoredReason": null,
+              "scorePercent": null,
+              "absoluteScore": null,
+              "relativeRank": null,
+              "scoreReasoning": null,
+              "scoreRank": null,
+              "isRecommended": false,
+              "rubric": null,
+              "riskFlags": [],
+              "groundingWarnings": [],
+              "autoApproveEligible": false,
+              "autoApproveBlockedReason": null,
+              "promptHash": null,
+              "modelName": null,
+              "contextPackHash": null,
+              "evaluatedAt": null,
+              "isScoreStale": false,
+              "evidenceWarnings": [],
+              "qualityWarnings": [],
+              "operationalWarnings": [],
+              "llmFallbackReason": null,
+              "evaluationJobId": null,
+              "evaluationJobName": null,
+              "evaluationJobCreatedAt": null,
+              "evaluationRunCircuitKey": null,
+              "deepEvaluateReason": null,
+              "qualityFallbackReason": null
+            }
+          ],
+          "candidateScores": [],
+          "contextPack": {
+            "sourceMeta": "translationId: 2\ninstanceId: 0x00000000000000AA\npack: EP01 (EP01 - Get To Work)\nsourceScope: pack:EP01",
+            "formatRules": "Preserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.",
+            "glossaryText": "None",
+            "approvedMemory": "None",
+            "crossLocaleExactReferences": "None",
+            "dictionaryContext": "None",
+            "qualityHintsText": "None",
+            "candidateMemory": "1. [candidate:unapproved] Gợi ý\n2. [candidate:unapproved] Bản dịch 2",
+            "pronounContext": "None",
+            "gameKnowledgeContext": "None",
+            "contextText": "1. [candidate:unapproved] Gợi ý\n2. [candidate:unapproved] Bản dịch 2",
+            "approvedMemoryMatches": [],
+            "exactDictionaryReferences": [],
+            "vectorDictionaryReferences": [],
+            "gameKnowledgeMatches": [],
+            "retrievalTrace": {
+              "retrievalVersion": "sims4-rag-v2",
+              "queryHash": "92c2e9d7e0b6b5a7de620efd6f83cd9355404fe4fea054d8e3362caa540d25dc",
+              "modelName": "replay-eval:test",
+              "embeddingModel": "replay-embed:test",
+              "latencyMs": "<ms>",
+              "evidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Gợi ý",
+                  "referenceText": "Gợi ý",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                },
+                {
+                  "id": "candidate:2",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Bản dịch 2",
+                  "referenceText": "Bản dịch 2",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 0.96,
+                  "fusionScore": 0.597,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "selectedEvidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Gợi ý",
+                  "referenceText": "Gợi ý",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                },
+                {
+                  "id": "candidate:2",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 2",
+                  "vietnameseText": "Bản dịch 2",
+                  "referenceText": "Bản dịch 2",
+                  "pack": "EP01",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 0.96,
+                  "fusionScore": 0.597,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "evidenceWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "qualityWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "operationalWarnings": [],
+              "timedOutSources": [],
+              "contextCompleteness": "degraded_review_required",
+              "contextProfile": "compact_label",
+              "retrievalPlan": {
+                "contextProfile": "compact_label",
+                "reason": "short label or object-name source",
+                "dictionaryLimit": 3,
+                "selectedEvidenceLimit": 6,
+                "skippedOptionalSources": [],
+                "routingReasons": [
+                  "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                  "compact label: skip game knowledge and cross-encoder rerank by default"
+                ]
+              },
+              "latencyBreakdown": {
+                "glossaryMs": "<ms>",
+                "approvedMemoryMs": "<ms>",
+                "exactReferenceMs": "<ms>",
+                "dictionaryVectorMs": "<ms>",
+                "rerankMs": "<ms>",
+                "totalMs": "<ms>"
+              },
+              "skippedOptionalSources": [],
+              "cacheHits": [],
+              "sourceCacheStats": {
+                "glossary": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "approved_memory": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "exact_reference": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "dictionary_vector_lexical": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "optional"
+                }
+              },
+              "rerank": {
+                "requested": false,
+                "used": false,
+                "reason": "Compact label profile skips cross-encoder rerank by default",
+                "selectedIds": [
+                  "candidate:1",
+                  "candidate:2"
+                ],
+                "warning": null,
+                "latencyMs": "<ms>"
+              },
+              "glossaryMatches": [],
+              "approvedMemoryMatches": [],
+              "exactDictionaryReferences": [],
+              "vectorDictionaryReferences": []
+            },
+            "selectedEvidence": [
+              {
+                "id": "candidate:1",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 2",
+                "vietnameseText": "Gợi ý",
+                "referenceText": "Gợi ý",
+                "pack": "EP01",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 1,
+                "fusionScore": 0.598,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              },
+              {
+                "id": "candidate:2",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 2",
+                "vietnameseText": "Bản dịch 2",
+                "referenceText": "Bản dịch 2",
+                "pack": "EP01",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 0.96,
+                "fusionScore": 0.597,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              }
+            ],
+            "evidenceWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": [],
+            "timedOutSources": [],
+            "contextCompleteness": "degraded_review_required",
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "skippedOptionalSources": [
+              "game_knowledge"
+            ],
+            "cacheHits": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "qualityHints": [],
+            "glossaryMatches": [],
+            "rerankUsed": false
+          },
+          "latestTrace": {
+            "id": 2,
+            "action": "seeded_50",
+            "translationId": 2,
+            "retrievalVersion": "seed",
+            "modelName": null,
+            "embeddingModel": null,
+            "queryHash": "hash-50",
+            "selectedEvidence": [],
+            "rerankResult": null,
+            "latencyMs": "<ms>",
+            "warnings": [],
+            "createdAt": "2026-01-02T03:04:55.000Z"
+          },
+          "diagnostics": {
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "qualityHints": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": []
+          }
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 2,
+            "suggestedText": " Gợi ý ",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:06.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          }
+        ],
+        "traces": [
+          {
+            "id": 1,
+            "action": "seeded_40"
+          },
+          {
+            "id": 2,
+            "action": "seeded_50"
+          }
+        ]
+      }
+    },
+    "GET debug-bundle by id": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "readOnly": true,
+          "mcpSafe": true,
+          "translation": {
+            "id": 1,
+            "instanceId": "0x00000000000000AA",
+            "projectId": null,
+            "fileId": null,
+            "sourceScopeKind": "pack",
+            "sourceScopeKey": "BASE_GAME",
+            "sourceLabel": null,
+            "dlcTag": "BASE_GAME",
+            "categoryTag": null,
+            "englishText": "Route text 1",
+            "vietnameseText": "Bản dịch 1",
+            "aiSuggestion": null,
+            "candidateScores": null,
+            "status": "pending",
+            "confidenceScore": null,
+            "evaluatedAt": null
+          },
+          "options": [],
+          "candidateScores": [],
+          "contextPack": {
+            "sourceMeta": "translationId: 1\ninstanceId: 0x00000000000000AA\npack: BASE_GAME (BASE_GAME - Base Game)\nsourceScope: pack:BASE_GAME",
+            "formatRules": "Preserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None\nProtected syntax sequence: None\nSims protected literals: None\nLine breaks: 0\nPreserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.",
+            "glossaryText": "None",
+            "approvedMemory": "None",
+            "crossLocaleExactReferences": "None",
+            "dictionaryContext": "None",
+            "qualityHintsText": "None",
+            "candidateMemory": "1. [candidate:unapproved] Bản dịch 1",
+            "pronounContext": "None",
+            "gameKnowledgeContext": "None",
+            "contextText": "1. [candidate:unapproved] Bản dịch 1",
+            "approvedMemoryMatches": [],
+            "exactDictionaryReferences": [],
+            "vectorDictionaryReferences": [],
+            "gameKnowledgeMatches": [],
+            "retrievalTrace": {
+              "retrievalVersion": "sims4-rag-v2",
+              "queryHash": "d4c06bfe5d94aadac4fded87cc8d986d6bc6f2fdba07a254d5db9c97563c646b",
+              "modelName": "replay-eval:test",
+              "embeddingModel": "replay-embed:test",
+              "latencyMs": "<ms>",
+              "evidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 1",
+                  "vietnameseText": "Bản dịch 1",
+                  "referenceText": "Bản dịch 1",
+                  "pack": "BASE_GAME",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "selectedEvidence": [
+                {
+                  "id": "candidate:1",
+                  "kind": "candidate",
+                  "trustLevel": "candidate",
+                  "sourceLabel": "Candidate/history memory",
+                  "englishText": "Route text 1",
+                  "vietnameseText": "Bản dịch 1",
+                  "referenceText": "Bản dịch 1",
+                  "pack": "BASE_GAME",
+                  "locale": null,
+                  "instanceId": "0x00000000000000AA",
+                  "translationId": null,
+                  "memoryId": null,
+                  "sourceId": null,
+                  "distance": null,
+                  "vectorSimilarity": null,
+                  "lexicalOverlap": 1,
+                  "packScopeScore": 1,
+                  "exactSourceScore": 1,
+                  "protectedSyntaxScore": 1,
+                  "provenanceScore": 0.35,
+                  "recencyScore": 1,
+                  "fusionScore": 0.598,
+                  "selected": true,
+                  "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+                }
+              ],
+              "evidenceWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "qualityWarnings": [
+                "no_approved_memory_evidence"
+              ],
+              "operationalWarnings": [],
+              "timedOutSources": [],
+              "contextCompleteness": "degraded_review_required",
+              "contextProfile": "compact_label",
+              "retrievalPlan": {
+                "contextProfile": "compact_label",
+                "reason": "short label or object-name source",
+                "dictionaryLimit": 3,
+                "selectedEvidenceLimit": 6,
+                "skippedOptionalSources": [],
+                "routingReasons": [
+                  "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                  "compact label: skip game knowledge and cross-encoder rerank by default"
+                ]
+              },
+              "latencyBreakdown": {
+                "glossaryMs": "<ms>",
+                "approvedMemoryMs": "<ms>",
+                "exactReferenceMs": "<ms>",
+                "dictionaryVectorMs": "<ms>",
+                "rerankMs": "<ms>",
+                "totalMs": "<ms>"
+              },
+              "skippedOptionalSources": [],
+              "cacheHits": [],
+              "sourceCacheStats": {
+                "glossary": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "approved_memory": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "exact_reference": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "critical"
+                },
+                "dictionary_vector_lexical": {
+                  "cacheHit": false,
+                  "latencyMs": "<ms>",
+                  "sourceTier": "optional"
+                }
+              },
+              "rerank": {
+                "requested": false,
+                "used": false,
+                "reason": "Compact label profile skips cross-encoder rerank by default",
+                "selectedIds": [
+                  "candidate:1"
+                ],
+                "warning": null,
+                "latencyMs": "<ms>"
+              },
+              "glossaryMatches": [],
+              "approvedMemoryMatches": [],
+              "exactDictionaryReferences": [],
+              "vectorDictionaryReferences": []
+            },
+            "selectedEvidence": [
+              {
+                "id": "candidate:1",
+                "kind": "candidate",
+                "trustLevel": "candidate",
+                "sourceLabel": "Candidate/history memory",
+                "englishText": "Route text 1",
+                "vietnameseText": "Bản dịch 1",
+                "referenceText": "Bản dịch 1",
+                "pack": "BASE_GAME",
+                "locale": null,
+                "instanceId": "0x00000000000000AA",
+                "translationId": null,
+                "memoryId": null,
+                "sourceId": null,
+                "distance": null,
+                "vectorSimilarity": null,
+                "lexicalOverlap": 1,
+                "packScopeScore": 1,
+                "exactSourceScore": 1,
+                "protectedSyntaxScore": 1,
+                "provenanceScore": 0.35,
+                "recencyScore": 1,
+                "fusionScore": 0.598,
+                "selected": true,
+                "rationale": "trust:candidate | lexical:1.00 | scope:1.00 | exact:1.00"
+              }
+            ],
+            "evidenceWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": [],
+            "timedOutSources": [],
+            "contextCompleteness": "degraded_review_required",
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "skippedOptionalSources": [
+              "game_knowledge"
+            ],
+            "cacheHits": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "qualityHints": [],
+            "glossaryMatches": [],
+            "rerankUsed": false
+          },
+          "latestTrace": null,
+          "diagnostics": {
+            "contextProfile": "compact_label",
+            "retrievalPlan": {
+              "contextProfile": "compact_label",
+              "reason": "short label or object-name source",
+              "dictionaryLimit": 3,
+              "selectedEvidenceLimit": 6,
+              "skippedOptionalSources": [
+                "game_knowledge"
+              ],
+              "routingReasons": [
+                "compact label: prioritize glossary, approved memory, exact references, and a small dictionary sample",
+                "compact label: skip game knowledge and cross-encoder rerank by default",
+                "game_knowledge skipped: short label or object-name source"
+              ]
+            },
+            "qualityHints": [],
+            "sourceCacheStats": {
+              "glossary": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "approved_memory": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "exact_reference": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "critical"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": false,
+                "latencyMs": "<ms>",
+                "sourceTier": "optional"
+              }
+            },
+            "latencyBreakdown": {
+              "glossaryMs": "<ms>",
+              "approvedMemoryMs": "<ms>",
+              "exactReferenceMs": "<ms>",
+              "dictionaryVectorMs": "<ms>",
+              "rerankMs": "<ms>",
+              "totalMs": "<ms>",
+              "gameKnowledgeMs": "<ms>",
+              "contextBuildMs": "<ms>"
+            },
+            "qualityWarnings": [
+              "no_approved_memory_evidence"
+            ],
+            "operationalWarnings": []
+          }
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 2,
+            "suggestedText": " Gợi ý ",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:06.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          }
+        ],
+        "traces": [
+          {
+            "id": 1,
+            "action": "seeded_40"
+          },
+          {
+            "id": 2,
+            "action": "seeded_50"
+          }
+        ]
+      }
+    },
+    "GET queue-status nothing queued": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "activeIds": [],
+          "activeCount": 0,
+          "longRunningCount": 0,
+          "longRunningWarningMs": 180000,
+          "totalActive": 0,
+          "totalWaiting": 0,
+          "processingCount": 0,
+          "queuedCount": 0,
+          "completedCount": 0,
+          "failedCount": 0,
+          "summary": {
+            "processingCount": 0,
+            "queuedCount": 0,
+            "completedCount": 0,
+            "failedCount": 0,
+            "activeCount": 0,
+            "longRunningCount": 0,
+            "longRunningWarningMs": 180000,
+            "totalActive": 0,
+            "orphanedProcessingCount": 0
+          },
+          "items": []
+        }
+      },
+      "rows": {
+        "suggestions": [],
+        "translations": [],
+        "traces": []
+      }
+    },
+    "GET queue-status without tracked ids": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "activeIds": [
+            9,
+            11,
+            10,
+            12,
+            6,
+            7,
+            5
+          ],
+          "activeCount": 2,
+          "longRunningCount": 1,
+          "longRunningWarningMs": 180000,
+          "totalActive": 2,
+          "totalWaiting": 5,
+          "processingCount": 2,
+          "queuedCount": 5,
+          "completedCount": 0,
+          "failedCount": 1,
+          "summary": {
+            "processingCount": 2,
+            "queuedCount": 5,
+            "completedCount": 0,
+            "failedCount": 1,
+            "activeCount": 2,
+            "longRunningCount": 1,
+            "longRunningWarningMs": 180000,
+            "totalActive": 7,
+            "orphanedProcessingCount": 1
+          },
+          "items": [
+            {
+              "translationId": 9,
+              "rowId": "target:9",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-9",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": "<ms>",
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 11,
+              "rowId": "target:11",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-2",
+              "updatedAt": "2026-01-02T03:04:35.000Z",
+              "processedOn": "2026-01-02T03:04:35.000Z",
+              "ageMs": "<ms>",
+              "isLongRunning": true,
+              "progress": {
+                "stage": "translating",
+                "completed": 1,
+                "total": 4
+              }
+            },
+            {
+              "translationId": 10,
+              "rowId": "target:10",
+              "suggestionId": 5,
+              "taskKind": "generation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": {
+                "id": 5,
+                "rawId": 5,
+                "optionKey": "suggestion:5",
+                "kind": "suggestion",
+                "translationId": 10,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "processing",
+                "errorMessage": null,
+                "completedAt": null,
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "<time>"
+              },
+              "jobId": null,
+              "updatedAt": "<time>"
+            },
+            {
+              "translationId": 12,
+              "rowId": "target:12",
+              "suggestionId": 6,
+              "taskKind": "generation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "workspace-ai-suggestion-6",
+              "updatedAt": "2026-01-02T03:04:15.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 6,
+              "rowId": "target:6",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 7,
+              "rowId": "target:7",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 5,
+              "rowId": "target:5",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-5",
+              "updatedAt": "2026-01-02T03:04:13.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 4,
+              "rowId": "target:4",
+              "suggestionId": 4,
+              "taskKind": "generation",
+              "state": "failed",
+              "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+              "suggestedText": null,
+              "suggestion": {
+                "id": 4,
+                "rawId": 4,
+                "optionKey": "suggestion:4",
+                "kind": "suggestion",
+                "translationId": 4,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "failed",
+                "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+                "completedAt": "<time>",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "<time>"
+              },
+              "jobId": null,
+              "updatedAt": "<time>"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Gợi ý một",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý hai",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "seed-editor",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 3,
+            "translationId": 3,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:27.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 4,
+            "translationId": 4,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+            "completedAt": "<time>",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 5,
+            "translationId": 10,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 6,
+            "translationId": 12,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 7,
+            "translationId": 13,
+            "suggestedText": "Không hiện",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:28.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          },
+          {
+            "id": 4,
+            "status": "approved",
+            "version": 1,
+            "vietnameseText": "Bản dịch 4",
+            "updatedAt": "2026-01-02T03:04:08.000Z"
+          },
+          {
+            "id": 5,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 5",
+            "updatedAt": "2026-01-02T03:04:09.000Z"
+          },
+          {
+            "id": 6,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 6",
+            "updatedAt": "2026-01-02T03:04:10.000Z"
+          },
+          {
+            "id": 7,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 7",
+            "updatedAt": "2026-01-02T03:04:11.000Z"
+          },
+          {
+            "id": 8,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 8",
+            "updatedAt": "2026-01-02T03:04:12.000Z"
+          },
+          {
+            "id": 9,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 9",
+            "updatedAt": "2026-01-02T03:04:13.000Z"
+          },
+          {
+            "id": 10,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 10",
+            "updatedAt": "2026-01-02T03:04:14.000Z"
+          },
+          {
+            "id": 11,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 11",
+            "updatedAt": "2026-01-02T03:04:15.000Z"
+          },
+          {
+            "id": 12,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 12",
+            "updatedAt": "2026-01-02T03:04:16.000Z"
+          },
+          {
+            "id": 13,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 13",
+            "updatedAt": "2026-01-02T03:04:17.000Z"
+          }
+        ],
+        "traces": []
+      }
+    },
+    "GET queue-status with tracked ids": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "activeIds": [
+            9,
+            11,
+            12,
+            6,
+            7,
+            5
+          ],
+          "activeCount": 2,
+          "longRunningCount": 1,
+          "longRunningWarningMs": 180000,
+          "totalActive": 2,
+          "totalWaiting": 4,
+          "processingCount": 2,
+          "queuedCount": 4,
+          "completedCount": 3,
+          "failedCount": 3,
+          "summary": {
+            "processingCount": 2,
+            "queuedCount": 4,
+            "completedCount": 3,
+            "failedCount": 3,
+            "activeCount": 2,
+            "longRunningCount": 1,
+            "longRunningWarningMs": 180000,
+            "totalActive": 6,
+            "orphanedProcessingCount": 1
+          },
+          "items": [
+            {
+              "translationId": 9,
+              "rowId": "target:9",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-9",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": "<ms>",
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 11,
+              "rowId": "target:11",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-2",
+              "updatedAt": "2026-01-02T03:04:35.000Z",
+              "processedOn": "2026-01-02T03:04:35.000Z",
+              "ageMs": "<ms>",
+              "isLongRunning": true,
+              "progress": {
+                "stage": "translating",
+                "completed": 1,
+                "total": 4
+              }
+            },
+            {
+              "translationId": 12,
+              "rowId": "target:12",
+              "suggestionId": 6,
+              "taskKind": "generation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "workspace-ai-suggestion-6",
+              "updatedAt": "2026-01-02T03:04:15.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 6,
+              "rowId": "target:6",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 7,
+              "rowId": "target:7",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 5,
+              "rowId": "target:5",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-5",
+              "updatedAt": "2026-01-02T03:04:13.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 4,
+              "rowId": "target:4",
+              "suggestionId": 4,
+              "taskKind": "generation",
+              "state": "failed",
+              "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+              "suggestedText": null,
+              "suggestion": {
+                "id": 4,
+                "rawId": 4,
+                "optionKey": "suggestion:4",
+                "kind": "suggestion",
+                "translationId": 4,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "failed",
+                "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+                "completedAt": "<time>",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "<time>"
+              },
+              "jobId": null,
+              "updatedAt": "<time>"
+            },
+            {
+              "translationId": 8,
+              "rowId": "target:8",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "failed",
+              "errorMessage": "Judge answered nothing.",
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-8",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 3,
+              "rowId": "target:3",
+              "suggestionId": 3,
+              "taskKind": "generation",
+              "state": "failed",
+              "errorMessage": "AI generation failed.",
+              "suggestedText": null,
+              "suggestion": {
+                "id": 3,
+                "rawId": 3,
+                "optionKey": "suggestion:3",
+                "kind": "suggestion",
+                "translationId": 3,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "failed",
+                "errorMessage": null,
+                "completedAt": "2026-01-02T03:04:27.000Z",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z"
+              },
+              "jobId": null,
+              "updatedAt": "2026-01-02T03:04:27.000Z"
+            },
+            {
+              "translationId": 10,
+              "rowId": "target:10",
+              "suggestionId": 9001,
+              "taskKind": "generation",
+              "state": "completed",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "workspace-ai-suggestion-9001",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 1,
+              "rowId": "target:1",
+              "suggestionId": 1,
+              "taskKind": "generation",
+              "state": "completed",
+              "errorMessage": null,
+              "suggestedText": "Gợi ý một",
+              "suggestion": {
+                "id": 1,
+                "rawId": 1,
+                "optionKey": "suggestion:1",
+                "kind": "suggestion",
+                "translationId": 1,
+                "suggestedText": "Gợi ý một",
+                "text": "Gợi ý một",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "ready",
+                "errorMessage": null,
+                "completedAt": "2026-01-02T03:04:25.000Z",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z"
+              },
+              "jobId": "workspace-ai-suggestion-1",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 2,
+              "rowId": "target:2",
+              "suggestionId": 2,
+              "taskKind": "generation",
+              "state": "completed",
+              "errorMessage": null,
+              "suggestedText": "Gợi ý hai",
+              "suggestion": {
+                "id": 2,
+                "rawId": 2,
+                "optionKey": "suggestion:2",
+                "kind": "suggestion",
+                "translationId": 2,
+                "suggestedText": "Gợi ý hai",
+                "text": "Gợi ý hai",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "ready",
+                "errorMessage": null,
+                "completedAt": "2026-01-02T03:04:26.000Z",
+                "createdBy": "seed-editor",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z"
+              },
+              "jobId": null,
+              "updatedAt": "2026-01-02T03:04:26.000Z"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Gợi ý một",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý hai",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "seed-editor",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 3,
+            "translationId": 3,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:27.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 4,
+            "translationId": 4,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+            "completedAt": "<time>",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 5,
+            "translationId": 10,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 6,
+            "translationId": 12,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 7,
+            "translationId": 13,
+            "suggestedText": "Không hiện",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:28.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          },
+          {
+            "id": 4,
+            "status": "approved",
+            "version": 1,
+            "vietnameseText": "Bản dịch 4",
+            "updatedAt": "2026-01-02T03:04:08.000Z"
+          },
+          {
+            "id": 5,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 5",
+            "updatedAt": "2026-01-02T03:04:09.000Z"
+          },
+          {
+            "id": 6,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 6",
+            "updatedAt": "2026-01-02T03:04:10.000Z"
+          },
+          {
+            "id": 7,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 7",
+            "updatedAt": "2026-01-02T03:04:11.000Z"
+          },
+          {
+            "id": 8,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 8",
+            "updatedAt": "2026-01-02T03:04:12.000Z"
+          },
+          {
+            "id": 9,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 9",
+            "updatedAt": "2026-01-02T03:04:13.000Z"
+          },
+          {
+            "id": 10,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 10",
+            "updatedAt": "2026-01-02T03:04:14.000Z"
+          },
+          {
+            "id": 11,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 11",
+            "updatedAt": "2026-01-02T03:04:15.000Z"
+          },
+          {
+            "id": 12,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 12",
+            "updatedAt": "2026-01-02T03:04:16.000Z"
+          },
+          {
+            "id": 13,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 13",
+            "updatedAt": "2026-01-02T03:04:17.000Z"
+          }
+        ],
+        "traces": []
+      }
+    },
+    "POST queue-status with tracked ids": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "activeIds": [
+            9,
+            11,
+            12,
+            6,
+            7,
+            5
+          ],
+          "activeCount": 2,
+          "longRunningCount": 1,
+          "longRunningWarningMs": 180000,
+          "totalActive": 2,
+          "totalWaiting": 4,
+          "processingCount": 2,
+          "queuedCount": 4,
+          "completedCount": 3,
+          "failedCount": 3,
+          "summary": {
+            "processingCount": 2,
+            "queuedCount": 4,
+            "completedCount": 3,
+            "failedCount": 3,
+            "activeCount": 2,
+            "longRunningCount": 1,
+            "longRunningWarningMs": 180000,
+            "totalActive": 6,
+            "orphanedProcessingCount": 1
+          },
+          "items": [
+            {
+              "translationId": 9,
+              "rowId": "target:9",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-9",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": "<ms>",
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 11,
+              "rowId": "target:11",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-2",
+              "updatedAt": "2026-01-02T03:04:35.000Z",
+              "processedOn": "2026-01-02T03:04:35.000Z",
+              "ageMs": "<ms>",
+              "isLongRunning": true,
+              "progress": {
+                "stage": "translating",
+                "completed": 1,
+                "total": 4
+              }
+            },
+            {
+              "translationId": 12,
+              "rowId": "target:12",
+              "suggestionId": 6,
+              "taskKind": "generation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "workspace-ai-suggestion-6",
+              "updatedAt": "2026-01-02T03:04:15.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 6,
+              "rowId": "target:6",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 7,
+              "rowId": "target:7",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 5,
+              "rowId": "target:5",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-5",
+              "updatedAt": "2026-01-02T03:04:13.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 4,
+              "rowId": "target:4",
+              "suggestionId": 4,
+              "taskKind": "generation",
+              "state": "failed",
+              "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+              "suggestedText": null,
+              "suggestion": {
+                "id": 4,
+                "rawId": 4,
+                "optionKey": "suggestion:4",
+                "kind": "suggestion",
+                "translationId": 4,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "failed",
+                "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+                "completedAt": "<time>",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "<time>"
+              },
+              "jobId": null,
+              "updatedAt": "<time>"
+            },
+            {
+              "translationId": 8,
+              "rowId": "target:8",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "failed",
+              "errorMessage": "Judge answered nothing.",
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-8",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 3,
+              "rowId": "target:3",
+              "suggestionId": 3,
+              "taskKind": "generation",
+              "state": "failed",
+              "errorMessage": "AI generation failed.",
+              "suggestedText": null,
+              "suggestion": {
+                "id": 3,
+                "rawId": 3,
+                "optionKey": "suggestion:3",
+                "kind": "suggestion",
+                "translationId": 3,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "failed",
+                "errorMessage": null,
+                "completedAt": "2026-01-02T03:04:27.000Z",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z"
+              },
+              "jobId": null,
+              "updatedAt": "2026-01-02T03:04:27.000Z"
+            },
+            {
+              "translationId": 10,
+              "rowId": "target:10",
+              "suggestionId": 9001,
+              "taskKind": "generation",
+              "state": "completed",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "workspace-ai-suggestion-9001",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 1,
+              "rowId": "target:1",
+              "suggestionId": 1,
+              "taskKind": "generation",
+              "state": "completed",
+              "errorMessage": null,
+              "suggestedText": "Gợi ý một",
+              "suggestion": {
+                "id": 1,
+                "rawId": 1,
+                "optionKey": "suggestion:1",
+                "kind": "suggestion",
+                "translationId": 1,
+                "suggestedText": "Gợi ý một",
+                "text": "Gợi ý một",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "ready",
+                "errorMessage": null,
+                "completedAt": "2026-01-02T03:04:25.000Z",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z"
+              },
+              "jobId": "workspace-ai-suggestion-1",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 2,
+              "rowId": "target:2",
+              "suggestionId": 2,
+              "taskKind": "generation",
+              "state": "completed",
+              "errorMessage": null,
+              "suggestedText": "Gợi ý hai",
+              "suggestion": {
+                "id": 2,
+                "rawId": 2,
+                "optionKey": "suggestion:2",
+                "kind": "suggestion",
+                "translationId": 2,
+                "suggestedText": "Gợi ý hai",
+                "text": "Gợi ý hai",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "ready",
+                "errorMessage": null,
+                "completedAt": "2026-01-02T03:04:26.000Z",
+                "createdBy": "seed-editor",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z"
+              },
+              "jobId": null,
+              "updatedAt": "2026-01-02T03:04:26.000Z"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Gợi ý một",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý hai",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "seed-editor",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 3,
+            "translationId": 3,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:27.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 4,
+            "translationId": 4,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+            "completedAt": "<time>",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 5,
+            "translationId": 10,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 6,
+            "translationId": 12,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 7,
+            "translationId": 13,
+            "suggestedText": "Không hiện",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:28.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          },
+          {
+            "id": 4,
+            "status": "approved",
+            "version": 1,
+            "vietnameseText": "Bản dịch 4",
+            "updatedAt": "2026-01-02T03:04:08.000Z"
+          },
+          {
+            "id": 5,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 5",
+            "updatedAt": "2026-01-02T03:04:09.000Z"
+          },
+          {
+            "id": 6,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 6",
+            "updatedAt": "2026-01-02T03:04:10.000Z"
+          },
+          {
+            "id": 7,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 7",
+            "updatedAt": "2026-01-02T03:04:11.000Z"
+          },
+          {
+            "id": 8,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 8",
+            "updatedAt": "2026-01-02T03:04:12.000Z"
+          },
+          {
+            "id": 9,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 9",
+            "updatedAt": "2026-01-02T03:04:13.000Z"
+          },
+          {
+            "id": 10,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 10",
+            "updatedAt": "2026-01-02T03:04:14.000Z"
+          },
+          {
+            "id": 11,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 11",
+            "updatedAt": "2026-01-02T03:04:15.000Z"
+          },
+          {
+            "id": 12,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 12",
+            "updatedAt": "2026-01-02T03:04:16.000Z"
+          },
+          {
+            "id": 13,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 13",
+            "updatedAt": "2026-01-02T03:04:17.000Z"
+          }
+        ],
+        "traces": []
+      }
+    },
+    "POST queue-status unreadable body means no tracked ids": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "activeIds": [
+            9,
+            11,
+            10,
+            12,
+            6,
+            7,
+            5
+          ],
+          "activeCount": 2,
+          "longRunningCount": 1,
+          "longRunningWarningMs": 180000,
+          "totalActive": 2,
+          "totalWaiting": 5,
+          "processingCount": 2,
+          "queuedCount": 5,
+          "completedCount": 0,
+          "failedCount": 1,
+          "summary": {
+            "processingCount": 2,
+            "queuedCount": 5,
+            "completedCount": 0,
+            "failedCount": 1,
+            "activeCount": 2,
+            "longRunningCount": 1,
+            "longRunningWarningMs": 180000,
+            "totalActive": 7,
+            "orphanedProcessingCount": 1
+          },
+          "items": [
+            {
+              "translationId": 9,
+              "rowId": "target:9",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-9",
+              "updatedAt": "<time>",
+              "processedOn": "<time>",
+              "ageMs": "<ms>",
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 11,
+              "rowId": "target:11",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "generating",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-2",
+              "updatedAt": "2026-01-02T03:04:35.000Z",
+              "processedOn": "2026-01-02T03:04:35.000Z",
+              "ageMs": "<ms>",
+              "isLongRunning": true,
+              "progress": {
+                "stage": "translating",
+                "completed": 1,
+                "total": 4
+              }
+            },
+            {
+              "translationId": 10,
+              "rowId": "target:10",
+              "suggestionId": 5,
+              "taskKind": "generation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": {
+                "id": 5,
+                "rawId": 5,
+                "optionKey": "suggestion:5",
+                "kind": "suggestion",
+                "translationId": 10,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "processing",
+                "errorMessage": null,
+                "completedAt": null,
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "<time>"
+              },
+              "jobId": null,
+              "updatedAt": "<time>"
+            },
+            {
+              "translationId": 12,
+              "rowId": "target:12",
+              "suggestionId": 6,
+              "taskKind": "generation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "workspace-ai-suggestion-6",
+              "updatedAt": "2026-01-02T03:04:15.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 6,
+              "rowId": "target:6",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 7,
+              "rowId": "target:7",
+              "suggestionId": null,
+              "taskKind": "batch_translate",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "batch-translate-chunk-3",
+              "updatedAt": "2026-01-02T03:04:14.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 5,
+              "rowId": "target:5",
+              "suggestionId": null,
+              "taskKind": "evaluation",
+              "state": "queued",
+              "errorMessage": null,
+              "suggestedText": null,
+              "suggestion": null,
+              "jobId": "eval-translation-5",
+              "updatedAt": "2026-01-02T03:04:13.000Z",
+              "processedOn": null,
+              "ageMs": null,
+              "isLongRunning": false,
+              "progress": 0
+            },
+            {
+              "translationId": 4,
+              "rowId": "target:4",
+              "suggestionId": 4,
+              "taskKind": "generation",
+              "state": "failed",
+              "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+              "suggestedText": null,
+              "suggestion": {
+                "id": 4,
+                "rawId": 4,
+                "optionKey": "suggestion:4",
+                "kind": "suggestion",
+                "translationId": 4,
+                "suggestedText": "",
+                "text": "",
+                "source": "ai",
+                "sourceLabel": "AI Suggestion",
+                "status": "failed",
+                "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+                "completedAt": "<time>",
+                "createdBy": "system",
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "<time>"
+              },
+              "jobId": null,
+              "updatedAt": "<time>"
+            }
+          ]
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Gợi ý một",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Gợi ý hai",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:26.000Z",
+            "createdBy": "seed-editor",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 3,
+            "translationId": 3,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:27.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 4,
+            "translationId": 4,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "failed",
+            "errorMessage": "AI generation was marked failed because no live queue job was found for this processing placeholder.",
+            "completedAt": "<time>",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 5,
+            "translationId": 10,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "<time>"
+          },
+          {
+            "id": 6,
+            "translationId": 12,
+            "suggestedText": "",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 7,
+            "translationId": 13,
+            "suggestedText": "Không hiện",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:28.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          },
+          {
+            "id": 2,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 2",
+            "updatedAt": "2026-01-02T03:04:06.000Z"
+          },
+          {
+            "id": 3,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 3",
+            "updatedAt": "2026-01-02T03:04:07.000Z"
+          },
+          {
+            "id": 4,
+            "status": "approved",
+            "version": 1,
+            "vietnameseText": "Bản dịch 4",
+            "updatedAt": "2026-01-02T03:04:08.000Z"
+          },
+          {
+            "id": 5,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 5",
+            "updatedAt": "2026-01-02T03:04:09.000Z"
+          },
+          {
+            "id": 6,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 6",
+            "updatedAt": "2026-01-02T03:04:10.000Z"
+          },
+          {
+            "id": 7,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 7",
+            "updatedAt": "2026-01-02T03:04:11.000Z"
+          },
+          {
+            "id": 8,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 8",
+            "updatedAt": "2026-01-02T03:04:12.000Z"
+          },
+          {
+            "id": 9,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 9",
+            "updatedAt": "2026-01-02T03:04:13.000Z"
+          },
+          {
+            "id": 10,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 10",
+            "updatedAt": "2026-01-02T03:04:14.000Z"
+          },
+          {
+            "id": 11,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 11",
+            "updatedAt": "2026-01-02T03:04:15.000Z"
+          },
+          {
+            "id": 12,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 12",
+            "updatedAt": "2026-01-02T03:04:16.000Z"
+          },
+          {
+            "id": 13,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 13",
+            "updatedAt": "2026-01-02T03:04:17.000Z"
+          }
+        ],
+        "traces": []
+      }
+    },
+    "POST queue-status keeps the first 250 tracked ids": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "success": true,
+        "data": {
+          "activeIds": [],
+          "activeCount": 0,
+          "longRunningCount": 0,
+          "longRunningWarningMs": 180000,
+          "totalActive": 0,
+          "totalWaiting": 0,
+          "processingCount": 0,
+          "queuedCount": 0,
+          "completedCount": 0,
+          "failedCount": 0,
+          "summary": {
+            "processingCount": 0,
+            "queuedCount": 0,
+            "completedCount": 0,
+            "failedCount": 0,
+            "activeCount": 0,
+            "longRunningCount": 0,
+            "longRunningWarningMs": 180000,
+            "totalActive": 0,
+            "orphanedProcessingCount": 0
+          },
+          "items": []
+        }
+      },
+      "rows": {
+        "suggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Quá giới hạn",
+            "source": "ai",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "2026-01-02T03:04:25.000Z",
+            "createdBy": "system",
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "status": "pending",
+            "version": 1,
+            "vietnameseText": "Bản dịch 1",
+            "updatedAt": "2026-01-02T03:04:05.000Z"
+          }
+        ],
+        "traces": []
+      }
+    }
+  }
+}

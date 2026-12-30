@@ -228,6 +228,13 @@ export function getActiveDictionarySourceFilter() {
   return eq(lot51StringSources.sourceLifecycle, 'active');
 }
 
+export function getCurrentEmbeddingVersionFilter() {
+  return eq(
+    dictionaryReferenceEmbeddings.embeddingInputVersion,
+    DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION
+  );
+}
+
 async function countIndexableDictionaryReferenceRows(mode: 'new' | 'resume' | 'stale' = 'new'): Promise<number> {
   const vectorLocaleConfig = getDictionaryReferenceVectorLocaleConfig();
   const localeFilter = vectorLocaleConfig.isAllLocaleVectorIndex

@@ -99,6 +99,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/context.service.ts': 'services/context.service.ts',
   'services/dictionary-reference-memory.service.ts': [
     'services/dictionary-reference-memory.service.ts',
+    'services/dictionary-reference/status.service.ts',
+    'services/dictionary-reference/retrieval.service.ts',
     'services/dictionary-reference/embedding-input.ts',
     'services/dictionary-reference/locale-config.ts',
     'services/dictionary-reference/runs.service.ts',

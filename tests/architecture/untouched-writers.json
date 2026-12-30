@@ -11,8 +11,8 @@
     "file": "scripts/ops/reevaluate-fallback-scores.ts",
     "symbol": "markLegacyFallbackScoresNotScored",
     "tables": ["translations"],
-    "reason": "One-off ops repair: rewrites candidate scores, confidence and evaluation reason of legacy fallback rows, not text or status. The check blocks the whole file, so W6-05b and W6-05c need a DB characterization merged first (see their roadmap entries); W3-06 only calls its exported flag parser.",
-    "characterizedBy": null
+    "reason": "One-off ops repair: rewrites candidate scores, confidence and evaluation reason of legacy fallback rows, not text or status. Characterized by W6-06c1 before W6-06c moves its env loading and flag parsing.",
+    "characterizedBy": "tests/db/script-writers.db.test.ts"
   },
   {
     "file": "scripts/ops/seed-scratch-project.ts",
@@ -138,11 +138,11 @@
   { "file": "app/api/workspace/suggestions/[id]/approve/route.ts", "symbol": "POST", "calls": ["approveTranslationSuggestion"], "characterizedBy": "tests/db/explicit-approve-routes.db.test.ts" },
   { "file": "app/api/workspace/suggestions/[id]/route.ts", "symbol": "DELETE", "calls": ["deleteTranslationSuggestion"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "app/api/workspace/suggestions/[id]/route.ts", "symbol": "PATCH", "calls": ["updateTranslationSuggestion"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
-  { "file": "scripts/etl/load-locale-strings.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": null },
-  { "file": "scripts/etl/load-locale-strings.ts", "symbol": "main", "calls": ["ingestSourceDictionaryPayload"], "characterizedBy": null },
-  { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": null },
-  { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "main", "calls": ["runReevaluateFallbackScores"], "characterizedBy": null },
-  { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "runReevaluateFallbackScores", "calls": ["markLegacyFallbackScoresNotScored"], "characterizedBy": null },
+  { "file": "scripts/etl/load-locale-strings.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
+  { "file": "scripts/etl/load-locale-strings.ts", "symbol": "main", "calls": ["ingestSourceDictionaryPayload"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
+  { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
+  { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "main", "calls": ["runReevaluateFallbackScores"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
+  { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "runReevaluateFallbackScores", "calls": ["markLegacyFallbackScoresNotScored"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
   { "file": "scripts/ops/seed-scratch-project.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": "tests/mcp-route-shapes.test.ts" },
   { "file": "services/approved-consistency.service.ts", "symbol": "applyApprovedConsistencyVariant", "calls": ["approveTranslationSuggestion", "createTranslationSuggestion"], "characterizedBy": "tests/db/explicit-approve-routes.db.test.ts" },
   { "file": "services/dictionary.service.ts", "symbol": "ingestSourceDictionaryPayload", "calls": ["upsertDictionaryRecords"], "characterizedBy": "tests/db/dictionary-ingest-protection.db.test.ts" },

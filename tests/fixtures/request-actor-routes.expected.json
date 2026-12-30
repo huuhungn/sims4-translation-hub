@@ -66,7 +66,7 @@
           "status": "human_edited",
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -74,7 +74,7 @@
           "status": "human_edited",
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -82,7 +82,7 @@
           "status": "approved",
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -90,7 +90,7 @@
           "status": "human_edited",
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         }
       ],
@@ -100,7 +100,7 @@
           "translationId": 1,
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "autosave",
           "createdAt": "<now>"
         },
@@ -109,7 +109,7 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "autosave",
           "createdAt": "<now>"
         },
@@ -127,7 +127,7 @@
           "translationId": 3,
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "autosave",
           "createdAt": "<now>"
         },
@@ -145,7 +145,7 @@
           "translationId": 4,
           "version": 2,
           "vietnameseText": "Bản tự lưu",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "autosave",
           "createdAt": "<now>"
         }
@@ -164,7 +164,7 @@
             "status": "human_edited",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -176,7 +176,7 @@
             "status": "human_edited",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -188,7 +188,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -200,7 +200,7 @@
             "status": "human_edited",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -293,7 +293,7 @@
             "projectId": "<uuid>",
             "instanceId": "<instance>"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -306,7 +306,7 @@
             "projectId": "<uuid>",
             "instanceId": "<instance>"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -384,7 +384,7 @@
           "status": "human_edited",
           "version": 3,
           "vietnameseText": "Bản lưu hai",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         }
       ],
@@ -394,7 +394,7 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Bản lưu một",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "autosave",
           "createdAt": "<now>"
         },
@@ -403,7 +403,7 @@
           "translationId": 2,
           "version": 3,
           "vietnameseText": "Bản lưu hai",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "autosave",
           "createdAt": "<now>"
         }
@@ -423,7 +423,7 @@
             "sourceId": "<uuid>",
             "targetLocale": "Vietnamese"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -435,7 +435,7 @@
             "status": "human_edited",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -447,7 +447,7 @@
             "status": "human_edited",
             "version": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -538,7 +538,7 @@
           "status": "approved",
           "version": 2,
           "vietnameseText": "Bản dịch pending",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -546,7 +546,7 @@
           "status": "approved",
           "version": 2,
           "vietnameseText": "Bản dịch ai_translated",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -562,7 +562,7 @@
           "status": "approved",
           "version": 2,
           "vietnameseText": "Bản dịch human_edited",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         }
       ],
@@ -572,7 +572,7 @@
           "translationId": 1,
           "version": 2,
           "vietnameseText": "Bản dịch pending",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve",
           "createdAt": "<now>"
         },
@@ -581,7 +581,7 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Bản dịch ai_translated",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve",
           "createdAt": "<now>"
         },
@@ -590,7 +590,7 @@
           "translationId": 4,
           "version": 2,
           "vietnameseText": "Bản dịch human_edited",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve",
           "createdAt": "<now>"
         }
@@ -609,7 +609,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -621,7 +621,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -633,7 +633,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -754,7 +754,7 @@
                 "suggestionCount": 0,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "forged@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<uuid>",
                 "fileSlug": "test-file- <n>",
@@ -775,7 +775,7 @@
                     "id": 1,
                     "version": 2,
                     "vietnameseText": "Bản dịch approved",
-                    "editedBy": "forged@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "unapprove",
                     "createdAt": "<now>"
                   }
@@ -794,11 +794,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "forged@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "forged@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "unapprove",
                     "originLabels": [
                       "Approved",
@@ -878,7 +878,7 @@
           "status": "needs_review",
           "version": 2,
           "vietnameseText": "Bản dịch approved",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -896,7 +896,7 @@
           "translationId": 3,
           "version": 2,
           "vietnameseText": "Bản dịch approved",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "unapprove",
           "createdAt": "<now>"
         }
@@ -915,7 +915,7 @@
             "status": "needs_review",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1080,7 +1080,7 @@
           "status": "pending",
           "version": 3,
           "vietnameseText": "Bản dịch pending",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -1088,7 +1088,7 @@
           "status": "ai_translated",
           "version": 3,
           "vietnameseText": "Bản dịch ai_translated",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -1104,7 +1104,7 @@
           "status": "human_edited",
           "version": 3,
           "vietnameseText": "Bản dịch human_edited",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         }
       ],
@@ -1114,7 +1114,7 @@
           "translationId": 1,
           "version": 2,
           "vietnameseText": "Bản dịch pending",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_approve",
           "createdAt": "<now>"
         },
@@ -1123,7 +1123,7 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Bản dịch ai_translated",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_approve",
           "createdAt": "<now>"
         },
@@ -1132,7 +1132,7 @@
           "translationId": 4,
           "version": 2,
           "vietnameseText": "Bản dịch human_edited",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_approve",
           "createdAt": "<now>"
         },
@@ -1141,7 +1141,7 @@
           "translationId": 1,
           "version": 3,
           "vietnameseText": "Bản dịch pending",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_approve_undo",
           "createdAt": "<now>"
         },
@@ -1150,7 +1150,7 @@
           "translationId": 2,
           "version": 3,
           "vietnameseText": "Bản dịch ai_translated",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_approve_undo",
           "createdAt": "<now>"
         },
@@ -1159,7 +1159,7 @@
           "translationId": 4,
           "version": 3,
           "vietnameseText": "Bản dịch human_edited",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_approve_undo",
           "createdAt": "<now>"
         }
@@ -1178,7 +1178,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1190,7 +1190,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1202,7 +1202,7 @@
             "status": "approved",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1214,7 +1214,7 @@
             "status": "pending",
             "version": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1226,7 +1226,7 @@
             "status": "ai_translated",
             "version": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1238,7 +1238,7 @@
             "status": "human_edited",
             "version": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1357,7 +1357,7 @@
           "status": "needs_review",
           "version": 2,
           "vietnameseText": "Bản dịch approved",
-          "lastEditedBy": "forged@test",
+          "lastEditedBy": "admin@sims4.local",
           "lastEditedAt": "<now>"
         },
         {
@@ -1375,7 +1375,7 @@
           "translationId": 3,
           "version": 2,
           "vietnameseText": "Bản dịch approved",
-          "editedBy": "forged@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "bulk_unapprove",
           "createdAt": "<now>"
         }
@@ -1394,7 +1394,7 @@
             "status": "needs_review",
             "version": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1470,7 +1470,7 @@
             "projectId": "<uuid>",
             "instanceId": "<instance>"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1483,7 +1483,7 @@
             "projectId": "<uuid>",
             "instanceId": "<instance>"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1559,7 +1559,7 @@
             "includeApproved": false,
             "skippedProtected": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1586,7 +1586,7 @@
                   "status": "ready",
                   "errorMessage": null,
                   "completedAt": null,
-                  "createdBy": "forged@test",
+                  "createdBy": "admin@sims4.local",
                   "createdAt": "<now>",
                   "updatedAt": "<now>",
                   "originLabels": [
@@ -1618,7 +1618,7 @@
                   "status": "ready",
                   "errorMessage": null,
                   "completedAt": null,
-                  "createdBy": "forged@test",
+                  "createdBy": "admin@sims4.local",
                   "createdAt": "<now>",
                   "updatedAt": "<now>",
                   "originLabels": [
@@ -1650,7 +1650,7 @@
                   "status": "ready",
                   "errorMessage": null,
                   "completedAt": null,
-                  "createdBy": "forged@test",
+                  "createdBy": "admin@sims4.local",
                   "createdAt": "<now>",
                   "updatedAt": "<now>",
                   "originLabels": [
@@ -1682,7 +1682,7 @@
                   "status": "ready",
                   "errorMessage": null,
                   "completedAt": null,
-                  "createdBy": "forged@test",
+                  "createdBy": "admin@sims4.local",
                   "createdAt": "<now>",
                   "updatedAt": "<now>",
                   "originLabels": [
@@ -1740,7 +1740,7 @@
           "status": "ready",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -1752,7 +1752,7 @@
           "status": "ready",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -1764,7 +1764,7 @@
           "status": "ready",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -1776,7 +1776,7 @@
           "status": "ready",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         }
@@ -1796,7 +1796,7 @@
             "created": true,
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1810,7 +1810,7 @@
             "created": true,
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1824,7 +1824,7 @@
             "created": true,
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1838,7 +1838,140 @@
             "created": true,
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
+    "POST /api/workspace/strings/[id]/suggestions with Basic auth, then with a session": {
+      "answers": {
+        "mcp": {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "suggestion": {
+                "id": 1,
+                "rawId": 1,
+                "optionKey": "suggestion:1",
+                "kind": "suggestion",
+                "translationId": 1,
+                "suggestedText": "Bản nháp MCP",
+                "text": "Bản nháp MCP",
+                "source": "human",
+                "sourceLabel": "Manual Draft",
+                "status": "ready",
+                "errorMessage": null,
+                "completedAt": null,
+                "createdBy": "mcp:forged@test",
+                "createdAt": "<now>",
+                "updatedAt": "<now>",
+                "originLabels": [
+                  "Manual Draft"
+                ]
+              },
+              "created": true
+            }
+          }
+        },
+        "session": {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "suggestion": {
+                "id": 2,
+                "rawId": 2,
+                "optionKey": "suggestion:2",
+                "kind": "suggestion",
+                "translationId": 1,
+                "suggestedText": "Bản nháp của tôi",
+                "text": "Bản nháp của tôi",
+                "source": "human",
+                "sourceLabel": "Manual Draft",
+                "status": "ready",
+                "errorMessage": null,
+                "completedAt": null,
+                "createdBy": "admin@sims4.local",
+                "createdAt": "<now>",
+                "updatedAt": "<now>",
+                "originLabels": [
+                  "Manual Draft"
+                ]
+              },
+              "created": true
+            }
+          }
+        }
+      },
+      "translations": [
+        {
+          "id": 1,
+          "status": "pending",
+          "version": 1,
+          "vietnameseText": "Bản dịch pending",
+          "lastEditedBy": "seed-editor",
+          "lastEditedAt": "2026-01-02T03:04:05.000Z"
+        }
+      ],
+      "translationVersions": [],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Bản nháp MCP",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "mcp:forged@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 1,
+          "suggestedText": "Bản nháp của tôi",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "admin@sims4.local",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "semanticTranslationMemory": [],
+      "translationLintDismissals": [],
+      "glossary": [],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "mcp:forged@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1859,7 +1992,7 @@
                 "status": "processing",
                 "errorMessage": null,
                 "completedAt": null,
-                "createdBy": "forged@test",
+                "createdBy": "admin@sims4.local",
                 "createdAt": "<now>",
                 "updatedAt": "<now>"
               },
@@ -1882,7 +2015,7 @@
                 "status": "processing",
                 "errorMessage": null,
                 "completedAt": null,
-                "createdBy": "forged@test",
+                "createdBy": "admin@sims4.local",
                 "createdAt": "<now>",
                 "updatedAt": "<now>"
               },
@@ -1905,7 +2038,7 @@
                 "status": "processing",
                 "errorMessage": null,
                 "completedAt": null,
-                "createdBy": "forged@test",
+                "createdBy": "admin@sims4.local",
                 "createdAt": "<now>",
                 "updatedAt": "<now>"
               },
@@ -1928,7 +2061,7 @@
                 "status": "processing",
                 "errorMessage": null,
                 "completedAt": null,
-                "createdBy": "forged@test",
+                "createdBy": "admin@sims4.local",
                 "createdAt": "<now>",
                 "updatedAt": "<now>"
               },
@@ -1983,7 +2116,7 @@
           "status": "processing",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -1995,7 +2128,7 @@
           "status": "processing",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -2007,7 +2140,7 @@
           "status": "processing",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -2019,7 +2152,7 @@
           "status": "processing",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "forged@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         }
@@ -2037,7 +2170,7 @@
             "source": "ai",
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2049,7 +2182,7 @@
             "source": "ai",
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2061,7 +2194,7 @@
             "source": "ai",
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2073,7 +2206,7 @@
             "source": "ai",
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -2085,7 +2218,7 @@
           "data": {
             "translationId": 1,
             "suggestionId": 1,
-            "editorId": "forged@test",
+            "editorId": "admin@sims4.local",
             "draftModelName": null
           }
         },
@@ -2096,7 +2229,7 @@
           "data": {
             "translationId": 2,
             "suggestionId": 2,
-            "editorId": "forged@test",
+            "editorId": "admin@sims4.local",
             "draftModelName": null
           }
         },
@@ -2107,7 +2240,7 @@
           "data": {
             "translationId": 3,
             "suggestionId": 3,
-            "editorId": "forged@test",
+            "editorId": "admin@sims4.local",
             "draftModelName": null
           }
         },
@@ -2118,7 +2251,7 @@
           "data": {
             "translationId": 4,
             "suggestionId": 4,
-            "editorId": "forged@test",
+            "editorId": "admin@sims4.local",
             "draftModelName": null
           }
         }
@@ -2156,8 +2289,8 @@
         {
           "translationId": 1,
           "code": "double_space",
-          "textHash": "41342fc3d01efe58320242d8404a99666e63d6a014ba77506ec8116e3fa51213",
-          "dismissedBy": "forged@test",
+          "textHash": "75c09cd25652f287159f3d38cf15af1e02c8b28b196fc4dec88e26a967ff2905",
+          "dismissedBy": "admin@sims4.local",
           "dismissedAt": "<now>"
         }
       ],
@@ -2350,7 +2483,7 @@
             "source": "human",
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2362,7 +2495,7 @@
             "source": "human",
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2374,7 +2507,7 @@
             "source": "human",
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2386,7 +2519,7 @@
             "source": "human",
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -2828,7 +2961,7 @@
             "source": "human",
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2840,7 +2973,7 @@
             "source": "human",
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2852,7 +2985,7 @@
             "source": "human",
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -2864,7 +2997,7 @@
             "source": "human",
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -3704,7 +3837,7 @@
             "clearedCount": 1,
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3716,7 +3849,7 @@
             "clearedCount": 1,
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3729,7 +3862,7 @@
             "clearedCount": 1,
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3741,7 +3874,7 @@
             "clearedCount": 1,
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3754,7 +3887,7 @@
             "clearedCount": 1,
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3766,7 +3899,7 @@
             "clearedCount": 1,
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3779,7 +3912,7 @@
             "clearedCount": 1,
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3791,7 +3924,7 @@
             "clearedCount": 1,
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -3908,7 +4041,7 @@
             "clearedCount": 1,
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3920,7 +4053,7 @@
             "clearedCount": 1,
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3932,7 +4065,7 @@
             "clearedCount": 1,
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -3944,7 +4077,7 @@
             "clearedCount": 1,
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -4097,7 +4230,7 @@
             "clearedCount": 1,
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -4109,7 +4242,7 @@
             "clearedCount": 1,
             "translationId": 2
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -4121,7 +4254,7 @@
             "clearedCount": 1,
             "translationId": 3
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -4133,7 +4266,7 @@
             "clearedCount": 1,
             "translationId": 4
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -4166,7 +4299,7 @@
               "fileId": "<uuid>"
             },
             "requestedAt": "<now>",
-            "requestedBy": "forged@test",
+            "requestedBy": "admin@sims4.local",
             "chunkSize": 10,
             "autoApprove": false,
             "forceApprove": false,
@@ -4230,7 +4363,7 @@
             "autoApproveEligible": false,
             "contextCompleteness": "degraded_review_required"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -4278,7 +4411,7 @@
               "fileId": "<uuid>"
             },
             "requestedAt": "<now>",
-            "requestedBy": "forged@test",
+            "requestedBy": "admin@sims4.local",
             "chunkSize": 10,
             "draftModelName": null
           }
@@ -4376,7 +4509,7 @@
             "englishText": "English text <n>",
             "translationId": 1
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -4393,7 +4526,7 @@
               2
             ]
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -4417,7 +4550,7 @@
               "E2E_ACTOR"
             ]
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -4442,7 +4575,7 @@
             "excludePattern": null,
             "caseSensitive": false,
             "ambiguous": false,
-            "createdBy": "forged@test",
+            "createdBy": "admin@sims4.local",
             "createdAt": "<now>",
             "updatedAt": "<now>"
           }
@@ -4456,7 +4589,7 @@
       "glossary": [
         {
           "englishTerm": "Llama",
-          "createdBy": "forged@test"
+          "createdBy": "admin@sims4.local"
         }
       ],
       "auditLog": [],
@@ -4499,7 +4632,7 @@
             "namespace": null,
             "projectId": "<uuid>"
           },
-          "performedBy": "forged@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],

@@ -4,12 +4,12 @@ import { env } from '@/lib/env';
 import { AppError, formatErrorResponse } from '@/lib/errors';
 import { normalizeEvaluationMode } from '@/lib/evaluation-mode';
 import { getWorkspaceBulkAiQueue, type WorkspaceBulkAiJobData } from '@/lib/queue';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import { getRagHealthReport } from '@/services/rag-health.service';
 import {
   clearStopRequest,
   createUiFullTranslateRunId,
-  getEditorId,
   getFullTranslateJobRunId,
   getFullTranslateSnapshot,
   readState,
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
       operation: 'full_translate',
       filters: {},
       requestedAt: new Date().toISOString(),
-      requestedBy: getEditorId(request),
+      requestedBy: await resolveRequestActor(request),
       chunkSize: 1,
       runId,
       resume: shouldResume,

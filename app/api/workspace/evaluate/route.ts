@@ -8,6 +8,7 @@ import { collectTranslationIdsFromJob, getEvaluationChunkJobId, getEvaluationRun
 import { env } from '@/lib/env';
 import { normalizeEvaluationMode } from '@/lib/evaluation-mode';
 import type { EvaluationJobData, WorkspaceBulkFilterScopeData } from '@/lib/queue';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 
@@ -97,13 +98,10 @@ function chunkArray<T>(items: T[], chunkSize: number): T[][] {
   return chunks;
 }
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function POST(request: NextRequest) {
   try {
     const parsed = requestSchema.parse(await request.json());
+    const actor = await resolveRequestActor(request);
     const evaluationMode = normalizeEvaluationMode(parsed.evaluationMode, env.EVALUATION_DEFAULT_MODE);
     const effectiveAutoApprove = evaluationMode === 'deep' ? false : parsed.autoApprove;
     const effectiveForceApprove = evaluationMode === 'deep' ? false : parsed.forceApprove;
@@ -124,7 +122,7 @@ export async function POST(request: NextRequest) {
           operation,
           filters: selection.filters as WorkspaceBulkFilterScopeData,
           requestedAt: new Date().toISOString(),
-          requestedBy: getEditorId(request),
+          requestedBy: actor,
           chunkSize: requestedChunkSize,
           autoApprove: effectiveAutoApprove,
           forceApprove: effectiveForceApprove,
@@ -193,7 +191,7 @@ export async function POST(request: NextRequest) {
       if (optionEligibleIds.has(translation.id)) {
         const cleared = await clearWorkspaceEvaluationScores({
           translationId: translation.id,
-          clearedBy: getEditorId(request),
+          clearedBy: actor,
         });
         clearedEvaluationCount += cleared.clearedCount;
       }

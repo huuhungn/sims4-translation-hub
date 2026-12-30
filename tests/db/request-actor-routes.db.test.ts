@@ -1,7 +1,7 @@
 // Actor characterization (W8-13a): who the workspace, translation, memory, glossary and project routes record for a
 // write. Each case calls the route handlers on seeded rows and records the answers, the rows they leave and the queued
-// jobs in tests/fixtures/request-actor-routes.expected.json. W8-13b takes the actor from the sign-in instead of the
-// `x-editor-id` header: it changes the actor strings in the fixture and nothing else.
+// jobs in tests/fixtures/request-actor-routes.expected.json. Every request sends a forged `x-editor-id`: the fixture must
+// name the signed-in admin, or `mcp:<label>` for Basic auth (lib/request-actor.ts), never the bare header.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_REQUEST_ACTOR_FIXTURE=1 npm run test:db
 import { REPLAY_MODEL } from './eval-replay-env';
@@ -43,6 +43,7 @@ import { POST as bulkDelete } from '@/app/api/workspace/strings/bulk-delete/rout
 import { POST as bulkUnapprove } from '@/app/api/workspace/strings/bulk-unapprove/route';
 import { DELETE as deleteSuggestion, PATCH as updateSuggestion } from '@/app/api/workspace/suggestions/[id]/route';
 import type { CandidateScore } from '@/types';
+import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
 import { normalizeJobId, recordQueuedJobs } from './queue-recorder';
 import { seedProject, spend } from './seed';
@@ -55,15 +56,15 @@ registerTestDatabaseHooks();
 
 const FIXTURE = 'tests/fixtures/request-actor-routes.expected.json';
 const UPDATE = process.env.UPDATE_REQUEST_ACTOR_FIXTURE === '1';
-const HEADERS = { 'content-type': 'application/json', 'x-editor-id': 'forged@test' };
+const FORGED = 'forged@test';
 
 type Row = typeof translations.$inferSelect;
 type Handler<P> = (request: NextRequest, context: { params: Promise<P> }) => Promise<Response>;
 
-async function call<P>(handler: Handler<P>, body?: unknown, params?: P) {
+async function call<P>(handler: Handler<P>, body?: unknown, params?: P, auth?: { authorization: string }) {
   const request = new NextRequest('http://localhost/api/test', {
     method: 'POST', // the handlers do not read it; a GET request could not carry a body
-    headers: HEADERS,
+    headers: { 'content-type': 'application/json', 'x-editor-id': FORGED, ...(auth ?? (await signedInHeaders())) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const response = await handler(request, { params: Promise.resolve(params as P) });
@@ -162,12 +163,23 @@ const CASES: Record<string, () => Promise<unknown>> = {
     // The human draft of a row is the one of the calling actor.
     humanDraftText: (await byId(getString)(row)).body.data.humanDraftText,
   })),
+  'POST /api/workspace/strings/[id]/suggestions with Basic auth, then with a session': async () => {
+    const { rows: [row] } = await seedTranslationStatuses(['pending']);
+    const params = { id: String(row.id) };
+    const authorization = `Basic ${btoa(`admin:${process.env.ADMIN_PASSWORD}`)}`;
+    return {
+      mcp: await call(createSuggestion, { suggestedText: 'Bản nháp MCP', source: 'human' }, params, { authorization }),
+      session: await call(createSuggestion, { suggestedText: 'Bản nháp của tôi', source: 'human' }, params),
+    };
+  },
   'POST /api/workspace/strings/[id]/generate-ai-suggestion': () => perStatus(byId(generateSuggestion)),
   'POST /api/workspace/strings/[id]/lint-dismissals': async () => {
     const { rows: [row] } = await seedTranslationStatuses(['approved']);
+    // Fixed texts: the stored hash covers both.
+    const englishText = 'Two spaces';
     const targetText = 'Hai  dấu cách';
-    await db.update(translations).set({ vietnameseText: targetText }).where(eq(translations.id, row.id));
-    return byId(dismissLint, { code: 'double_space', sourceText: row.englishText, targetText })(row);
+    await db.update(translations).set({ englishText, vietnameseText: targetText }).where(eq(translations.id, row.id));
+    return byId(dismissLint, { code: 'double_space', sourceText: englishText, targetText })(row);
   },
   'PATCH /api/workspace/suggestions/[id]': () => perStatus(async (row) =>
     byId(updateSuggestion, { suggestedText: 'Gợi ý đã sửa' })(await addSuggestion(row))),

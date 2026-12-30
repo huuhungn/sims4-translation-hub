@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { ok, fail } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { resolveWorkspaceFocus } from '@/services/workspace.service';
 
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
       sourceScopeKey: parsed.focusSourceScopeKey,
       projectId: parsed.projectId,
       fileId: parsed.fileId,
-      editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
+      editorId: await resolveRequestActor(request),
     });
 
     return ok(result);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { deleteProjectCascade, updateProject } from '@/services/project.service';
 
 export const dynamic = 'force-dynamic';
@@ -16,10 +17,6 @@ const updateProjectSchema = z.object({
   namespace: z.string().trim().optional().nullable(),
 });
 
-function getActor(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function PUT(
   request: NextRequest,
   context: { params: Promise<{ projectId: string }> }
@@ -29,7 +26,7 @@ export async function PUT(
     const input = updateProjectSchema.parse(await request.json());
     const result = await updateProject(params.projectId, {
       ...input,
-      updatedBy: getActor(request),
+      updatedBy: await resolveRequestActor(request),
     });
 
     return NextResponse.json({
@@ -50,7 +47,7 @@ export async function DELETE(
     const params = paramsSchema.parse(await context.params);
     const result = await deleteProjectCascade({
       projectId: params.projectId,
-      deletedBy: getActor(request),
+      deletedBy: await resolveRequestActor(request),
     });
 
     return NextResponse.json({

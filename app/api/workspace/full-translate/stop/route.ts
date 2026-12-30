@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 import {
-  getEditorId,
   getFullTranslateJobRunId,
   getFullTranslateSnapshot,
   writeStopRequest,
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
 
     const stopRequest = await writeStopRequest({
       runId: targetRunId,
-      requestedBy: getEditorId(request),
+      requestedBy: await resolveRequestActor(request),
       reason: parsed.reason ?? 'Safe stop requested from AI Tasks.',
     });
     const status = await getFullTranslateSnapshot();

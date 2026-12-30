@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { seedRecommendedSimsGlossary } from '@/services/glossary.service';
 
 export const dynamic = 'force-dynamic';
@@ -10,14 +11,10 @@ const seedSchema = z.object({
   dryRun: z.boolean().optional(),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = await parseJson(request, seedSchema);
-    const editorId = getEditorId(request);
+    const editorId = await resolveRequestActor(request);
     const result = await seedRecommendedSimsGlossary(
       body.projectId,
       body.dryRun ? editorId : 'recommended-glossary-seed',

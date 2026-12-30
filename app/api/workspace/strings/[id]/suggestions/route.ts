@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import {
   createTranslationSuggestion,
   listWorkspaceOptions,
@@ -21,10 +22,6 @@ const createSuggestionSchema = z.object({
   sourceId: z.string().uuid().optional(),
   targetLocale: z.literal('Vietnamese').optional(),
 });
-
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
 
 export async function GET(
   _request: NextRequest,
@@ -51,16 +48,17 @@ export async function POST(
   try {
     const params = paramsSchema.parse(await context.params);
     const body = await parseJson(request, createSuggestionSchema);
+    const actor = await resolveRequestActor(request);
     const translationId = await ensureWorkspaceTargetForRowId(params.id, {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,
       fileId: request.nextUrl.searchParams.get('fileId') || undefined,
-      editedBy: getEditorId(request),
+      editedBy: actor,
     });
     const result = await createTranslationSuggestion({
       translationId,
       suggestedText: body.suggestedText,
       source: body.source,
-      createdBy: getEditorId(request),
+      createdBy: actor,
     });
 
     return ok({

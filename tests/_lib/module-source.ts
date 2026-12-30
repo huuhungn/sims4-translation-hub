@@ -16,8 +16,14 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'app/ai-tasks/_components/JobDetailPanel.tsx',
     'app/ai-tasks/_components/EvaluationSourceTimingPanel.tsx',
   ],
-  'app/api/ai/context-preview/route.ts': 'app/api/ai/context-preview/route.ts',
-  'app/api/ai/debug-bundle/route.ts': 'app/api/ai/debug-bundle/route.ts',
+  'app/api/ai/context-preview/route.ts': [
+    'app/api/ai/context-preview/route.ts',
+    'services/ai-context-preview.service.ts',
+  ],
+  'app/api/ai/debug-bundle/route.ts': [
+    'app/api/ai/debug-bundle/route.ts',
+    'services/ai-debug-bundle.service.ts',
+  ],
   'app/api/ai/rag-health/route.ts': 'app/api/ai/rag-health/route.ts',
   'app/api/ai/rag-health/warmup/route.ts': 'app/api/ai/rag-health/warmup/route.ts',
   'app/api/ai/rag-quality/route.ts': 'app/api/ai/rag-quality/route.ts',

@@ -7,10 +7,11 @@
  *
  * Usage: npx tsx scripts/etl/load-locale-strings.ts <dir with <Language>.jsonl files>
  */
+import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import 'dotenv/config';
+import { printDbTarget } from '../../lib/env-loader';
 import { DEFAULT_LOCALE_NAME, normalizeLocaleName } from '../../lib/sims-reference';
 
 const CHUNK = 5000;
@@ -22,6 +23,7 @@ async function main() {
     process.exit(1);
   }
   const { ingestSourceDictionaryPayload } = await import('../../services/dictionary.service');
+  printDbTarget(); // after the import: `@/db` may load `.env.local`
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.jsonl')).sort()) {
     const rows = readFileSync(path.join(dir, file), 'utf-8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
     // A row without a language would default to English and overwrite the hub's own English source.

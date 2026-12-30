@@ -26,7 +26,7 @@ const STYLES = {
   'dotenv/config': `require(require.resolve('dotenv/config', { paths: [ROOT] }));`,
   // run-worker.ts, db/migrate.ts and scripts that import the DB lazily: `loadLocalEnvFile()` first
   // (process.loadEnvFile('.env'), errors swallowed).
-  loadLocalEnvFile: `require(ROOT + '/lib/load-local-env').loadLocalEnvFile();`,
+  loadLocalEnvFile: `require(ROOT + '/lib/env-loader').loadLocalEnvFile();`,
   // An entry that loads nothing before the DB module.
   'db/index only': '',
   // glossary-impact-audit.ts, glossary-term-suggestions.ts and the ETL scripts (all import the DB lazily).

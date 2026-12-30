@@ -21,7 +21,7 @@ const inside = (...paths) => `^(?:@/|${RELATIVE_UP})(?:${paths.join("|")})(?:/|$
 export const SERVER_ONLY_LIB = [
   "admin-session", "api-response", "community-tm-import", "context-provider", "env", "env-loader", "env-loader-config",
   "evaluation-metadata", "evaluation-model", "job-cancellation",
-  "lint-dismissal", "load-local-env", "package-writer", "queue", "runtime-paths", "translation-draft-model",
+  "lint-dismissal", "package-writer", "queue", "runtime-paths", "translation-draft-model",
 ];
 
 const noScripts = {

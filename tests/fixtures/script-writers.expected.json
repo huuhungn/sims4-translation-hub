@@ -1,7 +1,9 @@
 {
   "reevaluate-fallback-scores: no flags: reads and reports only": {
     "exitCode": 0,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": true,
@@ -94,7 +96,9 @@
   },
   "reevaluate-fallback-scores: --mark-not-scored marks every legacy score, a dry run in its own summary": {
     "exitCode": 0,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": true,
@@ -253,7 +257,9 @@
   },
   "reevaluate-fallback-scores: --mark-not-scored --limit 2": {
     "exitCode": 0,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": true,
@@ -380,7 +386,9 @@
   },
   "reevaluate-fallback-scores: --queue with options and a password": {
     "exitCode": 0,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": false,
@@ -491,7 +499,9 @@
   },
   "reevaluate-fallback-scores: --queue --dry-run still queues": {
     "exitCode": 0,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": true,
@@ -602,7 +612,9 @@
   },
   "reevaluate-fallback-scores: --queue --poll marks the scores when every job completed": {
     "exitCode": 0,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": false,
@@ -779,7 +791,9 @@
   },
   "reevaluate-fallback-scores: --queue --poll marks nothing when a job failed": {
     "exitCode": 1,
-    "stderr": [],
+    "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test"
+    ],
     "summary": [
       {
         "dryRun": false,
@@ -891,6 +905,7 @@
   "reevaluate-fallback-scores: --queue against a hub that refuses": {
     "exitCode": 1,
     "stderr": [
+      "DB target: 127.0.0.1:55432/sims4_hub_test",
       "The queue is down"
     ],
     "summary": [],
@@ -935,7 +950,9 @@
           "[load-locale-strings] German.jsonl: 1 rows {\"inserted\":1,\"changed\":0,\"unchanged\":0,\"invalid\":0}",
           "[load-locale-strings] Vietnamese.jsonl: 1 rows {\"inserted\":0,\"changed\":0,\"unchanged\":0,\"invalid\":1}"
         ],
-        "stderr": []
+        "stderr": [
+          "DB target: 127.0.0.1:55432/sims4_hub_test"
+        ]
       },
       "sources": [
         {
@@ -1054,7 +1071,9 @@
         "stdout": [
           "[load-locale-strings] French.jsonl: 2 rows {\"inserted\":0,\"changed\":1,\"unchanged\":1,\"invalid\":0}"
         ],
-        "stderr": []
+        "stderr": [
+          "DB target: 127.0.0.1:55432/sims4_hub_test"
+        ]
       },
       "sources": [
         {
@@ -1201,6 +1220,7 @@
           "[load-locale-strings] Danish.jsonl: 1 rows {\"inserted\":1,\"changed\":0,\"unchanged\":0,\"invalid\":0}"
         ],
         "stderr": [
+          "DB target: 127.0.0.1:55432/sims4_hub_test",
           "Error: English.jsonl: only non-English rows with a language are loaded here"
         ]
       },
@@ -1382,6 +1402,7 @@
         "exitCode": 1,
         "stdout": [],
         "stderr": [
+          "DB target: 127.0.0.1:55432/sims4_hub_test",
           "Error: Italian.jsonl: only non-English rows with a language are loaded here"
         ]
       },

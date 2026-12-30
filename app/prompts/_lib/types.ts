@@ -187,7 +187,7 @@ export type DictionaryMissingDiagnosticsSamples = {
   lowInformationSkipped?: DictionaryMissingDiagnosticsSample[];
 };
 
-type DictionaryResetAvailability = {
+export type DictionaryResetAvailability = {
   canReset: boolean;
   blockers: string[];
   activeJobs: number;
@@ -209,7 +209,7 @@ export type PreflightChecklistItem = {
   description?: string;
 };
 
-type DictionaryIndexFailureSummary = {
+export type DictionaryIndexFailureSummary = {
   totalFailures: number;
   retryableFailures: number;
   quarantinedFailures: number;
@@ -520,3 +520,5 @@ export type PromptsPageMessage = { type: 'success' | 'error', text: string };
 export type SetPromptsPageMessage = (message: PromptsPageMessage | null) => void;
 
 export type LoadRagHealth = (options?: { silent?: boolean }) => Promise<RagHealthReport | null>;
+
+export type LoadDictionaryIndexStatus = (options?: { silent?: boolean }) => Promise<void>;

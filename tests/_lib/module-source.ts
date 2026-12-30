@@ -106,6 +106,7 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'app/workspace/_lib/labels.ts',
     'app/workspace/_lib/text-highlight.tsx',
     'app/workspace/_lib/text-diff.tsx',
+    'app/workspace/_lib/workspace-api.ts',
     'components/workspace/review-audit.tsx',
   ],
   'components/UploadCenterPage.tsx': 'components/UploadCenterPage.tsx',

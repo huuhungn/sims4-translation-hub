@@ -3078,6 +3078,15 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `http://localhost:3000`, the live web).
 - Acceptance: no `spawn('npm'` in `workers/`.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-10b executor, 2026-12-30): (1) The child process also gave the worker its cancel (`SIGTERM`)
+  and its progress lines (stdout), which a function call does not, so `runFullGameAutomation` takes a `log` callback and
+  an `AbortSignal`. The run checks the signal before each hub call, at each job poll and inside the approved-row audit.
+  (2) That is over the size budget with the worker change, so the wave is two PRs: **W7-10b1** the two hooks in
+  `services/ops/full-game-automation.ts` (and the signal of `approved-warning-review.ts`), unused by any caller,
+  **W7-10b2** the worker. (3) The argv builder lives in `lib/full-translate-args.ts` since W1-04; `lib/` may not import
+  `services/` (dependency rule 3), so its typed successor is `services/full-translate/run-args.ts` and the old file goes.
+  (4) Text asserts on the argv strings in `scripts/test-evaluation-guards.ts` and `scripts/test-rag-quality-lab.ts` are
+  replaced by the parity cases of the new test.
 
 ### W7-11 Batch-translate cancel and failure mark only not-yet-applied rows
 - Type: behavior-change; Size: ~120; Deps: D4; Parallel: yes with W7-01..W7-10b (no shared file); OWNER-NOTIFY: no

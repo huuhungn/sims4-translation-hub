@@ -9,6 +9,7 @@ import type { WorkspaceBulkApprovalRevertDataOf, WorkspaceBulkApproveDataOf, Wor
 import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
 import { isProtectedStatus, PROTECTED_STATUS_SQL_LIST } from '@/domain/translation-status';
 import { unprotectedStatusSql } from '@/services/translation-status-sql';
+import { archiveLockedTranslations, lockTranslationsForDelete, translationIdIn } from '@/services/translation-archive.service';
 import { recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 import { resolveWorkspaceAssignment } from '@/services/workspace/assignment';
 import { buildWorkspaceWhereClause } from '@/services/workspace/filters-sql';
@@ -86,6 +87,7 @@ export async function bulkDeleteTranslations(
 
       const deletedIds = existing.map((row) => row.id);
 
+      await archiveLockedTranslations(tx, deletedIds, editedBy);
       await tx.delete(translations).where(inArray(translations.id, deletedIds));
 
       if (existing.length > 0) {
@@ -143,7 +145,7 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
     const includeApproved = input.includeApproved === true;
     const deleteWhere = includeApproved
       ? whereExpr
-      : and(whereExpr, unprotectedStatusSql(translations.status));
+      : requireBulkDeleteWhere(and(whereExpr, unprotectedStatusSql(translations.status)));
 
     const result = await db.transaction(async (tx) => {
       const [matched] = await tx
@@ -157,12 +159,14 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
 
       const skippedProtected = includeApproved ? 0 : Number(matched?.protectedTotal ?? 0);
       if (Number(matched?.total ?? 0) - skippedProtected === 0) {
-        return { deletedCount: 0, skippedProtected };
+        return { deletedIds: [], deletedCount: 0, skippedProtected };
       }
 
-      // Count what the DELETE removed: rows can change status between the count above and this statement.
-      const deleted = await tx.delete(translations).where(deleteWhere).returning({ id: translations.id });
-      const deleteCount = deleted.length;
+      // Count what is locked and deleted: rows can change status between the count above and the lock.
+      const deletedIds = await lockTranslationsForDelete(tx, deleteWhere);
+      await archiveLockedTranslations(tx, deletedIds, input.editedBy);
+      await tx.delete(translations).where(translationIdIn(deletedIds));
+      const deleteCount = deletedIds.length;
 
       await tx.insert(auditLog).values({
         action: 'workspace.bulk_delete_filtered',
@@ -181,10 +185,11 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
         performedBy: input.editedBy,
       });
 
-      return { deletedCount: deleteCount, skippedProtected };
+      return { deletedIds, deletedCount: deleteCount, skippedProtected };
     });
 
-    return result;
+    await scheduleSemanticRemovalBatch(result.deletedIds);
+    return { deletedCount: result.deletedCount, skippedProtected: result.skippedProtected };
   } catch (error) {
     throw new DatabaseError('Failed to bulk delete workspace strings by filter', error);
   }

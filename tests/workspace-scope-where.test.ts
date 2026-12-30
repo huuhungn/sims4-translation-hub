@@ -1,10 +1,12 @@
 // Pins the WHERE every bulk-delete path sends today, without a database. The where builders live in
 // services/workspace/filters-sql.ts; to pin what is really sent, the two bulk-delete functions run against a
 // recording fake of `db` and each captured WHERE is rendered with drizzle's `.toSQL()`. Since W1-06 the scope delete
-// keeps approved and human_edited rows unless `includeApproved` is passed.
+// keeps approved and human_edited rows unless `includeApproved` is passed. Since W8-03a it locks the rows with that WHERE,
+// then archives and deletes exactly the ids it locked.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { db } from '../db';
 import { lot51StringSources, projectFiles, projects, translations } from '../db/schema';
@@ -69,7 +71,7 @@ const DISPLAY_STATUS: Record<(typeof TRANSLATION_STATUSES)[number], string> = {
   needs_review: 'needs_review',
 };
 
-type Statement = { op: 'select' | 'insert' | 'update' | 'delete'; table?: unknown; where?: SQL };
+type Statement = { op: 'select' | 'insert' | 'update' | 'delete' | 'execute'; table?: unknown; where?: SQL; query?: SQL };
 
 // A chainable, awaitable stand-in for drizzle builders: records the table and WHERE, answers from `answer`.
 function recordingDb(answer: (statement: Statement) => unknown[]) {
@@ -103,6 +105,10 @@ function recordingDb(answer: (statement: Statement) => unknown[]) {
     insert: (table: unknown) => start('insert', table),
     update: (table: unknown) => start('update', table),
     delete: (table: unknown) => start('delete', table),
+    execute: async (query: SQL) => {
+      statements.push({ op: 'execute', query });
+      return [];
+    },
     transaction: async (fn: (tx: unknown) => unknown) => fn(fake),
   };
   for (const name of ['select', 'insert', 'update', 'delete', 'transaction'] as const) {
@@ -112,6 +118,27 @@ function recordingDb(answer: (statement: Statement) => unknown[]) {
 }
 
 test.afterEach(() => mock.restoreAll());
+
+// The rows are locked, copied to the archive and deleted, in that order and for the same ids.
+function assertArchivedBeforeDelete(statements: Statement[], locked: Statement, ids: number[], label?: string) {
+  const archived = statements.filter((s) => s.op === 'execute');
+  const deletes = statements.filter((s) => s.op === 'delete' && s.table === translations);
+  assert.equal(archived.length, 1, label);
+  assert.equal(deletes.length, 1, label);
+  assert.ok(statements.indexOf(locked) < statements.indexOf(archived[0]), label);
+  assert.ok(statements.indexOf(archived[0]) < statements.indexOf(deletes[0]), label);
+  const { sql, params } = new PgDialect().sqlToQuery(archived[0].query!);
+  assert.match(sql, /insert into "translation_archive"/, label);
+  assert.deepEqual(params, ['tester', `{${ids.join(',')}}`], label);
+  return deletes[0];
+}
+
+const DELETE_LOCKED_IDS = 'delete from "translations" where "translations"."id" = any($1::int[])';
+
+/** The scope delete reads `translations` twice: the count, then the lock. */
+function isFirstRead(statements: Statement[], statement: Statement) {
+  return statements.find((s) => s.op === 'select' && s.table === translations) === statement;
+}
 
 test('buildWorkspaceScopeWhere names project, file and source scope for every scope kind', () => {
   for (const workspaceKind of PROJECT_KINDS) {
@@ -145,6 +172,7 @@ test('bulkDeleteTranslations: no usable id sends no query; ids scope both the re
     assert.equal(sql, 'delete from "translations" where "translations"."id" in ($1, $2)');
     assert.deepEqual(params, [7, 9]);
   }
+  assertArchivedBeforeDelete(statements, reads[0], [7, 9]);
   mock.restoreAll();
 
   // The delete uses the ids it read, not the ids it was given.
@@ -171,9 +199,8 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
       for (const search of [undefined, 'needle']) {
         const label = JSON.stringify({ fileId: fileId ?? null, status: status ?? null, search: search ?? null });
         const statements = recordingDb((statement) => {
-          if (statement.op === 'delete') return [{ id: 1 }, { id: 2 }];
           if (statement.op !== 'select') return [];
-          if (statement.table === translations) return [{ total: 3, protectedTotal: 1 }];
+          if (statement.table === translations) return isFirstRead(statements, statement) ? [{ total: 3, protectedTotal: 1 }] : [{ id: 1 }, { id: 2 }];
           if (statement.table === projectFiles) return [fileScope];
           if (statement.table === projects) return [{ ...defaultScope, id: defaultScope.projectId }];
           if (statement.table === lot51StringSources) return [];
@@ -185,22 +212,23 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
           skippedProtected: 1,
         });
 
-        const deletes = statements.filter((s) => s.op === 'delete' && s.table === translations);
-        assert.equal(deletes.length, 1, label);
+        const reads = statements.filter((s) => s.op === 'select' && s.table === translations);
+        assert.equal(reads.length, 2, label);
+        const [counted, locked] = reads;
         // The scope clause is always present (requireBulkDeleteWhere refuses a missing one). Without fileId the scope
         // is the default workspace assignment.
-        assert.ok(deletes[0].where, `${label}: delete without WHERE`);
-        assertNamesScope(deletes[0].where, fileId ? fileScope : defaultScope, label);
+        assert.ok(locked.where, `${label}: lock without WHERE`);
+        assertNamesScope(locked.where, fileId ? fileScope : defaultScope, label);
 
-        const counts = statements.filter((s) => s.op === 'select' && s.table === translations);
-        assert.equal(counts.length, 1, label);
-        const { sql, params } = render(counts[0].where);
-        // The delete runs the counted WHERE plus the protected-status exclusion.
+        const { sql, params } = render(counted.where);
+        // The locked rows match the counted WHERE plus the protected-status exclusion.
         assert.equal(
-          render(deletes[0].where).sql,
+          render(locked.where).sql,
           `${sql.replace(' where ', ' where (')} and ${KEEP_PROTECTED})`,
-          `${label}: delete WHERE is the count WHERE without approved and human_edited rows`
+          `${label}: lock WHERE is the count WHERE without approved and human_edited rows`
         );
+        const deleted = assertArchivedBeforeDelete(statements, locked, [1, 2], label);
+        assert.deepEqual(render(deleted.where), { sql: DELETE_LOCKED_IDS, params: ['{1,2}'] }, label);
         if (status === undefined) {
           assert.doesNotMatch(sql, /"translations"\."status"/, label);
         } else {
@@ -221,10 +249,9 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
 test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the counted WHERE and skips nothing', async () => {
   const fileScope = scope();
   const statements = recordingDb((statement) => {
-    // The DELETE removes 2 of the 3 counted rows (one changed in between): deletedCount reports the DELETE.
-    if (statement.op === 'delete') return [{ id: 1 }, { id: 2 }];
     if (statement.op !== 'select') return [];
-    if (statement.table === translations) return [{ total: 3, protectedTotal: 1 }];
+    // The lock gets 2 of the 3 counted rows (one changed in between): deletedCount reports the locked rows.
+    if (statement.table === translations) return isFirstRead(statements, statement) ? [{ total: 3, protectedTotal: 1 }] : [{ id: 1 }, { id: 2 }];
     if (statement.table === projectFiles) return [fileScope];
     return [];
   });
@@ -232,10 +259,11 @@ test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the count
     await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: fileScope.fileId, includeApproved: true }),
     { deletedCount: 2, skippedProtected: 0 }
   );
-  const [count] = statements.filter((s) => s.op === 'select' && s.table === translations);
-  const [deleted] = statements.filter((s) => s.op === 'delete' && s.table === translations);
-  assert.equal(render(deleted.where).sql, render(count.where).sql);
-  assertNamesScope(deleted.where, fileScope, 'includeApproved');
+  const [counted, locked] = statements.filter((s) => s.op === 'select' && s.table === translations);
+  assert.equal(render(locked.where).sql, render(counted.where).sql);
+  assertNamesScope(locked.where, fileScope, 'includeApproved');
+  const deleted = assertArchivedBeforeDelete(statements, locked, [1, 2]);
+  assert.deepEqual(render(deleted.where), { sql: DELETE_LOCKED_IDS, params: ['{1,2}'] });
 });
 
 test('requireBulkDeleteWhere refuses a missing WHERE', () => {

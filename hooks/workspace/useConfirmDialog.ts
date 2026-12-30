@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import type { WorkspaceConfirmDialogState, WorkspaceEditOperation } from '@/app/workspace/_lib/types';
 import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 import type { WorkspaceDetail, WorkspaceListItem } from '@/contracts/workspace';
@@ -7,6 +7,8 @@ import { formatNumber } from '@/lib/format-number';
 
 /** The confirm dialog of the workspace page and what each of its actions does once confirmed. */
 export function useConfirmDialog({
+  confirmDialog,
+  setConfirmDialog,
   totalItems,
   setItems,
   setDetail,
@@ -39,6 +41,8 @@ export function useConfirmDialog({
   queueBatchTranslateFilterScope,
   queueEvaluationFilterScope,
 }: {
+  confirmDialog: WorkspaceConfirmDialogState;
+  setConfirmDialog: Dispatch<SetStateAction<WorkspaceConfirmDialogState>>;
   totalItems: number;
   setItems: Dispatch<SetStateAction<WorkspaceListItem[]>>;
   setDetail: Dispatch<SetStateAction<WorkspaceDetail | null>>;
@@ -74,8 +78,6 @@ export function useConfirmDialog({
     forceApprove?: boolean;
   }) => ReturnType<typeof workspaceApi.queueEvaluation>;
 }) {
-  const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
-
   const handleConfirmDialog = async () => {
     if (!confirmDialog) return;
 
@@ -253,9 +255,5 @@ export function useConfirmDialog({
     }
   };
 
-  return {
-    confirmDialog,
-    setConfirmDialog,
-    handleConfirmDialog,
-  };
+  return { handleConfirmDialog };
 }

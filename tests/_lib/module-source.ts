@@ -73,7 +73,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'scripts/live-evaluation-regression.ts': 'scripts/live-evaluation-regression.ts',
   'scripts/ops/approve-current-eligible-run.ts': 'scripts/ops/approve-current-eligible-run.ts',
   'scripts/ops/approved-memory-propagation-run.ts': 'scripts/ops/approved-memory-propagation-run.ts',
-  'scripts/ops/approved-quality-sweep.ts': 'scripts/ops/approved-quality-sweep.ts',
+  'scripts/ops/approved-quality-sweep.ts': [
+    'scripts/ops/approved-quality-sweep.ts',
+    'services/ops/approved-quality-audit.ts',
+    'services/ops/approved-quality-sweep.ts',
+  ],
   'scripts/ops/approved-warning-review.ts': 'scripts/ops/approved-warning-review.ts',
   'scripts/ops/ensure-workspace-performance.ts': 'scripts/ops/ensure-workspace-performance.ts',
   'scripts/ops/evaluation-quality-review.ts': 'scripts/ops/evaluation-quality-review.ts',

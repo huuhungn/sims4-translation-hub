@@ -3053,6 +3053,16 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   with typed option objects; the CLIs keep parsing flags and call them. The worker still spawns `npm` (unchanged).
 - Verify: `STD`; `MOVE-CHECK`; W3-06 flag fixtures unchanged.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-10a executor, 2026-12-30): (1) `services/` may not import `scripts/` (dependency rule 7), so what
+  the library parts use moves too: the shared helpers `_lib/{reports,hub-client,run-state}.ts` (the old files re-export
+  them) and the library part of `scripts/ops/approved-warning-review.ts`, which the full-game run calls. (2) That is about
+  2,600 moved lines, over the 1,500 cap, so the wave is two PRs: **W7-10a1** the quality sweep with `reports.ts`,
+  **W7-10a2** the full-game run with the warning review, `hub-client.ts` and `job-polling.ts` (from `run-state.ts`;
+  `services/full-translate/run-state.ts` already has that name). (3) The library part of the sweep alone is over the
+  1,000-line cap of SPEC G6, so it lands in two files: the read-only scan in `approved-quality-audit.ts` and the
+  repair run with its report in `approved-quality-sweep.ts`. (4) The CLIs re-export the names their importers use, so no
+  importer changes, except `app/api/workspace/approved-quality-audit/route.ts`: it now imports the service, and its entry
+  leaves `boundary-allowlist.json`. (5) `STD` includes `test:db`, and the phase header requires `MCP-CHECK`.
 
 ### W7-10b Worker calls typed ops functions instead of spawning `npm`
 - Type: behavior-change (process model); Size: ~300; Deps: W7-10a, D4 (W6-02, W6-05c inside); Parallel: yes;

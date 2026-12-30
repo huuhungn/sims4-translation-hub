@@ -33,12 +33,9 @@ import { findRowToOpen } from '@/lib/workspace-open-row';
 import { getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
 import { isProtectedStatus } from '@/domain/translation-status';
-import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
-  CandidateScore,
   ProjectKind,
   TranslationStatus,
-  TranslationSuggestionSource,
 } from '@/types';
 import { replaceWorkspaceText } from '@/lib/workspace-text-utils';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
@@ -62,6 +59,9 @@ import {
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
 import { useConfirmDialog } from '@/hooks/workspace/useConfirmDialog';
 import { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
+import { useSuggestionActions } from '@/hooks/workspace/useSuggestionActions';
+import { useVanillaWorkspaceSync } from '@/hooks/workspace/useVanillaWorkspaceSync';
+import { useWorkspaceBulkActions } from '@/hooks/workspace/useWorkspaceBulkActions';
 import { useWorkspaceEditHistory } from '@/hooks/workspace/useWorkspaceEditHistory';
 import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
@@ -79,7 +79,6 @@ import {
 import { buildWorkspaceFocusHref, buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import {
   buildTranslationReviewAudit,
-  getApprovalWarnings,
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
@@ -88,14 +87,12 @@ import {
   type WorkspaceListItem,
   type WorkspaceDetail,
   type ApprovedQualityAuditResponse,
-  type WorkspaceSyncResponse,
 } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import type {
   InsightTab,
   ProgressToastState,
   QueueCompletionTask,
-  WorkspaceBulkDeleteScope,
   WorkspaceConfirmDialogState,
   WorkspaceTextChange,
   WorkspaceEditOperation,
@@ -120,7 +117,6 @@ import {
 import { dismissedLintCodesFor } from '@/app/workspace/_lib/lint-dismissals';
 import {
   getWorkspaceOptionKey,
-  getWorkspaceOptionTextKey,
   withWorkspaceOptionOriginLabels,
   normalizeWorkspaceOption,
   upsertWorkspaceOption,
@@ -540,14 +536,6 @@ function WorkspacePageContent() {
   const [unapproving, setUnapproving] = useState(false);
   const [lintDismissing, setLintDismissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [singleEvaluating, setSingleEvaluating] = useState(false);
-  const [bulkApproving, setBulkApproving] = useState(false);
-  const [bulkApprovingBest, setBulkApprovingBest] = useState(false);
-  const [bulkEvaluating, setBulkEvaluating] = useState(false);
-  const [bulkEvaluateApproving, setBulkEvaluateApproving] = useState(false);
-  const [bulkBatchTranslating, setBulkBatchTranslating] = useState(false);
-  const [bulkUnapproving, setBulkUnapproving] = useState(false);
-  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [approvedAuditLoading, setApprovedAuditLoading] = useState(false);
   const [approvedAuditEvaluating, setApprovedAuditEvaluating] = useState(false);
   const [approvedAudit, setApprovedAudit] = useState<ApprovedQualityAuditResponse['data'] | null>(null);
@@ -555,34 +543,13 @@ function WorkspacePageContent() {
   const [approvedAuditReason, setApprovedAuditReason] = useState<string | null>(null);
   const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
-  const [approvingSuggestionId, setApprovingSuggestionId] = useState<number | null>(null);
-  // Key of the TM card whose exact match is being approved; only that card shows the spinner.
-  const [approvingExactMatchKey, setApprovingExactMatchKey] = useState<string | null>(null);
-  // Synchronous lock: state updates land too late to stop a double click on the two-request flow.
-  const approvingExactMatchRef = useRef(false);
-  const [deletingSuggestionId, setDeletingSuggestionId] = useState<number | null>(null);
-  const [evaluatingSuggestionId, setEvaluatingSuggestionId] = useState<number | null>(null);
-  const [clearingEvaluationKey, setClearingEvaluationKey] = useState<string | null>(null);
   const [editingSuggestionId, setEditingSuggestionId] = useState<number | null>(null);
   const [deletingMemoryId, setDeletingMemoryId] = useState<number | null>(null);
   const [cancellingQueue, setCancellingQueue] = useState(false);
-  // Approving an option whose audit has warnings waits here for the reviewer's reason.
-  const [warningApproval, setWarningApproval] = useState<{
-    option: WorkspaceSuggestion;
-    warnings: string[];
-    advance: boolean;
-  } | null>(null);
-  const [warningReason, setWarningReason] = useState('');
+  const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [pageJumping, setPageJumping] = useState(false);
-  // Undo for the last bulk approve, shown only while its own success message is on screen.
-  const [bulkApproveUndo, setBulkApproveUndo] = useState<{ entries: BulkApprovalUndoEntry[]; message: string } | null>(null);
-  const [undoingBulkApprove, setUndoingBulkApprove] = useState(false);
-  const bulkApproveUndoRef = useRef(bulkApproveUndo);
-  useEffect(() => {
-    bulkApproveUndoRef.current = bulkApproveUndo;
-  }, [bulkApproveUndo]);
   const workspaceListRef = useRef<HTMLDivElement | null>(null);
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -595,16 +562,9 @@ function WorkspacePageContent() {
   }, []);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
   const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
-  const [syncingWorkspaceFromDictionary, setSyncingWorkspaceFromDictionary] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<'package' | 'stbl' | 'test' | null>(null);
-  const [lastWorkspaceSyncSummary, setLastWorkspaceSyncSummary] = useState<{
-    scopeKey: string | null;
-    data: WorkspaceSyncResponse['data'];
-  } | null>(null);
   const progressToastRef = useRef<ProgressToastState | null>(null);
   const allWorkspaceSelectedRef = useRef(false);
-  const syncingWorkspaceFromDictionaryRef = useRef(false);
-  const autoSyncedScopeKeysRef = useRef<Set<string>>(new Set());
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
   const selectedIdRef = useRef<string | null>(null);
@@ -876,57 +836,6 @@ function WorkspacePageContent() {
   const detailEvaluationBusy = isEvaluationQueueItemBusy(detailQueueItem);
   const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem);
   const detailMutationLocked = detailAiBusy || pageJumping;
-  const evaluateOptionsLabel =
-    evaluatingSuggestionId === -1
-      ? 'Đang xếp hàng…'
-      : detailEvaluationBusy
-        ? detailQueueLabel ?? 'Đang chấm điểm'
-        : 'Chấm điểm phương án';
-  const generateAiLabel =
-    singleEvaluating
-      ? 'Đang bắt đầu…'
-      : detailGenerationBusy
-        ? detailQueueLabel ?? 'Đang tạo gợi ý…'
-        : detailEvaluationBusy
-          ? detailQueueLabel ?? 'Chấm điểm đang chờ'
-          : detailQueueItem?.taskKind === 'batch_translate' && isQueueItemBusy(detailQueueItem)
-            ? detailQueueLabel ?? 'Đang dịch…'
-            : 'Tạo gợi ý AI';
-  const selectedEvaluableIds = useMemo(
-    () =>
-      selectedRows
-        .filter((item) => item.translationId !== null && !processingIdSet.has(item.id) && item.status !== 'approved')
-        .map((item) => item.translationId as number),
-    [processingIdSet, selectedRows]
-  );
-  const selectedReevaluationApprovalIds = useMemo(
-    () =>
-      selectedRows
-        .filter((item) => item.translationId !== null && !processingIdSet.has(item.id))
-        .map((item) => item.translationId as number),
-    [processingIdSet, selectedRows]
-  );
-  const selectedApprovableIds = useMemo(
-    () =>
-      selectedRows
-        .filter((item) => item.translationId !== null && !processingIdSet.has(item.id) && item.status !== 'approved')
-        .map((item) => item.translationId as number),
-    [processingIdSet, selectedRows]
-  );
-  const selectedBatchTranslatableIds = useMemo(
-    () =>
-      selectedRows
-        .filter((item) => item.translationId !== null && !processingIdSet.has(item.id))
-        .map((item) => item.translationId as number),
-    [processingIdSet, selectedRows]
-  );
-  const selectedUnapprovableIds = useMemo(
-    () =>
-      selectedRows
-        .filter((item) => item.translationId !== null && !processingIdSet.has(item.id) && item.status === 'approved')
-        .map((item) => item.translationId as number),
-    [processingIdSet, selectedRows]
-  );
   const selectedCount = allWorkspaceSelected ? totalItems : selectedIds.length;
   const approvedWarningIds = useMemo(
     () =>
@@ -1259,72 +1168,21 @@ function WorkspacePageContent() {
     progressToastRef.current = progressToast;
   }, [progressToast]);
 
-  useEffect(() => {
-    syncingWorkspaceFromDictionaryRef.current = syncingWorkspaceFromDictionary;
-  }, [syncingWorkspaceFromDictionary]);
-
-  const runVanillaWorkspaceSync = useCallback(async (options?: { manual?: boolean; scopeKey?: string | null }) => {
-    if (!selectedFileId || !selectedProjectId || workspaceKind !== 'vanilla') {
-      return;
-    }
-
-    if (syncingWorkspaceFromDictionaryRef.current) {
-      return;
-    }
-
-    syncingWorkspaceFromDictionaryRef.current = true;
-    setSyncingWorkspaceFromDictionary(true);
-
-    try {
-      const data = await workspaceApi.syncFromDictionary(selectedFileId);
-
-      setLastWorkspaceSyncSummary({
-        scopeKey: options?.scopeKey ?? scopeKey,
-        data,
-      });
-      if (options?.scopeKey) {
-        autoSyncedScopeKeysRef.current.add(options.scopeKey);
-      }
-      refreshList();
-
-      if (options?.manual) {
-        setSuccessMessage(
-          data.scopeTotalAfterSync > 0
-            ? `Đã đồng bộ ${formatNumber(data.syncedCount)} dòng bản tiếng Anh. Không gian dịch hiện có ${formatNumber(data.scopeTotalAfterSync)} bản ghi trong phạm vi.`
-            : 'Đồng bộ xong nhưng không có bản ghi nào được đưa vào phạm vi Không gian dịch game gốc hiện tại.'
-        );
-      }
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? `Đồng bộ Từ điển thất bại: ${error.message}`
-          : 'Đồng bộ Từ điển thất bại cho tệp hiện tại của Không gian dịch.'
-      );
-    } finally {
-      syncingWorkspaceFromDictionaryRef.current = false;
-      setSyncingWorkspaceFromDictionary(false);
-    }
-  }, [refreshList, scopeKey, selectedFileId, selectedProjectId, workspaceKind]);
-
-  useEffect(() => {
-    if (!scopeKey || !selectedFileId || !selectedProjectId || workspaceKind !== 'vanilla') {
-      return;
-    }
-
-    if (syncingWorkspaceFromDictionaryRef.current) {
-      return;
-    }
-
-    if (listState.kind !== 'empty' || emptyReason !== 'unsynced') {
-      return;
-    }
-
-    if (autoSyncedScopeKeysRef.current.has(scopeKey)) {
-      return;
-    }
-
-    void runVanillaWorkspaceSync({ scopeKey });
-  }, [emptyReason, listState.kind, runVanillaWorkspaceSync, scopeKey, selectedFileId, selectedProjectId, workspaceKind]);
+  const {
+    syncingWorkspaceFromDictionary,
+    lastWorkspaceSyncSummary,
+    handleRetryWorkspaceSync,
+  } = useVanillaWorkspaceSync({
+    workspaceKind,
+    selectedProjectId,
+    selectedFileId,
+    scopeKey,
+    listState,
+    emptyReason,
+    refreshList,
+    setErrorMessage,
+    setSuccessMessage,
+  });
 
   useEffect(() => {
     if (!allWorkspaceSelectedRef.current) {
@@ -1756,60 +1614,67 @@ function WorkspacePageContent() {
     }
   };
 
-  const queueEvaluationJobs = async (
-    translationIds: number[],
-    options: {
-      autoApprove?: boolean;
-      forceApprove?: boolean;
-      rowTimeoutMs?: number;
-      evaluationMode?: CandidateScore['evaluationMode'];
-      chunkSize?: number;
-      runCircuitKey?: string;
-    } = {}
-  ) => {
-    const trackedIds = [...new Set(translationIds)];
-    const trackedRowIds = trackedIds.map((id) => `target:${id}`);
-    const queueableIds = trackedIds.filter((id) => !processingIdSet.has(`target:${id}`));
-    if (queueableIds.length === 0) {
-      throw new Error('Các dòng đã chọn đang được xử lý, chưa thể xếp hàng lại.');
-    }
-
-    markProcessing(queueableIds.map((id) => `target:${id}`));
-
-    try {
-      const data = await workspaceApi.queueEvaluation({
-        translationIds: queueableIds,
-        autoApprove: options.autoApprove === true,
-        forceApprove: options.forceApprove === true,
-        rowTimeoutMs: options.rowTimeoutMs,
-        evaluationMode: options.evaluationMode,
-        chunkSize: options.chunkSize,
-        runCircuitKey: options.runCircuitKey,
-      });
-
-      if (data.queuedCount > 0) {
-        trackTranslationIds(queueableIds);
-        setProgressToast({
-          visible: true,
-          total: data.queuedCount,
-          completed: 0,
-          active: 0,
-          pending: data.queuedCount,
-          failed: 0,
-          trackedIds: queueableIds.map((id) => `target:${id}`),
-          hasSeenQueue: false,
-        });
-        resumeQueuePolling();
-      } else {
-        clearProcessing(trackedRowIds);
-      }
-
-      return data;
-    } catch (error) {
-      clearProcessing(trackedRowIds);
-      throw error;
-    }
-  };
+  const {
+    bulkApproving,
+    bulkApprovingBest,
+    bulkEvaluating,
+    setBulkEvaluating,
+    bulkEvaluateApproving,
+    setBulkEvaluateApproving,
+    bulkBatchTranslating,
+    setBulkBatchTranslating,
+    bulkUnapproving,
+    bulkDeleting,
+    setBulkDeleting,
+    bulkApproveUndo,
+    undoingBulkApprove,
+    selectedEvaluableIds,
+    selectedReevaluationApprovalIds,
+    selectedApprovableIds,
+    selectedBatchTranslatableIds,
+    selectedUnapprovableIds,
+    queueEvaluationJobs,
+    queueEvaluationFilterScope,
+    queueBatchTranslateFilterScope,
+    handleRunAiEvaluation,
+    handleRunAiEvaluationAndApprove,
+    handleBatchAiTranslate,
+    handleBulkApprove,
+    handleBulkApproveBest,
+    handleUndoBulkApprove,
+    handleBulkUnapprove,
+    handleBulkDelete,
+  } = useWorkspaceBulkActions({
+    totalItems,
+    selectedIds,
+    selectedRows,
+    selectedCount,
+    allWorkspaceSelected,
+    allWorkspaceSelectedRef,
+    processingIdSet,
+    selectedProjectId,
+    selectedFileId,
+    exportFileId,
+    workspacePackFilter,
+    statusFilter,
+    sourceFilter,
+    aiScoreFilter,
+    contentFilter,
+    searchQuery,
+    deferredSearchQuery,
+    scopeKey,
+    setConfirmDialog,
+    setProgressToast,
+    setErrorMessage,
+    setSuccessMessage,
+    markProcessing,
+    clearProcessing,
+    trackTranslationIds,
+    resumeQueuePolling,
+    clearSelection,
+    refreshSuggestions,
+    refreshWorkspaceData,
+  });
 
   const loadApprovedQualityAudit = async () => {
     setApprovedAuditLoading(true);
@@ -1860,371 +1725,76 @@ function WorkspacePageContent() {
     }
   };
 
-  const queueBatchTranslateJobs = async (translationIds: number[]) => {
-    const trackedIds = [...new Set(translationIds)];
-    const queueableIds = trackedIds.filter((id) => !processingIdSet.has(`target:${id}`));
-    const trackedRowIds = trackedIds.map((id) => `target:${id}`);
-    if (queueableIds.length === 0) {
-      throw new Error('Các dòng đã chọn đang được xử lý, chưa thể xếp hàng lại.');
-    }
-
-    markProcessing(queueableIds.map((id) => `target:${id}`));
-
-    try {
-      const batchData = await workspaceApi.queueBatchTranslate({ translationIds: queueableIds });
-
-      if (batchData.acceptedCount > 0) {
-        trackTranslationIds(batchData.acceptedIds);
-        setProgressToast({
-          visible: true,
-          total: batchData.acceptedCount,
-          completed: 0,
-          active: 0,
-          pending: batchData.acceptedCount,
-          failed: 0,
-          trackedIds: batchData.acceptedIds.map((id) => `target:${id}`),
-          hasSeenQueue: false,
-        });
-        resumeQueuePolling();
-      } else {
-        clearProcessing(trackedRowIds);
-      }
-
-      return batchData;
-    } catch (error) {
-      clearProcessing(trackedRowIds);
-      throw error;
-    }
-  };
-
-  const createSuggestion = async (source: TranslationSuggestionSource, suggestedText: string) => {
-    if (!selectedId) {
-      throw new Error('Chọn một bản dịch trước khi tạo gợi ý.');
-    }
-
-    return workspaceApi.createSuggestion(
-      selectedId,
-      { projectId: selectedProjectId, fileId: selectedFileId },
-      { suggestedText, source, sourceId: detail?.sourceId ?? undefined, targetLocale: 'Vietnamese' }
-    );
-  };
-
-  const handleSaveSuggestion = async (): Promise<number | null> => {
-    if (!detail || !selectedId || savingSuggestion || detailMutationLocked) return null;
-
-    const suggestedText = draftText;
-    if (!/\S/u.test(suggestedText)) {
-      setErrorMessage('Nhập bản nháp gợi ý trước khi lưu.');
-      return null;
-    }
-
-    setSavingSuggestion(true);
-    setSaveState('saving');
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const result = await createSuggestion('human', suggestedText);
-      const savedSuggestion = result.suggestion;
-      const draftPatch: Partial<WorkspaceListItem> = {
-        displayStatus: 'draft',
-        hasSuggestions: true,
-        humanDraftSuggestionId: savedSuggestion.id,
-        humanDraftText: savedSuggestion.suggestedText,
-        suggestionCount: Math.max(Number(detail.suggestionCount ?? 0), 1),
-      };
-      if (detail.translationId === null) {
-        promoteSourceRowToTarget(selectedId, savedSuggestion.translationId, draftPatch);
-      } else {
-        updateSelectedItem(selectedId, draftPatch);
-      }
-      setSuccessMessage(result.created ? 'Đã lưu gợi ý.' : 'Gợi ý này đã có.');
-      // Another row was opened meanwhile: the options, the detail and the editor on screen are not of this row.
-      if (selectedIdRef.current !== selectedId) {
-        setSaveState('idle');
-        return savedSuggestion.translationId;
-      }
-      const savedOption = normalizeWorkspaceOption(savedSuggestion);
-      setSuggestions((current) => [
-        savedOption,
-        ...current.filter((suggestion) => suggestion.id !== savedOption.id),
-      ]);
-	      setEditingSuggestionId(null);
-      initialDraftTextRef.current = savedSuggestion.suggestedText;
-      draftSyncStateRef.current.dirty = false;
-	      setDetail((current) =>
-        current
-          ? {
-              ...current,
-              id: current.translationId === null ? `target:${savedSuggestion.translationId}` : current.id,
-              translationId: savedSuggestion.translationId,
-              humanDraftSuggestionId: savedSuggestion.id,
-              humanDraftText: savedSuggestion.suggestedText,
-              hasSuggestions: true,
-              suggestionCount: Math.max(Number(current.suggestionCount ?? 0), 1),
-              options: [
-                savedOption,
-                ...(current.options ?? []).filter((option) => option.id !== savedOption.id),
-              ],
-            }
-          : current
-      );
-      setSaveState('saved');
-      resetDraftHistory();
-      window.setTimeout(() => {
-        setSaveState((current) => (current === 'saved' ? 'idle' : current));
-      }, 1000);
-      return savedSuggestion.translationId;
-    } catch (error) {
-      setSaveState('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Không lưu được gợi ý');
-      return null;
-    } finally {
-      setSavingSuggestion(false);
-    }
-  };
-
-  const handleEvaluateSingleSuggestion = async (suggestionId: number, textToEvaluate: string) => {
-    if (!detail || !selectedId || evaluatingSuggestionId !== null || detailMutationLocked) return;
-
-    setEvaluatingSuggestionId(suggestionId);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await workspaceApi.evaluateSuggestion({
-        projectId: detail.projectId,
-        englishText: detail.englishText,
-        vietnameseText: textToEvaluate,
-        ...(suggestionId !== -1 && detail.translationId
-          ? {
-              translationId: detail.translationId,
-              optionKey: suggestionId < 0 ? `history:${Math.abs(suggestionId)}` : `suggestion:${suggestionId}`,
-              ...(suggestionId > 0 ? { suggestionId } : {}),
-            }
-          : {}),
-      });
-
-      const evaluatedSuggestion = data.suggestion;
-      if (evaluatedSuggestion) {
-        const evaluatedOption = normalizeWorkspaceOption(evaluatedSuggestion);
-        setSuggestions((current) =>
-          current.map((suggestion) =>
-            suggestion.id === evaluatedOption.id ? evaluatedOption : suggestion
-          )
-        );
-        setDetail((current) =>
-          current
-            ? {
-                ...current,
-                options: (current.options ?? []).map((option) =>
-                  option.id === evaluatedOption.id ? evaluatedOption : option
-                ),
-              }
-            : current
-        );
-      }
-
-      const scorePercent = Math.round(
-        Math.max(0, Math.min(100, data.absoluteScore ?? data.scorePercent ?? data.score * 10))
-      );
-      setSuccessMessage(`Điểm chấm AI: ${scorePercent}/100. ${data.reasoning}`);
-    } catch (err) {
-      console.error(err);
-      setErrorMessage(err instanceof Error ? err.message : 'Đã xảy ra lỗi khi chấm điểm');
-    } finally {
-      setEvaluatingSuggestionId(null);
-    }
-  };
-
-  const handleClearEvaluationScores = async (option?: WorkspaceSuggestion) => {
-    if (!detail?.translationId || clearingEvaluationKey !== null || detailMutationLocked) return;
-
-    const optionKey = option ? getWorkspaceOptionKey(option) : undefined;
-    const clearKey = optionKey ?? 'all';
-    setClearingEvaluationKey(clearKey);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await workspaceApi.clearEvaluationScores({
-        translationId: detail.translationId,
-        ...(optionKey ? { optionKey } : {}),
-      });
-
-      if (data.options) {
-        const updatedOptions = data.options.map(normalizeWorkspaceOption);
-        setSuggestions(updatedOptions);
-        setDetail((current) =>
-          current && current.translationId === data.translationId
-            ? { ...current, options: updatedOptions }
-            : current
-        );
-      } else if (data.option) {
-        const updatedOption = normalizeWorkspaceOption(data.option);
-        const updatedOptionKey = getWorkspaceOptionKey(updatedOption);
-        setSuggestions((current) =>
-          current.map((candidate) =>
-            getWorkspaceOptionKey(candidate) === updatedOptionKey ? updatedOption : candidate
-          )
-        );
-        setDetail((current) =>
-          current && current.translationId === data.translationId
-            ? {
-                ...current,
-                options: (current.options ?? []).map((candidate) =>
-                  getWorkspaceOptionKey(candidate) === updatedOptionKey ? updatedOption : candidate
-                ),
-              }
-            : current
-        );
-      }
-
-      setSuccessMessage(
-        data.clearedCount > 0
-          ? optionKey
-            ? 'Đã xóa điểm AI. Chạy Chấm điểm lại để chấm phương án này.'
-            : `Đã xóa ${formatNumber(data.clearedCount)} điểm AI đã lưu. Chạy Chấm điểm phương án để chấm lại.`
-          : 'Không có điểm AI nào được lưu cho lựa chọn này.'
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không xóa được điểm chấm AI');
-    } finally {
-      setClearingEvaluationKey(null);
-    }
-  };
-
-  const handleEvaluateActiveOptions = async (
-    options: {
-      autoApprove?: boolean;
-      forceApprove?: boolean;
-      rowTimeoutMs?: number;
-      evaluationMode?: CandidateScore['evaluationMode'];
-    } = {}
-  ) => {
-    if (!detail || !selectedId || evaluatingSuggestionId !== null || detailMutationLocked) return;
-
-    setEvaluatingSuggestionId(-1);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      let translationId = detail.translationId;
-      const shouldSaveDirtyDraft = draftSyncStateRef.current.dirty && draftText.trim().length > 0;
-
-      if (shouldSaveDirtyDraft) {
-        translationId = (await handleSaveSuggestion()) ?? translationId;
-      }
-
-      if (!translationId) {
-        setErrorMessage('Lưu một bản nháp tiếng Việt trước khi chấm điểm phương án cho dòng này.');
-        return;
-      }
-
-      const result = await queueEvaluationJobs([translationId], options);
-      if ((result.clearedEvaluationCount ?? 0) > 0) {
-        refreshSuggestions();
-      }
-      setSuccessMessage(
-        result.queuedCount > 0
-          ? `${options.evaluationMode === 'deep' ? 'Đã xếp hàng chấm điểm sâu (chỉ chấm)' : options.autoApprove ? 'Đã xếp hàng chấm điểm AI + duyệt' : 'Đã xếp hàng chấm điểm AI'} cho ${formatNumber(result.eligibleCount)} bộ phương án. ${result.clearedEvaluationCount ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ trước.` : ''}`.trim()
-          : result.clearedEvaluationCount
-            ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
-            : 'Không có tác vụ chấm điểm AI mới nào được xếp hàng cho dòng này.'
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được việc chấm điểm AI');
-    } finally {
-      setEvaluatingSuggestionId(null);
-    }
-  };
-
-  // Returns false without approving when the option has audit warnings and no reason yet: the reason dialog opens instead.
-  const handleApproveSuggestion = async (
-    optionOrId: WorkspaceSuggestion | number,
-    approveOptions: { warningReason?: string; advance?: boolean } = {}
-  ): Promise<boolean> => {
-    if (!detail || !selectedId || approvingSuggestionId !== null || detailMutationLocked) return false;
-
-    const requestedOption =
-      typeof optionOrId === 'number'
-        ? suggestionsRef.current.find((suggestion) => suggestion.id === optionOrId) ?? null
-        : optionOrId;
-    const requestedId = typeof optionOrId === 'number' ? optionOrId : optionOrId.id;
-
-    if (requestedOption && !approveOptions.warningReason) {
-      const warnings = getApprovalWarnings(
-        buildTranslationReviewAudit({
-          sourceText: detail.sourceText ?? detail.englishText ?? '',
-          targetText: requestedOption.suggestedText ?? '',
-          glossaryEntries: reviewGlossaryEntries,
-          dismissedLintCodes: dismissedLintCodesFor(detail, requestedOption.suggestedText ?? ''),
-        })
-      );
-      if (warnings.length > 0) {
-        setErrorMessage(null);
-        setWarningReason('');
-        setWarningApproval({ option: requestedOption, warnings, advance: approveOptions.advance === true });
-        return false;
-      }
-    }
-
-    setApprovingSuggestionId(requestedId);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      let suggestionId = requestedId;
-
-      if (requestedOption && (requestedOption.kind === 'history' || requestedOption.id < 0)) {
-        const materialized = await createSuggestion('human', requestedOption.suggestedText ?? '');
-        const materializedOption = normalizeWorkspaceOption(materialized.suggestion);
-        suggestionId = materializedOption.id;
-        const rowStillOpen = selectedIdRef.current === selectedId;
-        if (rowStillOpen) setSuggestions((current) => [
-          materializedOption,
-          ...current.filter((suggestion) => getWorkspaceOptionKey(suggestion) !== getWorkspaceOptionKey(materializedOption)),
-        ]);
-        if (rowStillOpen) setDetail((current) =>
-          current
-            ? {
-                ...current,
-                options: [
-                  materializedOption,
-                  ...(current.options ?? []).filter(
-                    (option) => getWorkspaceOptionKey(option) !== getWorkspaceOptionKey(materializedOption)
-                  ),
-                ],
-              }
-            : current
-        );
-      }
-
-      const data = await workspaceApi.approveSuggestion(suggestionId, approveOptions.warningReason);
-
-      applyWorkspaceRowSnapshot(data.workspaceRow);
-      setSuccessMessage('Đã duyệt gợi ý và lập chỉ mục vào bộ nhớ ngữ nghĩa.');
-      return true;
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt được gợi ý');
-      return false;
-    } finally {
-      setApprovingSuggestionId(null);
-    }
-  };
-
-  const handleDeleteSuggestion = async (suggestionId: number) => {
-    if (!detail || deletingSuggestionId !== null || detailMutationLocked) return;
-
-    setConfirmDialog({
-      action: 'delete-suggestion',
-      suggestionId,
-      title: 'Xóa gợi ý này?',
-      description: 'Bản nháp/gợi ý đã chọn sẽ bị xóa vĩnh viễn.',
-      confirmLabel: 'Xóa gợi ý',
-      tone: 'danger',
-    });
-  };
+  const {
+    singleEvaluating,
+    approvingSuggestionId,
+    approvingExactMatchKey,
+    deletingSuggestionId,
+    setDeletingSuggestionId,
+    evaluatingSuggestionId,
+    clearingEvaluationKey,
+    warningApproval,
+    setWarningApproval,
+    warningReason,
+    setWarningReason,
+    handleSaveSuggestion,
+    handleEvaluateSingleSuggestion,
+    handleClearEvaluationScores,
+    handleEvaluateActiveOptions,
+    handleApproveSuggestion,
+    handleDeleteSuggestion,
+    handleRunSingleAiEvaluation,
+    handleApplyTranslationMemory,
+    handleApproveExactMemoryMatch,
+  } = useSuggestionActions({
+    detail,
+    selectedId,
+    selectedProjectId,
+    selectedFileId,
+    detailMutationLocked,
+    draftText,
+    savingSuggestion,
+    suggestionsLoadedFor,
+    reviewGlossaryEntries,
+    selectedIdRef,
+    suggestionsRef,
+    initialDraftTextRef,
+    draftSyncStateRef,
+    setDetail,
+    setSuggestions,
+    setSavingSuggestion,
+    setEditingSuggestionId,
+    setSaveState,
+    setConfirmDialog,
+    setErrorMessage,
+    setSuccessMessage,
+    updateSelectedItem,
+    promoteSourceRowToTarget,
+    applyWorkspaceRowSnapshot,
+    resetDraftHistory,
+    refreshSuggestions,
+    markProcessing,
+    clearProcessing,
+    trackTranslationIds,
+    resumeQueuePolling,
+    queueEvaluationJobs,
+  });
+  const evaluateOptionsLabel =
+    evaluatingSuggestionId === -1
+      ? 'Đang xếp hàng…'
+      : detailEvaluationBusy
+        ? detailQueueLabel ?? 'Đang chấm điểm'
+        : 'Chấm điểm phương án';
+  const generateAiLabel =
+    singleEvaluating
+      ? 'Đang bắt đầu…'
+      : detailGenerationBusy
+        ? detailQueueLabel ?? 'Đang tạo gợi ý…'
+        : detailEvaluationBusy
+          ? detailQueueLabel ?? 'Chấm điểm đang chờ'
+          : detailQueueItem?.taskKind === 'batch_translate' && isQueueItemBusy(detailQueueItem)
+            ? detailQueueLabel ?? 'Đang dịch…'
+            : 'Tạo gợi ý AI';
 
   // The server dismisses on the row's saved text, so the controls show only for a text equal to it.
   const handleLintDismissal = async (code: string, dismiss: boolean) => {
@@ -2420,370 +1990,6 @@ function WorkspacePageContent() {
     }
   };
 
-  const handleRunAiEvaluation = async () => {
-    if (allWorkspaceSelected) {
-      const estimatedChunks = Math.max(1, Math.ceil(totalItems / 10));
-      setConfirmDialog({
-        action: 'bulk-ai',
-        operation: 'evaluate',
-        title: 'Xếp hàng chấm điểm AI hàng loạt?',
-        description: `Toàn bộ ${formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được chấm điểm ở nền, chia thành khoảng ${formatNumber(estimatedChunks)} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
-        confirmLabel: 'Xếp hàng chấm điểm hàng loạt',
-        tone: 'warning',
-      });
-      return;
-    }
-
-    if (selectedIds.length === 0 || bulkEvaluating) return;
-    if (selectedEvaluableIds.length === 0) {
-      setErrorMessage('Chọn ít nhất một dòng chưa duyệt và không đang xử lý để chấm điểm AI.');
-      return;
-    }
-
-    setBulkEvaluating(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const result = await queueEvaluationJobs(selectedEvaluableIds);
-      clearSelection();
-      if ((result.clearedEvaluationCount ?? 0) > 0) {
-        refreshSuggestions();
-      }
-      setSuccessMessage(
-        result.queuedCount > 0
-          ? `Đã xếp hàng ${formatNumber(result.queuedCount)} tác vụ chấm điểm AI trên ${formatNumber(result.eligibleCount)} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ trước.` : ''}`.trim()
-          : result.clearedEvaluationCount
-            ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
-            : 'Không có tác vụ chấm điểm AI mới nào được xếp hàng cho các dòng đã chọn.'
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ chấm điểm AI');
-    } finally {
-      setBulkEvaluating(false);
-    }
-  };
-
-  const handleRunAiEvaluationAndApprove = async () => {
-    if (allWorkspaceSelected) {
-      const estimatedChunks = Math.max(1, Math.ceil(totalItems / 10));
-      setConfirmDialog({
-        action: 'bulk-ai',
-        operation: 'evaluate_approve',
-        title: 'Xếp hàng chấm điểm + duyệt hàng loạt?',
-        description: `Toàn bộ ${formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch, kể cả dòng đã duyệt, sẽ được chấm điểm lại, rồi chỉ duyệt các phương án vượt qua ngưỡng chất lượng hiện tại. Việc này chạy ở nền, chia thành khoảng ${formatNumber(estimatedChunks)} lô xử lý.`,
-        confirmLabel: 'Xếp hàng chấm điểm + duyệt',
-        tone: 'warning',
-      });
-      return;
-    }
-
-    if (selectedIds.length === 0 || bulkEvaluateApproving) return;
-    if (selectedReevaluationApprovalIds.length === 0) {
-      setErrorMessage('Chọn ít nhất một dòng không đang xử lý để chấm điểm AI + duyệt.');
-      return;
-    }
-
-    setBulkEvaluateApproving(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const result = await queueEvaluationJobs(selectedReevaluationApprovalIds, {
-        autoApprove: true,
-        forceApprove: true,
-      });
-      clearSelection();
-      if ((result.clearedEvaluationCount ?? 0) > 0) {
-        refreshSuggestions();
-      }
-      setSuccessMessage(
-        result.queuedCount > 0
-          ? `Đã xếp hàng ${formatNumber(result.queuedCount)} tác vụ chấm điểm AI + duyệt trên ${formatNumber(result.eligibleCount)} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ trước.` : ''}`.trim()
-          : result.clearedEvaluationCount
-            ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ, nhưng không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng.`
-            : 'Không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng cho các dòng đã chọn.'
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ chấm điểm AI + duyệt');
-    } finally {
-      setBulkEvaluateApproving(false);
-    }
-  };
-
-  const buildWorkspaceBulkSelection = useCallback(() => ({
-    mode: 'filter' as const,
-    filters: {
-      projectId: selectedProjectId ?? undefined,
-      fileId: selectedFileId ?? undefined,
-      packs: workspacePackFilter,
-      status: statusFilter !== 'all' ? statusFilter : undefined,
-      sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
-      aiScore: aiScoreFilter !== 'all' ? aiScoreFilter : undefined,
-      content: contentFilter !== 'all' ? contentFilter : undefined,
-      search: deferredSearchQuery.trim() || undefined,
-    },
-  }), [
-    aiScoreFilter,
-    contentFilter,
-    deferredSearchQuery,
-    selectedFileId,
-    selectedProjectId,
-    sourceFilter,
-    statusFilter,
-    workspacePackFilter,
-  ]);
-
-  const queueEvaluationFilterScope = async (
-    options: { autoApprove?: boolean; forceApprove?: boolean } = {}
-  ) => {
-    return workspaceApi.queueEvaluation({
-      selection: buildWorkspaceBulkSelection(),
-      autoApprove: options.autoApprove === true,
-      forceApprove: options.forceApprove === true,
-    });
-  };
-
-  const queueBatchTranslateFilterScope = async () =>
-    workspaceApi.queueBatchTranslate({ selection: buildWorkspaceBulkSelection() });
-
-  const handleBatchAiTranslate = async () => {
-    if (allWorkspaceSelected) {
-      const estimatedChunks = Math.max(1, Math.ceil(totalItems / 20));
-      setConfirmDialog({
-        action: 'bulk-ai',
-        operation: 'batch_translate',
-        title: 'Xếp hàng dịch AI hàng loạt?',
-        description: `Toàn bộ ${formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được dịch ở nền, chia thành khoảng ${formatNumber(estimatedChunks)} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
-        confirmLabel: 'Xếp hàng dịch AI hàng loạt',
-        tone: 'warning',
-      });
-      return;
-    }
-
-    if (selectedIds.length === 0 || bulkBatchTranslating) return;
-    if (selectedBatchTranslatableIds.length === 0) {
-      setErrorMessage('Các dòng đã chọn đang được xử lý, chưa thể xếp hàng lại.');
-      return;
-    }
-
-    setBulkBatchTranslating(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const result = await queueBatchTranslateJobs(selectedBatchTranslatableIds);
-      clearSelection();
-      setSuccessMessage(
-        result.acceptedCount > 0
-          ? `Đã xếp hàng ${formatNumber(result.acceptedCount)} dòng để dịch AI hàng loạt, chia thành ${formatNumber(result.chunkCount)} lô xử lý.`
-          : 'Không có tác vụ dịch AI hàng loạt mới nào được xếp hàng cho các dòng đã chọn.'
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ dịch AI hàng loạt');
-    } finally {
-      setBulkBatchTranslating(false);
-    }
-  };
-
-  const handleRunSingleAiEvaluation = async () => {
-    if (!detail || !selectedId || singleEvaluating || detailMutationLocked) return;
-
-    const originalSelectedId = selectedId;
-    markProcessing([originalSelectedId]);
-    setSingleEvaluating(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await workspaceApi.generateAiSuggestion(selectedId, {
-        projectId: selectedProjectId,
-        fileId: selectedFileId,
-      });
-
-      const queuedSuggestion = normalizeWorkspaceOption(data.suggestion);
-      const translationId = data.translationId ?? queuedSuggestion.translationId;
-      const queuePatch: Partial<WorkspaceListItem> = {
-        aiProcessing: true,
-        aiProcessingSuggestionId: queuedSuggestion.id,
-        hasSuggestions: true,
-        displayStatus: detail.displayStatus === 'approved' ? detail.displayStatus : 'ai_suggested',
-        suggestionCount: Math.max(Number(detail.suggestionCount ?? 0), 1),
-      };
-
-      if (detail.translationId === null) {
-        promoteSourceRowToTarget(originalSelectedId, translationId, queuePatch);
-      } else {
-        updateSelectedItem(originalSelectedId, queuePatch);
-      }
-      clearProcessing([originalSelectedId]);
-      markProcessing([`target:${translationId}`]);
-
-      const rowStillOpen = selectedIdRef.current === originalSelectedId;
-      if (rowStillOpen) setSuggestions((current) => [
-        queuedSuggestion,
-        ...current.filter((suggestion) => suggestion.optionKey !== queuedSuggestion.optionKey),
-      ]);
-      if (rowStillOpen) setDetail((current) =>
-        current
-          ? {
-              ...current,
-              id: current.translationId === null ? `target:${translationId}` : current.id,
-              translationId,
-              aiProcessing: true,
-              aiProcessingSuggestionId: queuedSuggestion.id,
-              hasSuggestions: true,
-              displayStatus: current.displayStatus === 'approved' ? current.displayStatus : 'ai_suggested',
-              suggestionCount: Math.max(Number(current.suggestionCount ?? 0), 1),
-              options: [
-                queuedSuggestion,
-                ...(current.options ?? []).filter((option) => option.optionKey !== queuedSuggestion.optionKey),
-              ],
-            }
-          : current
-      );
-      trackTranslationIds([translationId]);
-      resumeQueuePolling();
-
-      setSuccessMessage(
-        data.created
-          ? `Đã bắt đầu tạo gợi ý AI cho ${detail.stringKey || detail.instanceId}.`
-          : 'Gợi ý AI này đang được tạo hoặc đã có.'
-      );
-    } catch (error) {
-      clearProcessing([originalSelectedId]);
-      setErrorMessage(error instanceof Error ? error.message : 'Không tạo được gợi ý AI');
-    } finally {
-      setSingleEvaluating(false);
-    }
-  };
-
-  const handleBulkApprove = async () => {
-    if (allWorkspaceSelected) {
-      setErrorMessage('Chọn tất cả trên toàn Không gian dịch hiện chỉ hỗ trợ xóa hàng loạt.');
-      return;
-    }
-
-    if (selectedIds.length === 0 || bulkApproving) return;
-    if (selectedApprovableIds.length === 0) {
-      setErrorMessage('Chọn ít nhất một dòng chưa duyệt và không đang xử lý để tự động duyệt.');
-      return;
-    }
-
-    setBulkApproving(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await workspaceApi.bulkApprove(selectedApprovableIds);
-
-      clearSelection();
-      refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-      const message =
-        data.skippedCount > 0
-          ? `Đã duyệt ${formatNumber(data.approvedCount)} dòng; bỏ qua ${formatNumber(data.skippedCount)} dòng.`
-          : `Đã duyệt ${formatNumber(data.approvedCount)} dòng.`;
-      setSuccessMessage(message);
-      const undoEntries = toBulkApprovalUndoEntries(data);
-      setBulkApproveUndo(undoEntries.length > 0 ? { entries: undoEntries, message } : null);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được các bản dịch');
-    } finally {
-      setBulkApproving(false);
-    }
-  };
-
-  const handleBulkApproveBest = async () => {
-    if (allWorkspaceSelected) {
-      setErrorMessage('Chọn tất cả trên toàn Không gian dịch hiện chỉ hỗ trợ xếp hàng tác vụ AI và xóa hàng loạt.');
-      return;
-    }
-
-    if (selectedIds.length === 0 || bulkApprovingBest) return;
-    if (selectedApprovableIds.length === 0) {
-      setErrorMessage('Chọn ít nhất một dòng chưa duyệt, không đang xử lý và có phương án đã chấm điểm.');
-      return;
-    }
-
-    setBulkApprovingBest(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await workspaceApi.bulkApproveBest(selectedApprovableIds);
-
-      clearSelection();
-      refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-      setSuccessMessage(
-        data.skippedCount > 0
-          ? `Đã duyệt ${formatNumber(data.approvedCount)} phương án tốt nhất. Bỏ qua ${formatNumber(data.skippedCount)}.`
-          : `Đã duyệt thành công ${formatNumber(data.approvedCount)} phương án tốt nhất.`
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được phương án tốt nhất');
-    } finally {
-      setBulkApprovingBest(false);
-    }
-  };
-
-  const handleUndoBulkApprove = async () => {
-    if (!bulkApproveUndo || undoingBulkApprove) return;
-    const { entries } = bulkApproveUndo;
-    setUndoingBulkApprove(true);
-    setErrorMessage(null);
-
-    try {
-      const data = await workspaceApi.revertBulkApprove(entries);
-
-      refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-      // A newer bulk approve may have finished meanwhile; keep its undo button and message.
-      if (bulkApproveUndoRef.current?.entries !== entries) return;
-      setBulkApproveUndo(null);
-      setSuccessMessage(
-        data.skippedCount > 0
-          ? `Đã hoàn tác ${formatNumber(data.revertedCount)} dòng về trạng thái trước khi duyệt; ${formatNumber(data.skippedCount)} dòng đã bị sửa sau đó nên giữ nguyên.`
-          : `Đã hoàn tác ${formatNumber(data.revertedCount)} dòng về trạng thái trước khi duyệt.`
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không hoàn tác được lần duyệt hàng loạt.');
-    } finally {
-      setUndoingBulkApprove(false);
-    }
-  };
-
-  const handleBulkUnapprove = async () => {
-    if (allWorkspaceSelected) {
-      setErrorMessage('Chọn tất cả trên toàn Không gian dịch hiện chỉ hỗ trợ xóa hàng loạt.');
-      return;
-    }
-
-    if (selectedIds.length === 0 || bulkUnapproving) return;
-    if (selectedUnapprovableIds.length === 0) {
-      setErrorMessage('Chọn ít nhất một dòng đã duyệt và không đang xử lý để bỏ duyệt.');
-      return;
-    }
-
-    setBulkUnapproving(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const data = await workspaceApi.bulkUnapprove(selectedUnapprovableIds);
-
-      clearSelection();
-      refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-      setSuccessMessage(
-        data.skippedCount > 0
-          ? `Đã chuyển ${formatNumber(data.unapprovedCount)} chuỗi về Cần soát. Bỏ qua ${formatNumber(data.skippedCount)}.`
-          : `Đã chuyển ${formatNumber(data.unapprovedCount)} chuỗi về Cần soát.`
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không bỏ duyệt hàng loạt được các bản dịch');
-    } finally {
-      setBulkUnapproving(false);
-    }
-  };
-
   const handleCancelRemaining = async () => {
     if (cancellingQueue) return;
 
@@ -2804,152 +2010,6 @@ function WorkspacePageContent() {
       confirmLabel: 'Dừng tác vụ đang chờ',
       tone: 'warning',
     });
-  };
-
-  const bulkDeleteScopeKey = `${scopeKey}:${searchQuery}`;
-  const bulkDeleteScopeKeyRef = useRef(bulkDeleteScopeKey);
-  useEffect(() => {
-    bulkDeleteScopeKeyRef.current = bulkDeleteScopeKey;
-  }, [bulkDeleteScopeKey]);
-  // A ref, not `bulkDeleting`: that would disable the button that was pressed, and the dialog could not give it the focus back.
-  const countingBulkDeleteRef = useRef(false);
-  const handleBulkDelete = async () => {
-    if (selectedCount === 0 || bulkDeleting || countingBulkDeleteRef.current) return;
-
-    if (allWorkspaceSelected) {
-      // The server deletes by file, status and search only: any other narrowing would delete rows the list hides.
-      if (sourceFilter !== 'all' || aiScoreFilter !== 'all' || contentFilter !== 'all') {
-        setErrorMessage('Không xóa được cả phạm vi khi đang lọc theo nguồn, điểm AI hoặc nội dung. Hãy bỏ các bộ lọc đó, hoặc chọn từng chuỗi cần xóa.');
-        return;
-      }
-      if (!exportFileId) {
-        setErrorMessage('Chỉ xóa được cả phạm vi khi chọn đúng một pack. Hãy chọn một pack, hoặc chọn từng chuỗi cần xóa.');
-        return;
-      }
-      const scope: WorkspaceBulkDeleteScope = {
-        scope: 'all',
-        filters: {
-          fileId: exportFileId,
-          status: statusFilter !== 'all' ? statusFilter : undefined,
-          search: searchQuery.trim() || undefined,
-        },
-      };
-      countingBulkDeleteRef.current = true;
-      setErrorMessage(null);
-      setSuccessMessage(null);
-
-      try {
-        const { confirmationToken, deletableCount, skippedProtected } = await workspaceApi.confirmBulkDelete(scope);
-        // The selection was dropped, or made again for another scope, while the server counted.
-        if (!allWorkspaceSelectedRef.current || bulkDeleteScopeKeyRef.current !== bulkDeleteScopeKey) return;
-
-        if (deletableCount === 0) {
-          setErrorMessage('Không có chuỗi nào để xóa trong phạm vi này. Chuỗi đã duyệt hoặc đã sửa tay luôn được giữ lại.');
-          return;
-        }
-        const dialog: WorkspaceConfirmDialogState = {
-          action: 'bulk-delete',
-          request: { ...scope, confirmationToken },
-          title: 'Xóa tất cả chuỗi trong phạm vi?',
-          description:
-            `${formatNumber(deletableCount)} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn.` +
-            (skippedProtected > 0 ? ` ${formatNumber(skippedProtected)} chuỗi đã duyệt hoặc đã sửa tay được giữ lại.` : ''),
-          confirmLabel: 'Xóa tất cả trong phạm vi',
-          tone: 'danger',
-        };
-        // A dialog opened while the server counted stays: its button must not turn into this delete.
-        setConfirmDialog((current) => current ?? dialog);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Không đếm được số chuỗi sẽ xóa');
-      } finally {
-        countingBulkDeleteRef.current = false;
-      }
-      return;
-    }
-
-    const deletableIds = selectedRows
-      .filter((row) => row.translationId !== null && !processingIdSet.has(row.id))
-      .map((row) => row.translationId as number);
-    if (deletableIds.length === 0) {
-      setErrorMessage('Các dòng đã chọn đang được xử lý, hiện chưa thể xóa.');
-      return;
-    }
-
-    setConfirmDialog({
-      action: 'bulk-delete',
-      request: { ids: deletableIds },
-      title: 'Xóa các chuỗi đã chọn?',
-      description: `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn. Nếu trong số đó có chuỗi đã duyệt hoặc đã sửa tay, lệnh xóa bị từ chối và không chuỗi nào bị xóa; hãy bỏ chọn chuỗi đó, hoặc bỏ duyệt hay đổi trạng thái của nó trước.`,
-      confirmLabel: 'Xóa các chuỗi đã chọn',
-      tone: 'danger',
-    });
-  };
-
-  const handleApplyTranslationMemory = async (text: string, sourceLabel: string) => {
-    if (!detail || detailMutationLocked) return;
-
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const result = await createSuggestion('tm', text);
-      refreshSuggestions();
-      setSuccessMessage(
-        result.created
-          ? `Đã thêm gợi ý từ bộ nhớ dịch (${sourceLabel}).`
-          : `Gợi ý từ bộ nhớ dịch (${sourceLabel}) đã có.`
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không thêm được gợi ý từ bộ nhớ dịch');
-    }
-  };
-
-  // One click: add the memory text as a TM suggestion, then approve it through the normal approve flow.
-  const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string, matchKey: string) => {
-    if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
-    if (!selectedId || suggestionsLoadedFor !== selectedId) {
-      setErrorMessage('Phương án tiếng Việt của dòng này vẫn đang tải. Hãy thử lại khi chúng hiện ra.');
-      return;
-    }
-
-    // Evaluation blockers live on the loaded options (deduplicated by text), so match by text before creating.
-    const blockedMessage =
-      'Bản dịch này đã có lỗi chặn khi chấm điểm hoặc không kiểm tra được. Hãy soát lại trong Phương án tiếng Việt trước khi duyệt.';
-    const sameText = (suggestion: WorkspaceSuggestion) =>
-      getWorkspaceOptionTextKey(suggestion.suggestedText ?? suggestion.text ?? '') === getWorkspaceOptionTextKey(text);
-    if (suggestionsRef.current.some((suggestion) => sameText(suggestion) && hasBlockingEvaluationRisk(suggestion))) {
-      setErrorMessage(blockedMessage);
-      return;
-    }
-
-    approvingExactMatchRef.current = true;
-    setApprovingExactMatchKey(matchKey);
-    // 0 matches no option: it disables every other approve control (and the Enter shortcut) during creation.
-    setApprovingSuggestionId(0);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const result = await createSuggestion('tm', text);
-      const option = normalizeWorkspaceOption(result.suggestion);
-      if (hasBlockingEvaluationRisk(option)) {
-        refreshSuggestions();
-        setErrorMessage(blockedMessage);
-        return;
-      }
-
-      if (await handleApproveSuggestion(option)) {
-        setSuccessMessage(`Đã duyệt kết quả khớp chính xác từ bộ nhớ dịch (${sourceLabel}).`);
-      } else {
-        refreshSuggestions();
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt được kết quả khớp từ bộ nhớ dịch');
-    } finally {
-      approvingExactMatchRef.current = false;
-      setApprovingExactMatchKey(null);
-      setApprovingSuggestionId(null);
-    }
   };
 
   const handleDeleteSemanticMemory = async (memoryId: number) => {
@@ -2986,11 +2046,9 @@ function WorkspacePageContent() {
     }
   };
 
-  const {
+  const { handleConfirmDialog } = useConfirmDialog({
     confirmDialog,
     setConfirmDialog,
-    handleConfirmDialog,
-  } = useConfirmDialog({
     totalItems,
     setItems,
     setDetail,
@@ -3150,21 +2208,6 @@ function WorkspacePageContent() {
       setErrorMessage('Không sao chép được bản tiếng Anh.');
     }
   }, []);
-
-  const handleRetryWorkspaceSync = useCallback(() => {
-    if (workspaceKind !== 'vanilla') {
-      refreshList();
-      return;
-    }
-
-    if (!selectedFileId) {
-      setErrorMessage('Không thể đồng bộ vì chưa chọn tệp nào trong Không gian dịch.');
-      return;
-    }
-
-    setLastWorkspaceSyncSummary(null);
-    void runVanillaWorkspaceSync({ manual: true });
-  }, [refreshList, runVanillaWorkspaceSync, selectedFileId, workspaceKind]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

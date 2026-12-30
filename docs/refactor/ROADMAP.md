@@ -3531,6 +3531,15 @@ they never change). The confirm handler is a chain of `if` blocks per action, no
   Done definition, not a target: if it is still over, the remaining blocks get follow-up pure-move rows (`W9-04d`...,
   same rules, posted in the tracking issue), not forced into this PR; W9-08 and D6 wait for them.
 
+Roadmap correction (at dc500b6): the confirm dialog needs functions of the bulk actions and of the suggestion actions, and
+both of them open the dialog. So the `confirmDialog` state moves from `useConfirmDialog` back to the page, which passes it
+to all three hooks; the handler stays in `useConfirmDialog`, and W9-04c starts from that. The states `savingSuggestion` and
+`editingSuggestionId` stay in the page, because `useDraftEditor` runs before the suggestion actions and needs them. Two
+button labels that read a state of the suggestion actions move below that call. The effect order: the vanilla sync effects
+stay at their place, and the only bulk effect that moves copies the undo state into its own ref.
+The approved-row audit, the actions on the open row and the semantic memory delete belong to none of the three hooks, so
+they stay in the page, which is still over 1,500 lines: follow-up rows are needed.
+
 ### W9-04c Confirm dialog: switch to a handler map
 - Type: refactor; Size: ~120; Deps: W9-04b; Parallel: as W9-04a; OWNER-NOTIFY: no
 - Goal: `useConfirmDialog` dispatches through a handler map instead of the `switch`; same actions, same order of side

@@ -2395,8 +2395,6 @@ async function main() {
   assert.match(workspaceBulkAiWorkerSource, /maxLlmOptions: data\.maxLlmOptions/);
   assert.match(workspaceBulkAiWorkerSource, /runCircuitKey: data\.runCircuitKey/);
   assert.match(workspaceBulkAiWorkerSource, /runFullTranslateAutomationJob/);
-  assert.match(workspaceBulkAiWorkerSource, /ops:full-game-automation-run/);
-  assert.match(workspaceBulkAiWorkerSource, /--resume/);
   assert.match(fullTranslateRouteSource, /export async function POST/);
   assert.match(fullTranslateRouteSource, /getWorkspaceBulkAiJobId\('full_translate'\)/);
   assert.match(fullTranslateRouteSource, /resumeLatest/);

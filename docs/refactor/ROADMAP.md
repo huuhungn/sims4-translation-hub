@@ -3003,6 +3003,9 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `services/dictionary-reference/retrieval.service.ts`. The old file keeps only re-exports; its export names and the HNSW
   predicate literals do not change.
 - Verify / Acceptance / Rollback: as W7-06a, and the old file holds only `export ... from` statements.
+- Roadmap correction (W7-06c executor, 2026-12-30): `getCurrentEmbeddingVersionFilter` has callers in both halves (the
+  index status and the vector select). It moves next to the other source and embedding filters in `runs.service.ts`,
+  which both new files already import, so neither half has to import the other.
 
 ### W7-07 Ollama service into `services/llm/`
 - Type: pure-move; Size: block moves plus ~60; Deps: D4; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no

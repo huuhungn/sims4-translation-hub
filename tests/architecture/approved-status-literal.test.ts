@@ -12,7 +12,8 @@ const ROOT = path.join(__dirname, '..', '..');
 
 export const APPROVED_STATUS_LITERAL_ALLOWLIST = [
   'services/suggestions/crud.service.ts',
-  'services/workspace.service.ts',
+  'services/workspace/bulk-mutations.service.ts',
+  'services/workspace/mutations.service.ts',
 ];
 
 const SCANNED_DIRS = ['app', 'components', 'contracts', 'db', 'domain', 'hooks', 'lib', 'mcp/sims4-hub-mcp-server/src', 'scripts', 'services', 'types', 'workers'];

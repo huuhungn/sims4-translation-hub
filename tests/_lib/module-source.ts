@@ -155,6 +155,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/workspace/export.service.ts',
     'services/workspace/query.service.ts',
     'services/workspace/detail.service.ts',
+    'services/workspace/mutations.service.ts',
+    'services/workspace/bulk-mutations.service.ts',
   ],
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
   'workers/evaluation.worker.ts': [

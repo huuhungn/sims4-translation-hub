@@ -345,7 +345,7 @@ export type GlossaryImpactAuditResult = {
   };
 };
 
-type DictionaryIndexOperationalStatus = {
+export type DictionaryIndexOperationalStatus = {
   latestRun: DictionaryIndexRunSummary | null;
   currentRun: DictionaryIndexRunSummary | null;
   resumableRun: DictionaryIndexRunSummary | null;

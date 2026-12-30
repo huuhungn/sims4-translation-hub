@@ -37,7 +37,7 @@ async function parseTranslationIdsBody(request: NextRequest): Promise<number[]> 
 
 export async function GET(request: NextRequest) {
   try {
-    return await buildQueueStatusResponse(parseTranslationIds(request));
+    return NextResponse.json({ success: true, data: await buildQueueStatusResponse(parseTranslationIds(request)) });
   } catch (error) {
     const formatted = formatErrorResponse(error);
     return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    return await buildQueueStatusResponse(await parseTranslationIdsBody(request));
+    return NextResponse.json({ success: true, data: await buildQueueStatusResponse(await parseTranslationIdsBody(request)) });
   } catch (error) {
     const formatted = formatErrorResponse(error);
     return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });

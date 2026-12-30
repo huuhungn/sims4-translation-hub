@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { translationSuggestions } from '@/db/schema';
@@ -344,114 +343,111 @@ async function collectDbBackedAiSuggestions(
 }
 
 export async function buildQueueStatusResponse(trackedTranslationIds: number[]) {
-    const trackedTranslationIdSet = new Set(trackedTranslationIds);
-    const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
-    const evaluationQueue = getEvaluationQueue();
-    const workspaceAiGenerationQueue = getWorkspaceAiGenerationQueue();
-    const workspaceBatchTranslateQueue = getWorkspaceBatchTranslateQueue();
+  const trackedTranslationIdSet = new Set(trackedTranslationIds);
+  const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
+  const evaluationQueue = getEvaluationQueue();
+  const workspaceAiGenerationQueue = getWorkspaceAiGenerationQueue();
+  const workspaceBatchTranslateQueue = getWorkspaceBatchTranslateQueue();
 
-    const [
-      activeJobs,
-      waitingJobs,
-      delayedJobs,
-      failedJobs,
-      completedJobs,
-      aiActiveJobs,
-      aiWaitingJobs,
-      aiDelayedJobs,
-      aiFailedJobs,
-      aiCompletedJobs,
-      batchActiveJobs,
-      batchWaitingJobs,
-      batchDelayedJobs,
-      batchFailedJobs,
-      batchCompletedJobs,
-    ] = await Promise.all([
-      evaluationQueue.getJobs(['active']),
-      evaluationQueue.getJobs(['waiting']),
-      evaluationQueue.getJobs(['delayed']),
-      evaluationQueue.getJobs(['failed']),
-      trackedTranslationIds.length > 0 ? evaluationQueue.getJobs(['completed']) : Promise.resolve([]),
-      workspaceAiGenerationQueue.getJobs(['active']),
-      workspaceAiGenerationQueue.getJobs(['waiting']),
-      workspaceAiGenerationQueue.getJobs(['delayed']),
-      workspaceAiGenerationQueue.getJobs(['failed']),
-      trackedTranslationIds.length > 0 ? workspaceAiGenerationQueue.getJobs(['completed']) : Promise.resolve([]),
-      workspaceBatchTranslateQueue.getJobs(['active']),
-      workspaceBatchTranslateQueue.getJobs(['waiting']),
-      workspaceBatchTranslateQueue.getJobs(['delayed']),
-      workspaceBatchTranslateQueue.getJobs(['failed']),
-      trackedTranslationIds.length > 0 ? workspaceBatchTranslateQueue.getJobs(['completed']) : Promise.resolve([]),
-    ]);
+  const [
+    activeJobs,
+    waitingJobs,
+    delayedJobs,
+    failedJobs,
+    completedJobs,
+    aiActiveJobs,
+    aiWaitingJobs,
+    aiDelayedJobs,
+    aiFailedJobs,
+    aiCompletedJobs,
+    batchActiveJobs,
+    batchWaitingJobs,
+    batchDelayedJobs,
+    batchFailedJobs,
+    batchCompletedJobs,
+  ] = await Promise.all([
+    evaluationQueue.getJobs(['active']),
+    evaluationQueue.getJobs(['waiting']),
+    evaluationQueue.getJobs(['delayed']),
+    evaluationQueue.getJobs(['failed']),
+    trackedTranslationIds.length > 0 ? evaluationQueue.getJobs(['completed']) : Promise.resolve([]),
+    workspaceAiGenerationQueue.getJobs(['active']),
+    workspaceAiGenerationQueue.getJobs(['waiting']),
+    workspaceAiGenerationQueue.getJobs(['delayed']),
+    workspaceAiGenerationQueue.getJobs(['failed']),
+    trackedTranslationIds.length > 0 ? workspaceAiGenerationQueue.getJobs(['completed']) : Promise.resolve([]),
+    workspaceBatchTranslateQueue.getJobs(['active']),
+    workspaceBatchTranslateQueue.getJobs(['waiting']),
+    workspaceBatchTranslateQueue.getJobs(['delayed']),
+    workspaceBatchTranslateQueue.getJobs(['failed']),
+    trackedTranslationIds.length > 0 ? workspaceBatchTranslateQueue.getJobs(['completed']) : Promise.resolve([]),
+  ]);
 
-    const now = Date.now();
-    const items = new Map<number, QueueStatusItem>();
-    collectAiJobs(items, completedJobs, 'completed', trackedTranslationIdSet, 'evaluation', now);
-    collectAiJobs(items, failedJobs, 'failed', trackedTranslationIdSet, 'evaluation', now);
-    collectAiJobs(items, waitingJobs, 'queued', trackedTranslationIdSet, 'evaluation', now);
-    collectAiJobs(items, delayedJobs, 'queued', trackedTranslationIdSet, 'evaluation', now);
-    collectAiJobs(items, activeJobs, 'generating', trackedTranslationIdSet, 'evaluation', now);
-    collectAiJobs(items, aiCompletedJobs, 'completed', trackedTranslationIdSet, 'generation', now);
-    collectAiJobs(items, aiFailedJobs, 'failed', trackedTranslationIdSet, 'generation', now);
-    collectAiJobs(items, aiWaitingJobs, 'queued', trackedTranslationIdSet, 'generation', now);
-    collectAiJobs(items, aiDelayedJobs, 'queued', trackedTranslationIdSet, 'generation', now);
-    collectAiJobs(items, aiActiveJobs, 'generating', trackedTranslationIdSet, 'generation', now);
-    collectBatchJobs(items, batchWaitingJobs, 'queued', trackedTranslationIdSet, now);
-    collectBatchJobs(items, batchDelayedJobs, 'queued', trackedTranslationIdSet, now);
-    collectBatchJobs(items, batchActiveJobs, 'generating', trackedTranslationIdSet, now);
-    collectBatchJobs(items, batchFailedJobs, 'failed', trackedTranslationIdSet, now);
-    collectBatchJobs(items, batchCompletedJobs, 'completed', trackedTranslationIdSet, now);
-    const liveAiSuggestionIds = new Set(
-      [...aiActiveJobs, ...aiWaitingJobs, ...aiDelayedJobs]
-        .map(getWorkspaceAiSuggestionIdFromJob)
-        .filter((value): value is number => value !== null)
-    );
-    const orphanedProcessingCount = await collectDbBackedAiSuggestions(
-      items,
-      trackedTranslationIds,
-      liveAiSuggestionIds
-    );
+  const now = Date.now();
+  const items = new Map<number, QueueStatusItem>();
+  collectAiJobs(items, completedJobs, 'completed', trackedTranslationIdSet, 'evaluation', now);
+  collectAiJobs(items, failedJobs, 'failed', trackedTranslationIdSet, 'evaluation', now);
+  collectAiJobs(items, waitingJobs, 'queued', trackedTranslationIdSet, 'evaluation', now);
+  collectAiJobs(items, delayedJobs, 'queued', trackedTranslationIdSet, 'evaluation', now);
+  collectAiJobs(items, activeJobs, 'generating', trackedTranslationIdSet, 'evaluation', now);
+  collectAiJobs(items, aiCompletedJobs, 'completed', trackedTranslationIdSet, 'generation', now);
+  collectAiJobs(items, aiFailedJobs, 'failed', trackedTranslationIdSet, 'generation', now);
+  collectAiJobs(items, aiWaitingJobs, 'queued', trackedTranslationIdSet, 'generation', now);
+  collectAiJobs(items, aiDelayedJobs, 'queued', trackedTranslationIdSet, 'generation', now);
+  collectAiJobs(items, aiActiveJobs, 'generating', trackedTranslationIdSet, 'generation', now);
+  collectBatchJobs(items, batchWaitingJobs, 'queued', trackedTranslationIdSet, now);
+  collectBatchJobs(items, batchDelayedJobs, 'queued', trackedTranslationIdSet, now);
+  collectBatchJobs(items, batchActiveJobs, 'generating', trackedTranslationIdSet, now);
+  collectBatchJobs(items, batchFailedJobs, 'failed', trackedTranslationIdSet, now);
+  collectBatchJobs(items, batchCompletedJobs, 'completed', trackedTranslationIdSet, now);
+  const liveAiSuggestionIds = new Set(
+    [...aiActiveJobs, ...aiWaitingJobs, ...aiDelayedJobs]
+      .map(getWorkspaceAiSuggestionIdFromJob)
+      .filter((value): value is number => value !== null)
+  );
+  const orphanedProcessingCount = await collectDbBackedAiSuggestions(
+    items,
+    trackedTranslationIds,
+    liveAiSuggestionIds
+  );
 
-    const queueItems = [...items.values()].sort((left, right) => {
-      const priorityDelta = STATE_PRIORITY[right.state] - STATE_PRIORITY[left.state];
-      if (priorityDelta !== 0) return priorityDelta;
-      return String(right.updatedAt ?? '').localeCompare(String(left.updatedAt ?? ''));
-    });
+  const queueItems = [...items.values()].sort((left, right) => {
+    const priorityDelta = STATE_PRIORITY[right.state] - STATE_PRIORITY[left.state];
+    if (priorityDelta !== 0) return priorityDelta;
+    return String(right.updatedAt ?? '').localeCompare(String(left.updatedAt ?? ''));
+  });
 
-    const processingCount = queueItems.filter((item) => item.state === 'generating').length;
-    const queuedCount = queueItems.filter((item) => item.state === 'queued').length;
-    const failedCount = queueItems.filter((item) => item.state === 'failed').length;
-    const completedCount = queueItems.filter((item) => item.state === 'completed').length;
-    const longRunningCount = queueItems.filter((item) => item.isLongRunning).length;
-    const activeIds = queueItems
-      .filter((item) => item.state === 'generating' || item.state === 'queued')
-      .map((item) => item.translationId);
+  const processingCount = queueItems.filter((item) => item.state === 'generating').length;
+  const queuedCount = queueItems.filter((item) => item.state === 'queued').length;
+  const failedCount = queueItems.filter((item) => item.state === 'failed').length;
+  const completedCount = queueItems.filter((item) => item.state === 'completed').length;
+  const longRunningCount = queueItems.filter((item) => item.isLongRunning).length;
+  const activeIds = queueItems
+    .filter((item) => item.state === 'generating' || item.state === 'queued')
+    .map((item) => item.translationId);
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        activeIds,
-        activeCount: processingCount,
-        longRunningCount,
-        longRunningWarningMs: env.EVALUATION_STALE_ACTIVE_MS,
-        totalActive: processingCount,
-        totalWaiting: queuedCount,
-        processingCount,
-        queuedCount,
-        completedCount,
-        failedCount,
-        summary: {
-          processingCount,
-          queuedCount,
-          completedCount,
-          failedCount,
-          activeCount: processingCount,
-          longRunningCount,
-          longRunningWarningMs: env.EVALUATION_STALE_ACTIVE_MS,
-          totalActive: processingCount + queuedCount,
-          orphanedProcessingCount,
-        },
-        items: queueItems,
-      },
-    });
+  return {
+    activeIds,
+    activeCount: processingCount,
+    longRunningCount,
+    longRunningWarningMs: env.EVALUATION_STALE_ACTIVE_MS,
+    totalActive: processingCount,
+    totalWaiting: queuedCount,
+    processingCount,
+    queuedCount,
+    completedCount,
+    failedCount,
+    summary: {
+      processingCount,
+      queuedCount,
+      completedCount,
+      failedCount,
+      activeCount: processingCount,
+      longRunningCount,
+      longRunningWarningMs: env.EVALUATION_STALE_ACTIVE_MS,
+      totalActive: processingCount + queuedCount,
+      orphanedProcessingCount,
+    },
+    items: queueItems,
+  };
 }

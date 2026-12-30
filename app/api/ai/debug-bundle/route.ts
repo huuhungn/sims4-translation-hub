@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fail } from '@/lib/api-response';
+import { fail, ok } from '@/lib/api-response';
 import { getAiDebugBundle } from '@/services/ai-debug-bundle.service';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
       pack: url.searchParams.get('pack') ?? undefined,
     });
 
-    return await getAiDebugBundle(parsed);
+    return ok(await getAiDebugBundle(parsed));
   } catch (error) {
     return fail(error);
   }

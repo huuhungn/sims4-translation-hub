@@ -1,7 +1,6 @@
 import { and, desc, eq, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { ragRetrievalTraces, translations } from '@/db/schema';
-import { ok } from '@/lib/api-response';
 import { NotFoundError, ValidationError } from '@/lib/errors';
 import { buildAiContextPack } from '@/services/ai-context-pack.service';
 import { listWorkspaceOptions } from '@/services/translation-suggestions.service';
@@ -66,44 +65,44 @@ async function resolveTranslation(input: DebugBundleQuery) {
   return rows[0] ?? null;
 }
 
-export async function getAiDebugBundle(parsed: DebugBundleQuery) {
-    const translation = await resolveTranslation(parsed);
-    if (!translation) {
-      throw new NotFoundError('Translation', parsed.translationId ?? parsed.instanceId ?? 'debug-bundle');
-    }
+export async function getAiDebugBundle(input: DebugBundleQuery) {
+  const translation = await resolveTranslation(input);
+  if (!translation) {
+    throw new NotFoundError('Translation', input.translationId ?? input.instanceId ?? 'debug-bundle');
+  }
 
-    const options = await listWorkspaceOptions(translation.id);
-    const [latestTrace] = await db
-      .select()
-      .from(ragRetrievalTraces)
-      .where(eq(ragRetrievalTraces.translationId, translation.id))
-      .orderBy(desc(ragRetrievalTraces.createdAt), desc(ragRetrievalTraces.id))
-      .limit(1);
+  const options = await listWorkspaceOptions(translation.id);
+  const [latestTrace] = await db
+    .select()
+    .from(ragRetrievalTraces)
+    .where(eq(ragRetrievalTraces.translationId, translation.id))
+    .orderBy(desc(ragRetrievalTraces.createdAt), desc(ragRetrievalTraces.id))
+    .limit(1);
 
-    const contextPack = await buildAiContextPack({
-      ...translation,
-      candidates: normalizeCandidates(options),
-    }, {
-      action: 'debug_bundle',
-      persistTrace: false,
-    });
+  const contextPack = await buildAiContextPack({
+    ...translation,
+    candidates: normalizeCandidates(options),
+  }, {
+    action: 'debug_bundle',
+    persistTrace: false,
+  });
 
-    return ok({
-      readOnly: true,
-      mcpSafe: true,
-      translation,
-      options,
-      candidateScores: translation.candidateScores ?? [],
-      contextPack,
-      latestTrace: latestTrace ?? null,
-      diagnostics: {
-        contextProfile: contextPack.contextProfile,
-        retrievalPlan: contextPack.retrievalPlan,
-        qualityHints: contextPack.qualityHints,
-        sourceCacheStats: contextPack.sourceCacheStats,
-        latencyBreakdown: contextPack.latencyBreakdown,
-        qualityWarnings: contextPack.qualityWarnings,
-        operationalWarnings: contextPack.operationalWarnings,
-      },
-    });
+  return {
+    readOnly: true,
+    mcpSafe: true,
+    translation,
+    options,
+    candidateScores: translation.candidateScores ?? [],
+    contextPack,
+    latestTrace: latestTrace ?? null,
+    diagnostics: {
+      contextProfile: contextPack.contextProfile,
+      retrievalPlan: contextPack.retrievalPlan,
+      qualityHints: contextPack.qualityHints,
+      sourceCacheStats: contextPack.sourceCacheStats,
+      latencyBreakdown: contextPack.latencyBreakdown,
+      qualityWarnings: contextPack.qualityWarnings,
+      operationalWarnings: contextPack.operationalWarnings,
+    },
+  };
 }

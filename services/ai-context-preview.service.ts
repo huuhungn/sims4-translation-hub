@@ -1,7 +1,6 @@
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
-import { ok } from '@/lib/api-response';
 import { renderFallbackPromptTemplate } from '@/lib/prompt-defaults';
 import { buildAiContextPack, aiContextPackToPromptValues } from '@/services/ai-context-pack.service';
 import { getActivePrompts } from '@/services/prompt.service';
@@ -13,56 +12,56 @@ function normalizeCandidates(value: unknown): string[] {
     : [];
 }
 
-export async function getAiContextPreview(parsed: { translationId?: number }) {
-    const selectShape = {
-      id: translations.id,
-      instanceId: translations.instanceId,
-      projectId: translations.projectId,
-      fileId: translations.fileId,
-      sourceScopeKind: translations.sourceScopeKind,
-      sourceScopeKey: translations.sourceScopeKey,
-      sourceLabel: translations.sourceLabel,
-      dlcTag: translations.dlcTag,
-      categoryTag: translations.categoryTag,
-      englishText: translations.englishText,
-      vietnameseText: translations.vietnameseText,
-      aiSuggestion: translations.aiSuggestion,
-      candidates: translations.candidates,
-    };
+export async function getAiContextPreview(input: { translationId?: number }) {
+  const selectShape = {
+    id: translations.id,
+    instanceId: translations.instanceId,
+    projectId: translations.projectId,
+    fileId: translations.fileId,
+    sourceScopeKind: translations.sourceScopeKind,
+    sourceScopeKey: translations.sourceScopeKey,
+    sourceLabel: translations.sourceLabel,
+    dlcTag: translations.dlcTag,
+    categoryTag: translations.categoryTag,
+    englishText: translations.englishText,
+    vietnameseText: translations.vietnameseText,
+    aiSuggestion: translations.aiSuggestion,
+    candidates: translations.candidates,
+  };
 
-    const rows = parsed.translationId
-      ? await db.select(selectShape).from(translations).where(eq(translations.id, parsed.translationId)).limit(1)
-      : await db.select(selectShape).from(translations).orderBy(desc(translations.updatedAt), desc(translations.id)).limit(1);
+  const rows = input.translationId
+    ? await db.select(selectShape).from(translations).where(eq(translations.id, input.translationId)).limit(1)
+    : await db.select(selectShape).from(translations).orderBy(desc(translations.updatedAt), desc(translations.id)).limit(1);
 
-    const translation = rows[0];
-    if (!translation) {
-      throw new NotFoundError('Translation', parsed.translationId ?? 'sample');
-    }
+  const translation = rows[0];
+  if (!translation) {
+    throw new NotFoundError('Translation', input.translationId ?? 'sample');
+  }
 
-    const contextPack = await buildAiContextPack(
-      {
-        ...translation,
-        candidates: normalizeCandidates(translation.candidates),
-      },
-      { vectorTimeoutMs: 8_000 }
-    );
-    const prompts = await getActivePrompts();
-    const renderedFallbackPrompt = renderFallbackPromptTemplate(
-      prompts.fallbackPrompt,
-      aiContextPackToPromptValues(translation, contextPack)
-    );
+  const contextPack = await buildAiContextPack(
+    {
+      ...translation,
+      candidates: normalizeCandidates(translation.candidates),
+    },
+    { vectorTimeoutMs: 8_000 }
+  );
+  const prompts = await getActivePrompts();
+  const renderedFallbackPrompt = renderFallbackPromptTemplate(
+    prompts.fallbackPrompt,
+    aiContextPackToPromptValues(translation, contextPack)
+  );
 
-    return ok({
-      translation: {
-        id: translation.id,
-        instanceId: translation.instanceId,
-        dlcTag: translation.dlcTag,
-        sourceScopeKind: translation.sourceScopeKind,
-        sourceScopeKey: translation.sourceScopeKey,
-        englishText: translation.englishText,
-      },
-      contextPack,
-      renderedFallbackPrompt,
-      evaluationPrompt: prompts.evaluationPrompt,
-    });
+  return {
+    translation: {
+      id: translation.id,
+      instanceId: translation.instanceId,
+      dlcTag: translation.dlcTag,
+      sourceScopeKind: translation.sourceScopeKind,
+      sourceScopeKey: translation.sourceScopeKey,
+      englishText: translation.englishText,
+    },
+    contextPack,
+    renderedFallbackPrompt,
+    evaluationPrompt: prompts.evaluationPrompt,
+  };
 }

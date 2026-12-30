@@ -1,7 +1,6 @@
 // Pins how each ops script parses its flags (W3-06). `parseFlags` in `scripts/ops/_lib/cli.ts` is strict since W6-05c:
-// `{ "exitCode": 2 }` in the fixture is a refused command line. `reevaluate-fallback-scores.ts` still has the lenient
-// parser that ignores what it does not know (it waits for W6-06c). The parsers are called in-process: every
-// module imported here guards `main()` behind its `process.argv[1]` or `require.main` check, and this file never
+// `{ "exitCode": 2 }` in the fixture is a refused command line. The parsers are called in-process: every module
+// imported here guards `main()` behind its `process.argv[1]` or `require.main` check, and this file never
 // spawns an ops script, so nothing runs against the DB or hub URL the env holds.
 // Scripts whose parse code cannot be reached that way are listed in tests/fixtures/ops-cli/inventory.json.
 // Re-record after an intended parsing change:

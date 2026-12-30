@@ -2667,6 +2667,12 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   characterizes both writers, then a refactor PR moves them to `lib/env-loader-config.ts` and `printDbTarget()`, and a
   separate behavior-change PR moves `reevaluate-fallback-scores.ts` to `parseFlags` and drops its exemptions in
   `tests/ops-cli-flags.test.ts` and `tests/ops-run-output.test.ts` (the acceptance line of W6-05c).
+- W6-06c notes (2026-12-30): (1) `lib/load-local-env.ts` is deleted with the refactor PR, its last importer was
+  `reevaluate-fallback-scores.ts`. (2) The characterization (`tests/db/script-writers.db.test.ts`) pins three faults of
+  that script as they are, each a behavior-change of its own: `--queue --dry-run` still queues and `--mark-not-scored`
+  writes under a summary that says `dryRun: true`; `--report` is read but the report goes to the default path; a row
+  whose best remaining score is a fraction ends `--mark-not-scored` with a failed query (`confidence_score` is an
+  integer). (3) A fractional `--limit` is now rounded down, as in the other scripts on the shared `readNumber`.
 
 ### W6-06b Env loader: shell env wins over `.env.local`
 - Type: behavior-change; Size: ~80; Deps: W6-06; Parallel: yes with W6-07a..W6-11b (not W6-05a/b, which edit dotenv

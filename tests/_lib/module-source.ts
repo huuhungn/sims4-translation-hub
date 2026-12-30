@@ -7,7 +7,15 @@ import path from 'node:path';
 const ROOT = path.join(__dirname, '..', '..');
 
 export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
-  'app/ai-tasks/page.tsx': 'app/ai-tasks/page.tsx',
+  'app/ai-tasks/page.tsx': [
+    'app/ai-tasks/page.tsx',
+    'app/ai-tasks/_lib/types.ts',
+    'app/ai-tasks/_lib/payload-readers.ts',
+    'app/ai-tasks/_lib/job-format.ts',
+    'app/ai-tasks/_components/JobRowOpenMenu.tsx',
+    'app/ai-tasks/_components/JobDetailPanel.tsx',
+    'app/ai-tasks/_components/EvaluationSourceTimingPanel.tsx',
+  ],
   'app/api/ai/context-preview/route.ts': 'app/api/ai/context-preview/route.ts',
   'app/api/ai/debug-bundle/route.ts': 'app/api/ai/debug-bundle/route.ts',
   'app/api/ai/rag-health/route.ts': 'app/api/ai/rag-health/route.ts',

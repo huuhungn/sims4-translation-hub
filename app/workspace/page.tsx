@@ -107,9 +107,7 @@ import {
   type WorkspaceBulkApprovalRevertResponse,
   type WorkspaceBulkUnapproveResponse,
   type WorkspaceDeleteResponse,
-  type WorkspaceEvaluateResponse,
   type ApprovedQualityAuditResponse,
-  type WorkspaceBatchTranslateResponse,
   type WorkspaceBulkDeleteConfirmationResponse,
   type WorkspaceBulkDeleteResponse,
   type WorkspaceQueueCancelResponse,
@@ -209,9 +207,10 @@ import {
   getMatchedGlossaryEntriesForText,
   renderSourceText,
   type SourceGlossaryMatch,
-  type GlossaryListResponse,
 } from '@/app/workspace/_lib/text-highlight';
 import { buildTextDiff, renderDiffText } from '@/app/workspace/_lib/text-diff';
+import { readJsonResponse } from '@/app/workspace/_lib/workspace-api';
+import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 
 function buildResolvedFocusScopedHref(
   pathname: string,
@@ -261,33 +260,6 @@ function getWorkspaceFocusSourceLabel(source: string | null): string {
     return 'Soát bảng thuật ngữ';
   }
   return 'Tác vụ AI';
-}
-
-async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
-  const contentType = response.headers.get('content-type') ?? '';
-  const rawBody = await response.text();
-
-  if (!contentType.toLowerCase().includes('application/json')) {
-    console.error('Server returned non-JSON response', {
-      context,
-      status: response.status,
-      contentType,
-      bodyPreview: rawBody.slice(0, 1000),
-    });
-    throw new Error(`Lỗi máy chủ (${response.status}): nhận phản hồi không phải JSON từ ${context}.`);
-  }
-
-  try {
-    return JSON.parse(rawBody) as T;
-  } catch (error) {
-    console.error('Server returned invalid JSON payload', {
-      context,
-      status: response.status,
-      parseError: error instanceof Error ? error.message : String(error),
-      bodyPreview: rawBody.slice(0, 1000),
-    });
-    throw new Error(`Lỗi máy chủ (${response.status}): nhận phản hồi JSON không hợp lệ từ ${context}.`);
-  }
 }
 
 function WorkspacePageContent() {
@@ -526,23 +498,9 @@ function WorkspacePageContent() {
 
     const loadLockedGlossary = async () => {
       try {
-        const params = new URLSearchParams({
-          pageSize: '200',
-          status: 'accepted',
-        });
-        if (selectedProjectId) {
-          params.set('projectId', selectedProjectId);
-        }
-        const response = await fetch(`/api/glossary?${params.toString()}`, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        const payload = (await response.json()) as GlossaryListResponse;
-        if (!response.ok || !payload.success || !Array.isArray(payload.data)) {
-          throw new Error(payload.error?.message || 'Không tải được bảng thuật ngữ.');
-        }
+        const entries = await workspaceApi.fetchAcceptedGlossary(selectedProjectId, controller.signal);
         if (!cancelled) {
-          setLockedGlossaryCache(payload.data);
+          setLockedGlossaryCache(entries);
         }
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -851,25 +809,18 @@ function WorkspacePageContent() {
       }
 
       try {
-        const response = await fetch(`/api/workspace/focus?${params.toString()}`, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        const payload = (await response.json()) as WorkspaceFocusResponse;
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Không xác định được dòng cần mở trong Không gian dịch.');
-        }
+        const target = await workspaceApi.resolveFocusTarget(params, controller.signal);
         if (cancelled) return;
 
-        setFocusedExternalItem(payload.data.item);
+        setFocusedExternalItem(target.item);
         setSelectedIds([]);
         setAllWorkspaceSelected(false);
-        setSelectedId(payload.data.rowId);
-        setHighlightedExternalRowId(payload.data.rowId);
+        setSelectedId(target.rowId);
+        setHighlightedExternalRowId(target.rowId);
         const focusSourceLabel = getWorkspaceFocusSourceLabel(workspaceFocusRequest.focusSource);
-        setSuccessMessage(`Đã mở ${payload.data.item.instanceId} từ ${focusSourceLabel}.`);
+        setSuccessMessage(`Đã mở ${target.item.instanceId} từ ${focusSourceLabel}.`);
         skipNextFocusScopeResetRef.current = true;
-        router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, payload.data.item), { scroll: false });
+        router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, target.item), { scroll: false });
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!cancelled) {
@@ -923,18 +874,9 @@ function WorkspacePageContent() {
     latestScopeKeyRef.current = scopeKey;
   }, [scopeKey]);
   const refreshApprovedCounts = useCallback(async (): Promise<Record<string, number>> => {
-    const response = await fetch('/api/workspace/approved-counts', { cache: 'no-store' });
-    const payload = await readJsonResponse<{
-      success: boolean;
-      data?: Record<string, number>;
-      error?: { message?: string };
-    }>(response, '/api/workspace/approved-counts');
-    if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Không tải được số chuỗi đã duyệt.'));
-    }
-
-    setApprovedCountsByFile(payload.data);
-    return payload.data;
+    const counts = await workspaceApi.fetchApprovedCounts();
+    setApprovedCountsByFile(counts);
+    return counts;
   }, []);
   const vanillaPackOptions = useMemo<WorkspacePackMultiSelectOption[]>(
     () =>
@@ -1607,25 +1549,11 @@ function WorkspacePageContent() {
     setSyncingWorkspaceFromDictionary(true);
 
     try {
-      const response = await fetch('/api/workspace/sync-from-dictionary', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ fileId: selectedFileId }),
-      });
-      const payload = await readJsonResponse<WorkspaceSyncResponse>(
-        response,
-        '/api/workspace/sync-from-dictionary selected file'
-      );
-
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không đồng bộ được Không gian dịch từ Từ điển.'));
-      }
+      const data = await workspaceApi.syncFromDictionary(selectedFileId);
 
       setLastWorkspaceSyncSummary({
         scopeKey: options?.scopeKey ?? scopeKey,
-        data: payload.data,
+        data,
       });
       if (options?.scopeKey) {
         autoSyncedScopeKeysRef.current.add(options.scopeKey);
@@ -1634,8 +1562,8 @@ function WorkspacePageContent() {
 
       if (options?.manual) {
         setSuccessMessage(
-          payload.data.scopeTotalAfterSync > 0
-            ? `Đã đồng bộ ${formatNumber(payload.data.syncedCount)} dòng bản tiếng Anh. Không gian dịch hiện có ${formatNumber(payload.data.scopeTotalAfterSync)} bản ghi trong phạm vi.`
+          data.scopeTotalAfterSync > 0
+            ? `Đã đồng bộ ${formatNumber(data.syncedCount)} dòng bản tiếng Anh. Không gian dịch hiện có ${formatNumber(data.scopeTotalAfterSync)} bản ghi trong phạm vi.`
             : 'Đồng bộ xong nhưng không có bản ghi nào được đưa vào phạm vi Không gian dịch game gốc hiện tại.'
         );
       }
@@ -2230,37 +2158,24 @@ function WorkspacePageContent() {
     markProcessing(queueableIds.map((id) => `target:${id}`));
 
     try {
-      const response = await fetch('/api/workspace/evaluate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({
-          translationIds: queueableIds,
-          autoApprove: options.autoApprove === true,
-          forceApprove: options.forceApprove === true,
-          rowTimeoutMs: options.rowTimeoutMs,
-          evaluationMode: options.evaluationMode,
-          chunkSize: options.chunkSize,
-          runCircuitKey: options.runCircuitKey,
-        }),
+      const data = await workspaceApi.queueEvaluation({
+        translationIds: queueableIds,
+        autoApprove: options.autoApprove === true,
+        forceApprove: options.forceApprove === true,
+        rowTimeoutMs: options.rowTimeoutMs,
+        evaluationMode: options.evaluationMode,
+        chunkSize: options.chunkSize,
+        runCircuitKey: options.runCircuitKey,
       });
 
-      const payload = await readJsonResponse<WorkspaceEvaluateResponse>(response, '/api/workspace/evaluate');
-      if (!response.ok || !payload.success || !payload.data) {
-        clearProcessing(trackedRowIds);
-        throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được tác vụ chấm điểm AI'));
-      }
-
-      if (payload.data.queuedCount > 0) {
+      if (data.queuedCount > 0) {
         trackTranslationIds(queueableIds);
         setProgressToast({
           visible: true,
-          total: payload.data.queuedCount,
+          total: data.queuedCount,
           completed: 0,
           active: 0,
-          pending: payload.data.queuedCount,
+          pending: data.queuedCount,
           failed: 0,
           trackedIds: queueableIds.map((id) => `target:${id}`),
           hasSeenQueue: false,
@@ -2270,7 +2185,7 @@ function WorkspacePageContent() {
         clearProcessing(trackedRowIds);
       }
 
-      return payload.data;
+      return data;
     } catch (error) {
       clearProcessing(trackedRowIds);
       throw error;
@@ -2281,17 +2196,7 @@ function WorkspacePageContent() {
     setApprovedAuditLoading(true);
     setApprovedAuditError(null);
     try {
-      const response = await fetch('/api/workspace/approved-quality-audit?maxFindings=1000', {
-        cache: 'no-store',
-      });
-      const payload = await readJsonResponse<ApprovedQualityAuditResponse>(
-        response,
-        '/api/workspace/approved-quality-audit'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không tải được kết quả kiểm tra chất lượng dòng đã duyệt'));
-      }
-      setApprovedAudit(payload.data);
+      setApprovedAudit(await workspaceApi.fetchApprovedQualityAudit());
     } catch (error) {
       setApprovedAuditError(error instanceof Error ? error.message : 'Không tải được kết quả kiểm tra chất lượng dòng đã duyệt');
     } finally {
@@ -2347,24 +2252,7 @@ function WorkspacePageContent() {
     markProcessing(queueableIds.map((id) => `target:${id}`));
 
     try {
-      const response = await fetch('/api/workspace/batch-translate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ translationIds: queueableIds }),
-      });
-
-      const payload = await readJsonResponse<WorkspaceBatchTranslateResponse>(
-        response,
-        '/api/workspace/batch-translate'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        clearProcessing(trackedRowIds);
-        throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được tác vụ dịch AI hàng loạt'));
-      }
-
-      const batchData = payload.data;
+      const batchData = await workspaceApi.queueBatchTranslate({ translationIds: queueableIds });
 
       if (batchData.acceptedCount > 0) {
         trackTranslationIds(batchData.acceptedIds);
@@ -3142,45 +3030,15 @@ function WorkspacePageContent() {
   const queueEvaluationFilterScope = async (
     options: { autoApprove?: boolean; forceApprove?: boolean } = {}
   ) => {
-    const response = await fetch('/api/workspace/evaluate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-editor-id': EDITOR_ID,
-      },
-      body: JSON.stringify({
-        selection: buildWorkspaceBulkSelection(),
-        autoApprove: options.autoApprove === true,
-        forceApprove: options.forceApprove === true,
-      }),
+    return workspaceApi.queueEvaluation({
+      selection: buildWorkspaceBulkSelection(),
+      autoApprove: options.autoApprove === true,
+      forceApprove: options.forceApprove === true,
     });
-    const payload = await readJsonResponse<WorkspaceEvaluateResponse>(response, '/api/workspace/evaluate');
-    if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được việc chấm điểm AI hàng loạt'));
-    }
-    return payload.data;
   };
 
-  const queueBatchTranslateFilterScope = async () => {
-    const response = await fetch('/api/workspace/batch-translate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-editor-id': EDITOR_ID,
-      },
-      body: JSON.stringify({
-        selection: buildWorkspaceBulkSelection(),
-      }),
-    });
-    const payload = await readJsonResponse<WorkspaceBatchTranslateResponse>(
-      response,
-      '/api/workspace/batch-translate'
-    );
-    if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được việc dịch AI hàng loạt'));
-    }
-    return payload.data;
-  };
+  const queueBatchTranslateFilterScope = async () =>
+    workspaceApi.queueBatchTranslate({ selection: buildWorkspaceBulkSelection() });
 
   const handleBatchAiTranslate = async () => {
     if (allWorkspaceSelected) {

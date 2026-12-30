@@ -233,7 +233,7 @@ test('each ops script sends the recorded requests and writes the recorded state 
 // Before W6-05c these command lines ran with the unknown flag ignored: `--dryrun` approved for real.
 test('every ops script refuses an unknown flag with exit code 2 before it does anything', async () => {
   const scripts = readdirSync(path.join(ROOT, 'scripts', 'ops'))
-    .filter((name) => name.endsWith('.ts') && name !== 'reevaluate-fallback-scores.ts') // lenient until W6-06c
+    .filter((name) => name.endsWith('.ts'))
     .map((name) => name.slice(0, -3));
   assert.ok(scripts.length >= 17, `${scripts.length} scripts found`);
   for (const script of scripts) {

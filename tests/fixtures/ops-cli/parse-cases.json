@@ -1029,81 +1029,146 @@
       "markNotScored": false
     },
     "cases": {
-      "--base-url": {},
+      "--base-url": {
+        "exitCode": 2
+      },
       "--base-url 7": {
         "baseUrl": "7"
       },
-      "--base-url=7": {},
-      "--base-url=": {},
-      "--chunk-size": {},
+      "--base-url=7": {
+        "baseUrl": "7"
+      },
+      "--base-url=": {
+        "exitCode": 2
+      },
+      "--chunk-size": {
+        "exitCode": 2
+      },
       "--chunk-size 7": {
         "chunkSize": 7
       },
-      "--chunk-size=7": {},
-      "--chunk-size=": {},
+      "--chunk-size=7": {
+        "chunkSize": 7
+      },
+      "--chunk-size=": {
+        "exitCode": 2
+      },
       "--dry-run": {},
-      "--dry-run 7": {},
-      "--dry-run=7": {},
-      "--dry-run=": {},
-      "--interval-ms": {},
+      "--dry-run 7": {
+        "exitCode": 2
+      },
+      "--dry-run=7": {
+        "exitCode": 2
+      },
+      "--dry-run=": {
+        "exitCode": 2
+      },
+      "--interval-ms": {
+        "exitCode": 2
+      },
       "--interval-ms 7": {
         "intervalMs": 1000
       },
-      "--interval-ms=7": {},
-      "--interval-ms=": {},
-      "--limit": {},
+      "--interval-ms=7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=": {
+        "exitCode": 2
+      },
+      "--limit": {
+        "exitCode": 2
+      },
       "--limit 7": {
         "limit": 7
       },
-      "--limit=7": {},
-      "--limit=": {},
+      "--limit=7": {
+        "limit": 7
+      },
+      "--limit=": {
+        "exitCode": 2
+      },
       "--mark-not-scored": {
         "markNotScored": true
       },
       "--mark-not-scored 7": {
-        "markNotScored": true
+        "exitCode": 2
       },
-      "--mark-not-scored=7": {},
-      "--mark-not-scored=": {},
+      "--mark-not-scored=7": {
+        "exitCode": 2
+      },
+      "--mark-not-scored=": {
+        "exitCode": 2
+      },
       "--poll": {
         "poll": true
       },
       "--poll 7": {
-        "poll": true
+        "exitCode": 2
       },
-      "--poll=7": {},
-      "--poll=": {},
+      "--poll=7": {
+        "exitCode": 2
+      },
+      "--poll=": {
+        "exitCode": 2
+      },
       "--queue": {
         "dryRun": false,
         "queue": true
       },
       "--queue 7": {
-        "dryRun": false,
-        "queue": true
+        "exitCode": 2
       },
-      "--queue=7": {},
-      "--queue=": {},
-      "--report": {},
+      "--queue=7": {
+        "exitCode": 2
+      },
+      "--queue=": {
+        "exitCode": 2
+      },
+      "--report": {
+        "exitCode": 2
+      },
       "--report 7": {
         "reportPath": "7"
       },
-      "--report=7": {},
-      "--report=": {},
-      "--row-timeout-ms": {},
+      "--report=7": {
+        "reportPath": "7"
+      },
+      "--report=": {
+        "exitCode": 2
+      },
+      "--row-timeout-ms": {
+        "exitCode": 2
+      },
       "--row-timeout-ms 7": {
         "rowTimeoutMs": 10000
       },
-      "--row-timeout-ms=7": {},
-      "--row-timeout-ms=": {},
-      "--timeout-ms": {},
+      "--row-timeout-ms=7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=": {
+        "exitCode": 2
+      },
+      "--timeout-ms": {
+        "exitCode": 2
+      },
       "--timeout-ms 7": {
         "timeoutMs": 10000
       },
-      "--timeout-ms=7": {},
-      "--timeout-ms=": {},
-      "--bogus 1": {},
-      "--dryrun": {},
-      "--limit=50 --dryrun": {},
+      "--timeout-ms=7": {
+        "timeoutMs": 10000
+      },
+      "--timeout-ms=": {
+        "exitCode": 2
+      },
+      "--bogus 1": {
+        "exitCode": 2
+      },
+      "--dryrun": {
+        "exitCode": 2
+      },
+      "--limit=50 --dryrun": {
+        "exitCode": 2
+      },
       "--queue --dry-run": {
         "queue": true
       },

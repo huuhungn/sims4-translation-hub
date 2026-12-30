@@ -7,6 +7,7 @@ import { translations } from '../../db/schema';
 import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { listOpsJobs, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
+import { parseFlags, readNumber, readValue } from './_lib/cli';
 
 type ReevaluateFallbackArgs = {
   dryRun: boolean;
@@ -59,32 +60,25 @@ type ReevaluateFallbackSummary = {
 
 const TERMINAL_JOB_STATUSES = new Set(['completed', 'failed']);
 
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-function readNumber(args: string[], name: string): number | null {
-  const raw = readValue(args, name);
-  if (raw === null) return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-export function parseReevaluateFallbackArgs(argv = process.argv.slice(2)): ReevaluateFallbackArgs {
-  const queue = argv.includes('--queue');
+export function parseReevaluateFallbackArgs(args = process.argv.slice(2)): ReevaluateFallbackArgs {
+  const argv = parseFlags(
+    args,
+    ['--limit', '--chunk-size', '--row-timeout-ms', '--timeout-ms', '--interval-ms', '--base-url', '--report'],
+    ['--queue', '--dry-run', '--poll', '--mark-not-scored'],
+  );
+  const queue = argv.has('--queue');
   return {
-    dryRun: argv.includes('--dry-run') || !queue,
+    dryRun: argv.has('--dry-run') || !queue,
     queue,
-    poll: argv.includes('--poll'),
+    poll: argv.has('--poll'),
     limit: readNumber(argv, '--limit'),
-    chunkSize: Math.max(1, Math.min(50, Math.floor(readNumber(argv, '--chunk-size') ?? 1))),
-    rowTimeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, Math.floor(readNumber(argv, '--row-timeout-ms') ?? 600_000))),
-    timeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, Math.floor(readNumber(argv, '--timeout-ms') ?? 12 * 60 * 60_000))),
-    intervalMs: Math.max(1000, Math.min(60_000, Math.floor(readNumber(argv, '--interval-ms') ?? 5000))),
+    chunkSize: Math.max(1, Math.min(50, readNumber(argv, '--chunk-size') ?? 1)),
+    rowTimeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, readNumber(argv, '--row-timeout-ms') ?? 600_000)),
+    timeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, readNumber(argv, '--timeout-ms') ?? 12 * 60 * 60_000)),
+    intervalMs: Math.max(1000, Math.min(60_000, readNumber(argv, '--interval-ms') ?? 5000)),
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     reportPath: readValue(argv, '--report'),
-    markNotScored: argv.includes('--mark-not-scored'),
+    markNotScored: argv.has('--mark-not-scored'),
   };
 }
 

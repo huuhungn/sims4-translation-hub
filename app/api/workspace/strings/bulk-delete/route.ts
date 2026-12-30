@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { TRANSLATION_STATUSES } from '@/types';
 import {
   bulkDeleteTranslations,
   bulkDeleteWorkspaceStringsByFilter,
 } from '@/services/workspace.service';
 import { formatErrorResponse } from '@/lib/errors';
 import { resolveRequestActor } from '@/lib/request-actor';
+import { bulkDeleteScopeSchema } from './scope-schema';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -15,18 +15,9 @@ const idDeleteSchema = z.object({
   ids: z.array(z.number().int().positive()).min(1).max(1000),
 });
 
-const scopeDeleteSchema = z.object({
-  scope: z.literal('all'),
-  filters: z
-    .object({
-      fileId: z.string().uuid().optional(),
-      status: z.enum(TRANSLATION_STATUSES).optional(),
-      search: z.string().trim().max(300).optional(),
-    })
-    .optional()
-    .default({}),
-  // Approved and human_edited rows are kept unless this is true; the workspace page never sends it.
-  includeApproved: z.boolean().optional(),
+const scopeDeleteSchema = bulkDeleteScopeSchema.extend({
+  // From POST ./confirmation. Without a valid one the delete answers 409 and removes nothing.
+  confirmationToken: z.string().max(500).optional(),
 });
 
 const bulkDeleteSchema = z.union([idDeleteSchema, scopeDeleteSchema]);
@@ -45,6 +36,7 @@ export async function POST(request: NextRequest) {
           status: body.filters.status,
           search: body.filters.search,
           includeApproved: body.includeApproved,
+          confirmationToken: body.confirmationToken,
         });
 
       return NextResponse.json({

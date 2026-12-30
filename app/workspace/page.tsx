@@ -46,6 +46,7 @@ import { findRowToOpen } from '@/lib/workspace-open-row';
 import { getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
 import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
+import { isProtectedStatus } from '@/domain/translation-status';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
   CandidateScore,
@@ -124,6 +125,7 @@ import {
   type WorkspaceEvaluateResponse,
   type ApprovedQualityAuditResponse,
   type WorkspaceBatchTranslateResponse,
+  type WorkspaceBulkDeleteConfirmationResponse,
   type WorkspaceBulkDeleteResponse,
   type WorkspaceQueueCancelResponse,
   type WorkspaceMemoryDeleteResponse,
@@ -159,6 +161,11 @@ type QueueCompletionTask = {
   jobId: string | null;
 };
 
+type WorkspaceBulkDeleteScope = {
+  scope: 'all';
+  filters: { fileId?: string; status?: WorkspaceFilter; search?: string };
+};
+
 type WorkspaceConfirmDialogState =
   | {
       action: 'delete-suggestion';
@@ -172,6 +179,8 @@ type WorkspaceConfirmDialogState =
       action: 'delete-translation';
       rowId: string;
       translationId: number | null;
+      /** The server refuses to delete a protected row, so the dialog only explains it. */
+      refused: boolean;
       title: string;
       description: string;
       confirmLabel: string;
@@ -186,8 +195,8 @@ type WorkspaceConfirmDialogState =
     }
   | {
       action: 'bulk-delete';
-      deleteEntireScope: boolean;
-      deletableIds: number[];
+      /** What the person confirms: listed rows, or a whole scope with the token the server issued for it. */
+      request: { ids: number[] } | (WorkspaceBulkDeleteScope & { confirmationToken: string });
       title: string;
       description: string;
       confirmLabel: string;
@@ -4177,14 +4186,18 @@ function WorkspacePageContent() {
       return;
     }
 
+    const refused = isProtectedStatus(detail.status);
     setConfirmDialog({
       action: 'delete-translation',
       rowId: selectedId,
       translationId: detail.translationId,
-      title: 'Xóa chuỗi này?',
-      description: `${detail.stringKey || detail.instanceId} và lịch sử phiên bản của nó sẽ bị xóa vĩnh viễn.`,
+      refused,
+      title: refused ? 'Không xóa được chuỗi này' : 'Xóa chuỗi này?',
+      description: refused
+        ? `${detail.stringKey || detail.instanceId} đã duyệt hoặc đã sửa tay nên được giữ lại. Muốn xóa, hãy bỏ duyệt hoặc đổi trạng thái của chuỗi trước.`
+        : `${detail.stringKey || detail.instanceId} và lịch sử phiên bản của nó sẽ bị xóa vĩnh viễn.`,
       confirmLabel: 'Xóa chuỗi',
-      tone: 'danger',
+      tone: refused ? 'warning' : 'danger',
     });
   };
 
@@ -4812,30 +4825,75 @@ function WorkspacePageContent() {
     });
   };
 
+  // A ref, not `bulkDeleting`: that would disable the button that was pressed, and the dialog could not give it the focus back.
+  const countingBulkDeleteRef = useRef(false);
   const handleBulkDelete = async () => {
-    if (selectedCount === 0 || bulkDeleting) return;
+    if (selectedCount === 0 || bulkDeleting || countingBulkDeleteRef.current) return;
 
-    const deleteEntireScope = allWorkspaceSelected;
+    if (allWorkspaceSelected) {
+      const scope: WorkspaceBulkDeleteScope = {
+        scope: 'all',
+        filters: {
+          fileId: selectedFileId ?? undefined,
+          status: statusFilter !== 'all' ? statusFilter : undefined,
+          search: searchQuery.trim() || undefined,
+        },
+      };
+      countingBulkDeleteRef.current = true;
+      setErrorMessage(null);
+      setSuccessMessage(null);
 
-    const deletableIds = deleteEntireScope
-      ? []
-      : selectedRows
-          .filter((row) => row.translationId !== null && !processingIdSet.has(row.id))
-          .map((row) => row.translationId as number);
-    if (!deleteEntireScope && deletableIds.length === 0) {
+      try {
+        const url = '/api/workspace/strings/bulk-delete/confirmation';
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-editor-id': EDITOR_ID },
+          body: JSON.stringify(scope),
+        });
+        const payload = await readJsonResponse<WorkspaceBulkDeleteConfirmationResponse>(response, url);
+        if (!response.ok || !payload.success || !payload.data) {
+          throw new Error(getErrorMessageFromPayload(payload, 'Không đếm được số chuỗi sẽ xóa'));
+        }
+        // The selection was dropped (a new filter, another project) while the server counted.
+        if (!allWorkspaceSelectedRef.current) return;
+
+        const { confirmationToken, deletableCount, skippedProtected } = payload.data;
+        if (deletableCount === 0) {
+          setErrorMessage('Không có chuỗi nào để xóa trong phạm vi này. Chuỗi đã duyệt hoặc đã sửa tay luôn được giữ lại.');
+          return;
+        }
+        setConfirmDialog({
+          action: 'bulk-delete',
+          request: { ...scope, confirmationToken },
+          title: 'Xóa tất cả chuỗi trong phạm vi?',
+          description:
+            `${formatNumber(deletableCount)} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn.` +
+            (skippedProtected > 0 ? ` ${formatNumber(skippedProtected)} chuỗi đã duyệt hoặc đã sửa tay được giữ lại.` : ''),
+          confirmLabel: 'Xóa tất cả trong phạm vi',
+          tone: 'danger',
+        });
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'Không đếm được số chuỗi sẽ xóa');
+      } finally {
+        countingBulkDeleteRef.current = false;
+      }
+      return;
+    }
+
+    const deletableIds = selectedRows
+      .filter((row) => row.translationId !== null && !processingIdSet.has(row.id))
+      .map((row) => row.translationId as number);
+    if (deletableIds.length === 0) {
       setErrorMessage('Các dòng đã chọn đang được xử lý, hiện chưa thể xóa.');
       return;
     }
 
     setConfirmDialog({
       action: 'bulk-delete',
-      deleteEntireScope,
-      deletableIds,
-      title: deleteEntireScope ? 'Xóa tất cả chuỗi trong phạm vi?' : 'Xóa các chuỗi đã chọn?',
-      description: deleteEntireScope
-        ? `${formatNumber(totalItems)} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn, trừ các chuỗi đã duyệt hoặc đã sửa tay (được giữ lại).`
-        : `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn. Nếu trong số đó có chuỗi đã duyệt hoặc đã sửa tay, lệnh xóa bị từ chối và không chuỗi nào bị xóa; hãy bỏ chọn chuỗi đó, hoặc bỏ duyệt hay đổi trạng thái của nó trước.`,
-      confirmLabel: deleteEntireScope ? 'Xóa tất cả trong phạm vi' : 'Xóa các chuỗi đã chọn',
+      request: { ids: deletableIds },
+      title: 'Xóa các chuỗi đã chọn?',
+      description: `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn. Nếu trong số đó có chuỗi đã duyệt hoặc đã sửa tay, lệnh xóa bị từ chối và không chuỗi nào bị xóa; hãy bỏ chọn chuỗi đó, hoặc bỏ duyệt hay đổi trạng thái của nó trước.`,
+      confirmLabel: 'Xóa các chuỗi đã chọn',
       tone: 'danger',
     });
   };
@@ -5142,18 +5200,7 @@ function WorkspacePageContent() {
             'Content-Type': 'application/json',
             'x-editor-id': EDITOR_ID,
           },
-          body: JSON.stringify(
-            confirmDialog.deleteEntireScope
-              ? {
-                  scope: 'all',
-                  filters: {
-                    fileId: selectedFileId ?? undefined,
-                    status: statusFilter !== 'all' ? statusFilter : undefined,
-                    search: searchQuery.trim() || undefined,
-                  },
-                }
-              : { ids: confirmDialog.deletableIds }
-          ),
+          body: JSON.stringify(confirmDialog.request),
         });
 
         const payload = await readJsonResponse<WorkspaceBulkDeleteResponse>(
@@ -5161,10 +5208,14 @@ function WorkspacePageContent() {
           '/api/workspace/strings/bulk-delete'
         );
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Không xóa hàng loạt được các bản dịch'));
+          throw new Error(
+            response.status === 409
+              ? 'Chưa xóa chuỗi nào: xác nhận đã hết hạn hoặc số chuỗi trong phạm vi vừa thay đổi. Hãy đóng hộp thoại rồi bấm xóa lại.'
+              : getErrorMessageFromPayload(payload, 'Không xóa hàng loạt được các bản dịch')
+          );
         }
 
-        if (confirmDialog.deleteEntireScope) {
+        if ('scope' in confirmDialog.request) {
           clearSelection();
           clearEditorState();
           setItems([]);
@@ -6102,6 +6153,7 @@ function WorkspacePageContent() {
             (confirmDialog?.action === 'bulk-delete' && bulkDeleting) ||
             (confirmDialog?.action === 'bulk-ai' && (bulkEvaluating || bulkEvaluateApproving || bulkBatchTranslating))
           )}
+          confirmDisabled={confirmDialog?.action === 'delete-translation' && confirmDialog.refused}
           error={errorMessage}
           tone={confirmDialog?.tone}
           onCancel={() => {

@@ -12,6 +12,11 @@ import { unprotectedStatusSql } from '@/services/translation-status-sql';
 import { archiveLockedTranslations, lockTranslationsForDelete, translationIdIn } from '@/services/translation-archive.service';
 import { recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 import { resolveWorkspaceAssignment } from '@/services/workspace/assignment';
+import {
+  ConfirmationRequiredError,
+  createBulkDeleteConfirmationToken,
+  readBulkDeleteConfirmationToken,
+} from '@/services/workspace/bulk-delete-confirmation';
 import { buildWorkspaceWhereClause } from '@/services/workspace/filters-sql';
 import type { WorkspaceStatusMutationResult } from '@/services/workspace/mutations.service';
 import { getUniquePositiveIds } from '@/services/workspace/row-id';
@@ -126,44 +131,87 @@ export function requireBulkDeleteWhere(where: SQL | undefined): SQL {
   return where;
 }
 
-export async function bulkDeleteWorkspaceStringsByFilter(input: {
+interface BulkDeleteFilterInput {
   editedBy: string;
   fileId?: string;
   status?: TranslationStatus;
   search?: string;
   includeApproved?: boolean;
-}): Promise<{ deletedCount: number; skippedProtected: number }> {
+}
+
+async function resolveBulkDeleteScope(input: BulkDeleteFilterInput) {
+  const resolvedScope = await resolveWorkspaceAssignment({ fileId: input.fileId });
+  const whereExpr = requireBulkDeleteWhere(
+    buildWorkspaceWhereClause({
+      resolvedScope,
+      status: input.status,
+      search: input.search,
+    })
+  );
+  const includeApproved = input.includeApproved === true;
+  return {
+    whereExpr,
+    includeApproved,
+    confirmationScope: {
+      actor: input.editedBy,
+      fileId: resolvedScope.fileId,
+      status: input.status,
+      search: input.search,
+      includeApproved,
+    },
+  };
+}
+
+async function countBulkDeleteScope(executor: Pick<typeof db, 'select'>, whereExpr: SQL, includeApproved: boolean) {
+  const [matched] = await executor
+    .select({
+      total: count(),
+      // The column stays at top level: nested in a helper, drizzle would write it table-qualified in this select.
+      protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ${sql.raw(PROTECTED_STATUS_SQL_LIST)})`,
+    })
+    .from(translations)
+    .where(whereExpr);
+
+  const skippedProtected = includeApproved ? 0 : Number(matched?.protectedTotal ?? 0);
+  return { deletableCount: Number(matched?.total ?? 0) - skippedProtected, skippedProtected };
+}
+
+/** What a scope delete would do now, with the token that lets exactly this delete run. */
+export async function confirmBulkDeleteByFilter(
+  input: BulkDeleteFilterInput
+): Promise<{ confirmationToken: string; deletableCount: number; skippedProtected: number }> {
   try {
-    const resolvedScope = await resolveWorkspaceAssignment({ fileId: input.fileId });
-    const whereExpr = requireBulkDeleteWhere(
-      buildWorkspaceWhereClause({
-        resolvedScope,
-        status: input.status,
-        search: input.search,
-      })
-    );
-    const includeApproved = input.includeApproved === true;
+    const { whereExpr, includeApproved, confirmationScope } = await resolveBulkDeleteScope(input);
+    const counted = await countBulkDeleteScope(db, whereExpr, includeApproved);
+    return { ...counted, confirmationToken: createBulkDeleteConfirmationToken(confirmationScope, counted.deletableCount) };
+  } catch (error) {
+    throw new DatabaseError('Failed to count the workspace strings to delete', error);
+  }
+}
+
+export async function bulkDeleteWorkspaceStringsByFilter(
+  input: BulkDeleteFilterInput & { confirmationToken?: string }
+): Promise<{ deletedCount: number; skippedProtected: number }> {
+  try {
+    const { whereExpr, includeApproved, confirmationScope } = await resolveBulkDeleteScope(input);
+    const confirmedCount = readBulkDeleteConfirmationToken(confirmationScope, input.confirmationToken);
     const deleteWhere = includeApproved
       ? whereExpr
       : requireBulkDeleteWhere(and(whereExpr, unprotectedStatusSql(translations.status)));
 
     const result = await db.transaction(async (tx) => {
-      const [matched] = await tx
-        .select({
-          total: count(),
-          // The column stays at top level: nested in a helper, drizzle would write it table-qualified in this select.
-          protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ${sql.raw(PROTECTED_STATUS_SQL_LIST)})`,
-        })
-        .from(translations)
-        .where(whereExpr);
-
-      const skippedProtected = includeApproved ? 0 : Number(matched?.protectedTotal ?? 0);
-      if (Number(matched?.total ?? 0) - skippedProtected === 0) {
+      const { deletableCount, skippedProtected } = await countBulkDeleteScope(tx, whereExpr, includeApproved);
+      if (deletableCount === 0) {
         return { deletedIds: [], deletedCount: 0, skippedProtected };
       }
 
       // Count what is locked and deleted: rows can change status between the count above and the lock.
       const deletedIds = await lockTranslationsForDelete(tx, deleteWhere);
+      if (deletedIds.length !== confirmedCount) {
+        throw new ConfirmationRequiredError(
+          `The confirmed delete was for ${confirmedCount} strings, but the scope now has ${deletedIds.length}.`
+        );
+      }
       await archiveLockedTranslations(tx, deletedIds, input.editedBy);
       await tx.delete(translations).where(translationIdIn(deletedIds));
       const deleteCount = deletedIds.length;
@@ -191,6 +239,7 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
     await scheduleSemanticRemovalBatch(result.deletedIds);
     return { deletedCount: result.deletedCount, skippedProtected: result.skippedProtected };
   } catch (error) {
+    if (error instanceof ConfirmationRequiredError) throw error;
     throw new DatabaseError('Failed to bulk delete workspace strings by filter', error);
   }
 }

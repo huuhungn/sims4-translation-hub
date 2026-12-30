@@ -1510,13 +1510,46 @@
     },
     "POST /api/workspace/strings/bulk-delete by filter": {
       "answers": {
-        "status": 200,
-        "body": {
-          "success": true,
-          "data": {
-            "deletedIds": [],
-            "deletedCount": 2,
-            "skippedProtected": 2
+        "no token": {
+          "status": 409,
+          "body": {
+            "success": false,
+            "error": {
+              "code": "CONFIRMATION_REQUIRED",
+              "message": "Deleting a whole scope needs a confirmation token. Request a new token from /api/workspace/strings/bulk-delete/confirmation and send it as confirmationToken."
+            }
+          }
+        },
+        "confirmation": {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "deletableCount": 2,
+              "skippedProtected": 2,
+              "confirmationToken": "<expiry>.2.<signature>"
+            }
+          }
+        },
+        "token of another scope": {
+          "status": 409,
+          "body": {
+            "success": false,
+            "error": {
+              "code": "CONFIRMATION_REQUIRED",
+              "message": "The confirmation token does not match this delete. Request a new token from /api/workspace/strings/bulk-delete/confirmation and send it as confirmationToken."
+            }
+          }
+        },
+        "confirmed": {
+          "status": 200,
+          "body": {
+            "success": true,
+            "data": {
+              "deletedIds": [],
+              "deletedCount": 2,
+              "skippedProtected": 2
+            }
           }
         }
       },

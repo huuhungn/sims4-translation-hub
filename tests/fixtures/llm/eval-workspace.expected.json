@@ -190,7 +190,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       }
     ],
     "aborted": []
@@ -386,7 +386,7 @@
           "temperature": 0.1,
           "num_predict": 6896
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       }
     ],
     "aborted": []
@@ -582,7 +582,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       },
       {
         "model": "replay-eval:test",
@@ -591,9 +591,9 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+        "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }
     ],
     "aborted": []
@@ -789,7 +789,7 @@
           "temperature": 0.1,
           "num_predict": 6896
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       },
       {
         "model": "replay-eval:test",
@@ -798,9 +798,9 @@
         "think": true,
         "options": {
           "temperature": 0.1,
-          "num_predict": 4996
+          "num_predict": 5896
         },
-        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+        "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }
     ],
     "aborted": []
@@ -996,7 +996,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       }
     ],
     "aborted": []
@@ -1192,7 +1192,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       }
     ],
     "aborted": []
@@ -1382,7 +1382,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       },
       {
         "model": "replay-eval:test",
@@ -1391,9 +1391,9 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "5c4a9136c878e5f1d97081c7a976a40e2a6d26ee83982e03ed86b12c2101463f"
+        "promptSha256": "6f0f6a506d9ef95bcef70bdcd4b3827a92c21cc80ba649e7645d19de21d5b6e9"
       },
       {
         "model": "replay-eval:test",
@@ -1402,9 +1402,9 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "61a17fa5415ac1f37f4ab1776cb3767a6cbd047e1d67775de860c6ba811176a9"
+        "promptSha256": "1330893186d11108c6b3304bd937c368bded79481f79bc7c2291618845153c5c"
       },
       {
         "model": "replay-eval:test",
@@ -1413,9 +1413,440 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+        "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
+      }
+    ],
+    "aborted": []
+  },
+  "mqm_critical": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 10,
+            "scoreStatus": "scored",
+            "scorePercent": 98,
+            "absoluteScore": 98,
+            "relativeRank": 1,
+            "qualityVerdict": "excellent",
+            "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 100,
+              "contextFit": 98
+            },
+            "riskFlags": [
+              "mqm_critical"
+            ],
+            "mqmErrors": [
+              {
+                "category": "accuracy",
+                "severity": "critical",
+                "span": "Tương Ớt"
+              },
+              {
+                "category": "style",
+                "severity": "minor"
+              }
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "sourceHash": "da6333d27dde7f81dc1d99d919de3f71ff7717cf538efcc13989e41e1b18de3d",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 9,
+            "scoreStatus": "scored",
+            "scorePercent": 90,
+            "absoluteScore": 90,
+            "relativeRank": 2,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 100,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "mqmErrors": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "sourceHash": "da6333d27dde7f81dc1d99d919de3f71ff7717cf538efcc13989e41e1b18de3d",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 3,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "sourceHash": "da6333d27dde7f81dc1d99d919de3f71ff7717cf538efcc13989e41e1b18de3d",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 2800
+        },
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
+      }
+    ],
+    "aborted": []
+  },
+  "mqm_malformed_entry": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 10,
+            "scoreStatus": "scored",
+            "scorePercent": 98,
+            "absoluteScore": 98,
+            "relativeRank": 1,
+            "qualityVerdict": "excellent",
+            "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 100,
+              "contextFit": 98
+            },
+            "riskFlags": [
+              "mqm_critical"
+            ],
+            "mqmErrors": [
+              {
+                "category": "terminology",
+                "severity": "unknown"
+              },
+              {
+                "category": "other",
+                "severity": "unknown"
+              },
+              {
+                "category": "terminology",
+                "severity": "major",
+                "span": "Ớt"
+              }
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "sourceHash": "da6333d27dde7f81dc1d99d919de3f71ff7717cf538efcc13989e41e1b18de3d",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 9,
+            "scoreStatus": "scored",
+            "scorePercent": 90,
+            "absoluteScore": 90,
+            "relativeRank": 2,
+            "qualityVerdict": "excellent",
+            "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 100,
+              "contextFit": 90
+            },
+            "riskFlags": [
+              "mqm_critical"
+            ],
+            "mqmErrors": [
+              {
+                "category": "other",
+                "severity": "unknown"
+              }
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "sourceHash": "da6333d27dde7f81dc1d99d919de3f71ff7717cf538efcc13989e41e1b18de3d",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 3,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "sourceHash": "da6333d27dde7f81dc1d99d919de3f71ff7717cf538efcc13989e41e1b18de3d",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 2800
+        },
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       }
     ],
     "aborted": []
@@ -1605,7 +2036,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       },
       {
         "model": "replay-eval:test",
@@ -1614,9 +2045,9 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "5c4a9136c878e5f1d97081c7a976a40e2a6d26ee83982e03ed86b12c2101463f"
+        "promptSha256": "6f0f6a506d9ef95bcef70bdcd4b3827a92c21cc80ba649e7645d19de21d5b6e9"
       },
       {
         "model": "replay-eval:test",
@@ -1625,9 +2056,9 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "61a17fa5415ac1f37f4ab1776cb3767a6cbd047e1d67775de860c6ba811176a9"
+        "promptSha256": "1330893186d11108c6b3304bd937c368bded79481f79bc7c2291618845153c5c"
       },
       {
         "model": "replay-eval:test",
@@ -1636,9 +2067,9 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
-        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+        "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }
     ],
     "aborted": [
@@ -1836,7 +2267,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+        "promptSha256": "f9b860d341d9ae4674796f5f6b3faa7fd0b23d55b5932b9df26da09a1f3e5ec8"
       }
     ],
     "aborted": []
@@ -2029,7 +2460,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "ade3fea7949243b9042bded2e5315b4aaa694da4035774e77f63107cf3f8fcfb"
+        "promptSha256": "637b01655597214a0dbf70504055897a71fb976c983e1d47fac08daccc58bb53"
       }
     ],
     "aborted": []
@@ -2222,7 +2653,7 @@
           "temperature": 0.1,
           "num_predict": 2800
         },
-        "promptSha256": "ade3fea7949243b9042bded2e5315b4aaa694da4035774e77f63107cf3f8fcfb"
+        "promptSha256": "637b01655597214a0dbf70504055897a71fb976c983e1d47fac08daccc58bb53"
       }
     ],
     "aborted": []

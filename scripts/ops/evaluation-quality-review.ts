@@ -36,6 +36,7 @@ const HARD_BLOCKER_FLAGS = new Set([
   'empty_translation',
   'literal_mistranslation',
   'grounding_hallucination',
+  'mqm_critical',
 ]);
 
 function readNumber<Name extends string>(flags: Flags<Name>, name: NoInfer<Name>, fallback: number): number {
@@ -115,14 +116,21 @@ function collectWarnings(scores: CandidateScore[]): {
   };
 }
 
-function recommendNextAction(input: {
+export function recommendNextAction(input: {
   best: CandidateScore | null;
+  scores: CandidateScore[];
   hardBlockers: string[];
   operationalWarnings: string[];
   groundingWarnings: string[];
 }): string {
   if (!input.best) return 'Deep Evaluate or generate a new AI suggestion; no scored candidate is available.';
-  if (input.hardBlockers.some((flag) => flag !== 'grounding_hallucination')) return 'Fix candidate first, then evaluate again.';
+  // Without a `critical` entry the flag only says that the judge's error list could not be read.
+  const errorsUnreadable = input.hardBlockers.includes('mqm_critical')
+    && !input.scores.some((score) => score.mqmErrors?.some((error) => error.severity === 'critical'));
+  if (input.hardBlockers.some((flag) => flag !== 'grounding_hallucination' && !(flag === 'mqm_critical' && errorsUnreadable))) {
+    return 'Fix candidate first, then evaluate again.';
+  }
+  if (errorsUnreadable) return 'Run Deep Evaluate; the error list of the last evaluation could not be read.';
   if (input.groundingWarnings.length > 0 || input.hardBlockers.includes('grounding_hallucination')) {
     return 'Run Deep Evaluate and inspect candidate grounding before approval.';
   }
@@ -193,6 +201,7 @@ function buildReport(args: QualityReviewArgs, rows: QualityReviewRow[]): string 
       ...warnings,
       nextAction: recommendNextAction({
         best,
+        scores,
         hardBlockers: warnings.hardBlockers,
         operationalWarnings: warnings.operationalWarnings,
         groundingWarnings: warnings.groundingWarnings,

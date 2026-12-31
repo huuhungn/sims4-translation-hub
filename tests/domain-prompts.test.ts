@@ -94,6 +94,17 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         },
       },
       {
+        name: 'error list',
+        text: `{"winningCandidateIndex":0,"bestScore":90,"candidateScores":[{"text":"a","score":90,"rubric":${R},"reasoning":"r","errors":[{"category":"style","severity":"minor","span":"a"}]}]}`,
+        expected: {
+          winningCandidateIndex: 0,
+          bestScore: 90,
+          candidateScores: [
+            { text: 'a', score: 90, rubric: RUBRIC, reasoning: 'r', errors: [{ category: 'style', severity: 'minor', span: 'a' }] },
+          ],
+        },
+      },
+      {
         name: 'non-integer index',
         text: `{"winningCandidateIndex":0.5,"bestScore":90,"candidateScores":[{"text":"a","score":90,"rubric":${R},"reasoning":"r"}]}`,
         issues: [
@@ -134,6 +145,19 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         text: `\`\`\`\n{"optionScores":{"opt_2":{"score":70,"rubric":${R},"reasoning":"r"}}}\n\`\`\``,
         expected: { optionScores: [{ optionKey: 'opt_2', score: 70, rubric: RUBRIC, reasoning: 'r' }] },
       },
+      {
+        name: 'record form, error values that cannot be read become other and unknown, blocking entries first',
+        text: `{"optionScores":{"opt_2":{"score":70,"rubric":${R},"reasoning":"r","errors":[{"category":"Accuracy","severity":"MAJOR","span":null},{"category":"accuracy","severity":"blocker"},"x"]}}}`,
+        expected: {
+          optionScores: [
+            { optionKey: 'opt_2', score: 70, rubric: RUBRIC, reasoning: 'r', errors: [
+              { category: 'accuracy', severity: 'unknown' },
+              { category: 'other', severity: 'unknown' },
+              { category: 'accuracy', severity: 'major' },
+            ] },
+          ],
+        },
+      },
       { name: 'empty array', text: '{"optionScores":[]}', issues: [tooSmall('array', ['optionScores'], EMPTY_ARRAY)] },
     ],
   },
@@ -145,6 +169,11 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         name: 'unknown keys are stripped, whitespace and newlines between tokens',
         text: `  \n{\n  "score": 88,\n  "rubric": ${R},\n  "reasoning": "r",\n  "extra": true\n}\n  `,
         expected: { score: 88, rubric: RUBRIC, reasoning: 'r' },
+      },
+      {
+        name: 'empty error list',
+        text: `{"score":88,"rubric":${R},"reasoning":"r","errors":[]}`,
+        expected: { score: 88, rubric: RUBRIC, reasoning: 'r', errors: [] },
       },
       {
         name: 'bad verdict',

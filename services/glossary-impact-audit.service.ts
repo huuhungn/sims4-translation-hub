@@ -107,6 +107,7 @@ const HARD_BLOCKER_FLAGS = new Set([
   'empty_translation',
   'literal_mistranslation',
   'grounding_hallucination',
+  'mqm_critical',
 ]);
 
 const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [

@@ -36,6 +36,7 @@ type BaseSuggestionRow = Omit<
   | 'isRecommended'
   | 'rubric'
   | 'riskFlags'
+  | 'mqmErrors'
   | 'groundingWarnings'
   | 'languageStatus'
   | 'formatStatus'
@@ -92,6 +93,7 @@ export type BaseWorkspaceOptionRow = Omit<
   | 'isRecommended'
   | 'rubric'
   | 'riskFlags'
+  | 'mqmErrors'
   | 'groundingWarnings'
   | 'languageStatus'
   | 'formatStatus'
@@ -162,6 +164,7 @@ type WorkspaceOptionScoreFields = Pick<
   | 'isRecommended'
   | 'rubric'
   | 'riskFlags'
+  | 'mqmErrors'
   | 'groundingWarnings'
   | 'languageStatus'
   | 'formatStatus'
@@ -297,6 +300,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     isRecommended: isNotScored ? false : matchedScore?.autoApproveEligible ?? legacyRecommended,
     rubric: matchedScore?.rubric ?? null,
     riskFlags: matchedScore?.riskFlags ?? [],
+    mqmErrors: matchedScore?.mqmErrors,
     groundingWarnings: matchedScore?.groundingWarnings ?? [],
     languageStatus: matchedScore?.languageStatus,
     formatStatus: matchedScore?.formatStatus,

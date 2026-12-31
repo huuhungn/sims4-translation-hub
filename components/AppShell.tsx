@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { MotionConfig } from 'framer-motion';
-import { Languages, Menu } from 'lucide-react';
+import { Languages, Menu, Search } from 'lucide-react';
+import { CommandPalette } from '@/components/CommandPalette';
 import { Sidebar } from '@/components/Sidebar';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -19,6 +20,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = pathname === '/login' || pathname?.startsWith('/login/');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [navPathname, setNavPathname] = useState(pathname);
   // Any route change closes the drawer, including logout and the back gesture, not only nav clicks.
   if (pathname !== navPathname) {
@@ -50,6 +52,18 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     };
   }, [mobileNavOpen]);
 
+  useEffect(() => {
+    if (isAuthPage) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      // Another open dialog may hold typed text: leave it alone.
+      if (!document.querySelector('dialog[open]')) setPaletteOpen(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isAuthPage]);
+
   if (isAuthPage) {
     return <main className="relative isolate min-h-screen w-full flex-1 overflow-y-auto">{children}</main>;
   }
@@ -62,7 +76,15 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       >
         Chuyển tới nội dung chính
       </a>
-      <Sidebar mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
+      <Sidebar
+        mobileOpen={mobileNavOpen}
+        onMobileClose={() => setMobileNavOpen(false)}
+        onOpenPalette={() => {
+          setMobileNavOpen(false);
+          setPaletteOpen(true);
+        }}
+      />
+      {paletteOpen ? <CommandPalette onClose={() => setPaletteOpen(false)} /> : null}
       {mobileNavOpen ? (
         <button
           type="button"
@@ -88,6 +110,14 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
             <Languages className="h-4 w-4 text-white" />
           </div>
           <span className="text-sm font-bold uppercase tracking-widest">Sims 4 Hub</span>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Tìm nhanh"
+            className="-mr-2 ml-auto inline-flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70"
+          >
+            <Search className="h-5 w-5" />
+          </button>
         </header>
         <main
           id="main-content"

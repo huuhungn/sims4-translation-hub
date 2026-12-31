@@ -4,26 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import type { MouseEvent } from 'react';
-import {
-  Database,
-  LayoutDashboard,
-  CheckSquare,
-  BotMessageSquare,
-  Languages,
-  UploadCloud,
-  FolderKanban,
-  BrainCircuit,
-  PackageOpen,
-  ArrowRightLeft,
-  BookOpenText,
-  ListChecks,
-  ChevronLeft,
-  ChevronRight,
-  ServerCog,
-  LogOut,
-  ShieldCheck,
-} from 'lucide-react';
+import { Languages, ChevronLeft, ChevronRight, LogOut, ShieldCheck, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { navItems } from '@/components/nav-items';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 // Same breakpoint as Tailwind's md (48rem), so it tracks the user's font size like the CSS does.
@@ -34,7 +17,15 @@ const subscribeMobile = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
-export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: boolean; onMobileClose?: () => void }) {
+export function Sidebar({
+  mobileOpen = false,
+  onMobileClose,
+  onOpenPalette,
+}: {
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
+  onOpenPalette: () => void;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -52,22 +43,6 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
       router.replace('/workspace');
     }
   };
-
-  const navItems = [
-    { name: 'Tổng quan', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Không gian dịch', href: '/workspace', icon: CheckSquare },
-    { name: 'Tác vụ AI', href: '/ai-tasks', icon: ListChecks },
-    { name: 'Dự án', href: '/projects', icon: FolderKanban },
-    { name: 'Từ điển', href: '/dictionary', icon: Database },
-    { name: 'Pack', href: '/packs', icon: PackageOpen },
-    { name: 'Bộ nhớ', href: '/memory', icon: BrainCircuit },
-    { name: 'Bảng thuật ngữ', href: '/glossary', icon: Languages },
-    { name: 'Tải lên CSV', href: '/upload', icon: UploadCloud },
-    { name: 'Chuyển đổi', href: '/converter', icon: ArrowRightLeft },
-    { name: 'Cài đặt prompt', href: '/prompts', icon: BotMessageSquare },
-    { name: 'Kho tri thức', href: '/knowledge-base', icon: ServerCog },
-    { name: 'Tài liệu', href: '/docs', icon: BookOpenText },
-  ];
 
   return (
     <aside
@@ -99,6 +74,28 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
             Sims 4 Hub
           </p>
         </div>
+      </div>
+
+      <div className="px-3 pt-4">
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          title={collapsed ? 'Tìm nhanh (Ctrl K)' : undefined}
+          aria-label="Tìm nhanh"
+          aria-keyshortcuts="Control+K Meta+K"
+          className={cn(
+            'flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-white/15 bg-white/8 px-3 text-sm transition-colors hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
+            collapsed && 'justify-center'
+          )}
+        >
+          <Search aria-hidden className="h-4 w-4 shrink-0" />
+          {collapsed ? null : (
+            <>
+              <span>Tìm nhanh</span>
+              <kbd className="ml-auto rounded border border-white/20 px-1.5 py-0.5 font-sans text-xs">Ctrl K</kbd>
+            </>
+          )}
+        </button>
       </div>
 
       <nav aria-label="Điều hướng chính" className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">

@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { TranslationReviewAudit } from '@/lib/translation-review-audit';
-import { applyTranslationLintFixes, DISMISSABLE_LINT_CODES } from '@/lib/translation-lint';
+import { applyTranslationLintFixes, DISMISSABLE_LINT_CODES, LINT_CODE_LABELS } from '@/lib/translation-lint';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import {
   getSuggestionScorePercent,
@@ -112,7 +112,9 @@ export function renderReviewAuditPanel(
           <ul className="mt-1 space-y-1">
             {audit.lint.map((issue) => (
               <li key={issue.code} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1">{issue.message}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-bold">{LINT_CODE_LABELS[issue.code]}:</span> {issue.message}
+                </span>
                 {lintFix && issue.fixed !== undefined ? (
                   <button
                     type="button"
@@ -148,7 +150,9 @@ export function renderReviewAuditPanel(
           <ul className="mt-1 space-y-1">
             {audit.lintDismissed.map((issue) => (
               <li key={issue.code} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1">{issue.message}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-bold">{LINT_CODE_LABELS[issue.code]}:</span> {issue.message}
+                </span>
                 <button
                   type="button"
                   disabled={lintDismiss.disabled}

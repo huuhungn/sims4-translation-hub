@@ -31,6 +31,36 @@ export type TranslationLintCode =
   | 'bracket_balance'
   | StandardsLintCode;
 
+/** Short Vietnamese name of each code, shown before the English message in the review audit panel. */
+export const LINT_CODE_LABELS: Readonly<Record<TranslationLintCode, string>> = {
+  not_nfc: 'Chưa chuẩn Unicode NFC',
+  lookalike_characters: 'Ký tự giống chữ Đ/đ',
+  invisible_characters: 'Ký tự ẩn',
+  double_space: 'Thừa dấu cách',
+  edge_whitespace: 'Lệch dấu cách đầu hoặc cuối',
+  space_before_punctuation: 'Dấu cách trước dấu câu',
+  end_punctuation: 'Lệch dấu câu cuối',
+  first_letter_case: 'Lệch hoa thường chữ đầu',
+  number_mismatch: 'Lệch số',
+  repeated_word: 'Lặp từ',
+  malformed_vi_syllable: 'Có thể sai chính tả',
+  tone_mark_placement: 'Vị trí dấu thanh',
+  english_branch: 'Nhánh còn tiếng Anh',
+  untranslated_english: 'Còn đoạn tiếng Anh',
+  encoding_damage: 'Hỏng mã ký tự',
+  syntax_mismatch: 'Lệch thẻ hoặc biến',
+  stray_angle_bracket: 'Dấu < nằm ngoài thẻ',
+  escaped_quote: 'Dấu \\ trước dấu nháy',
+  typographic_dash: 'Dấu gạch dài',
+  english_token_modifier: 'Biến còn đuôi tiếng Anh',
+  translator_credit: 'Tên người dịch hoặc trang web',
+  length_ratio: 'Lệch độ dài',
+  bracket_balance: 'Lệch dấu ngoặc',
+  english_term_left: 'Thuật ngữ còn tiếng Anh',
+  forbidden_term: 'Cách viết đã thay',
+  proper_name_translated: 'Tên riêng cần giữ nguyên',
+};
+
 export type TranslationLintIssue = {
   code: TranslationLintCode;
   message: string;

@@ -4001,6 +4001,12 @@ files, as the header of `lib/community-tm-import.ts` does.
 - Acceptance: both codes show a Vietnamese label and help text like the other codes, or the wave is skipped with the
   evidence above. Lint behaviour does not change.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-31, at `c1de10f`): the skip in step 1 and the help line in step 2 no longer apply. The
+  orchestrator decision of 2026-12-24 in #98 (comment 8020519967) replaces them: every code in `TranslationLintCode`
+  gets one short Vietnamese label from a single map next to the lint codes, shown beside the unchanged English message.
+  Evidence: no lint code had a UI label at `c1de10f`; `components/workspace/review-audit.tsx` printed `issue.message`
+  only. The map is `LINT_CODE_LABELS` in `lib/translation-lint.ts`, so that file joins the `Files` line. Its `Record`
+  type makes a code without a label a compile error, and `tests/lint-code-labels.test.ts` covers the panel.
 
 ### W11-05a MQM-style error list from the judge, for newly scored rows only
 - Type: behavior-change; Size: ~350 plus fixtures; Deps: W10-01; Parallel: no with W11-02 (`services/evaluation.service.ts`)

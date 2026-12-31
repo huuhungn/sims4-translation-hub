@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -23,8 +23,6 @@ process.env.AUTO_APPROVE_MIN_SCORE_PERCENT ??= '95';
 const ROOT = path.join(__dirname, '..', '..');
 const TSX_CLI = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const SCRIPT = path.join(ROOT, 'scripts', 'ops', 'demote-below-threshold.ts');
-// The script merges in W11-06b, after this file (scripts/check-untouched-writers.mjs); that PR removes the skip.
-const skip = existsSync(SCRIPT) ? false : 'scripts/ops/demote-below-threshold.ts arrives in W11-06b';
 const DIR = realpathSync.native(mkdtempSync(path.join(tmpdir(), 's4hub-demote-')));
 after(() => rmSync(DIR, { recursive: true, force: true }));
 
@@ -131,7 +129,7 @@ test('a strict auto-approval and an approve-best run differ only in the finalize
   assert.deepEqual(await marks(await seedAutoApproved(96, true)), { ...same, finalized: ['system', 'translations', true, 'explicit_best'] });
 });
 
-test('a dry run is the default: it reports the row below the threshold and writes nothing', { skip }, async () => {
+test('a dry run is the default: it reports the row below the threshold and writes nothing', async () => {
   const ids = await seedAll();
   const before = await protectedTables();
   for (const flags of [[], ['--dry-run']]) {
@@ -147,7 +145,7 @@ test('a dry run is the default: it reports the row below the threshold and write
   assert.deepEqual(await recordQueuedJobs(), []);
 });
 
-test('--apply demotes only the selected row, keeps its text and records why; a second run changes nothing', { skip }, async () => {
+test('--apply demotes only the selected row, keeps its text and records why; a second run changes nothing', async () => {
   const ids = await seedAll();
   const before = await protectedTables();
   const backup = writeBackup('Sims4Hub_BeforeDemotion_2026-12-31_v1.dump');
@@ -191,7 +189,7 @@ test('--apply demotes only the selected row, keeps its text and records why; a s
   assert.deepEqual(await protectedTables(), now);
 });
 
-test('--apply leaves a row alone that gets a new score between the read and the write', { skip }, async () => {
+test('--apply leaves a row alone that gets a new score between the read and the write', async () => {
   const id = await seedAutoApproved(96);
   const argv = ['--min-score', '97', '--apply', '--actor', 'owner', '--backup', writeBackup('Sims4Hub_Race_2026-12-31_v1.dump')];
   let child: ReturnType<typeof run> | undefined;
@@ -214,7 +212,7 @@ test('--apply leaves a row alone that gets a new score between the read and the 
   assert.deepEqual([row.status, row.version], ['approved', 2]);
 });
 
-test('--apply refuses to start without an actor and a verified dump of the last hour, and a run needs --min-score', { skip }, async () => {
+test('--apply refuses to start without an actor and a verified dump of the last hour, and a run needs --min-score', async () => {
   await seedAutoApproved(96);
   const before = await protectedTables();
   const good = writeBackup('Sims4Hub_Good_2026-12-31_v1.dump');

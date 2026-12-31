@@ -1,6 +1,13 @@
 {
 "writers": [
   {
+    "file": "scripts/ops/demote-below-threshold.ts",
+    "symbol": "demoteAutoApprovedRow",
+    "tables": ["translationVersions", "translations"],
+    "reason": "Manual ops script (W11-06): moves strictly auto-approved rows whose score is below a raised threshold from approved to needs_review, never their text, and only with --apply and a dump less than one hour old.",
+    "characterizedBy": "tests/db/demote-below-threshold.db.test.ts"
+  },
+  {
     "file": "scripts/ops/reevaluate-fallback-scores.ts",
     "symbol": "markLegacyFallbackScoresNotScored",
     "tables": ["translations"],
@@ -139,6 +146,9 @@
   { "file": "app/api/workspace/suggestions/[id]/route.ts", "symbol": "PATCH", "calls": ["updateTranslationSuggestion"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "scripts/etl/load-locale-strings.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
   { "file": "scripts/etl/load-locale-strings.ts", "symbol": "main", "calls": ["ingestSourceDictionaryPayload"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
+  { "file": "scripts/ops/demote-below-threshold.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": "tests/db/demote-below-threshold.db.test.ts" },
+  { "file": "scripts/ops/demote-below-threshold.ts", "symbol": "applyDemotion", "calls": ["demoteAutoApprovedRow"], "characterizedBy": "tests/db/demote-below-threshold.db.test.ts" },
+  { "file": "scripts/ops/demote-below-threshold.ts", "symbol": "main", "calls": ["applyDemotion"], "characterizedBy": "tests/db/demote-below-threshold.db.test.ts" },
   { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "<module>", "calls": ["main"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
   { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "main", "calls": ["runReevaluateFallbackScores"], "characterizedBy": "tests/db/script-writers.db.test.ts" },
   { "file": "scripts/ops/reevaluate-fallback-scores.ts", "symbol": "runReevaluateFallbackScores", "calls": ["markLegacyFallbackScoresNotScored"], "characterizedBy": "tests/db/script-writers.db.test.ts" },

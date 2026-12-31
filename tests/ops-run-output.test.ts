@@ -27,10 +27,11 @@ type Run = { script: string; argv: string[]; then?: string[]; password?: string;
 // `then`: a second run in the same folder, which resumes from the state file the first one wrote.
 // `columns`: columns only this script selects, added to the two fake rows.
 const RUNS: Record<string, Run> = {
-  'approve-current-eligible-run': { script: 'approve-current-eligible-run', argv: ['--limit', '5'] },
+  'approve-current-eligible-run': { script: 'approve-current-eligible-run', argv: ['--limit', '5', '--apply'] },
+  'approve-current-eligible-run, no --apply': { script: 'approve-current-eligible-run', argv: ['--limit', '5'] },
   'approve-current-eligible-run, password and report paths': {
     script: 'approve-current-eligible-run',
-    argv: ['--report', 'out/a.md', '--json-report', 'other/a.json', '--start-after-id', '7.9'],
+    argv: ['--report', 'out/a.md', '--json-report', 'other/a.json', '--start-after-id', '7.9', '--apply'],
     password: 'not-a-real-password',
   },
   // The audit's F1 command line, spelled right: `--limit=5` used to be ignored, so the default of 500 applied.
@@ -38,7 +39,8 @@ const RUNS: Record<string, Run> = {
     script: 'approve-current-eligible-run',
     argv: ['--limit=5', '--dry-run', '--skip-queue-check', '--base-url=http://hub.test/'],
   },
-  'approved-memory-propagation-run': { script: 'approved-memory-propagation-run', argv: ['--apply-source-memory'] },
+  'approved-memory-propagation-run': { script: 'approved-memory-propagation-run', argv: ['--apply-source-memory', '--apply'] },
+  'approved-memory-propagation-run, no --apply': { script: 'approved-memory-propagation-run', argv: ['--apply-source-memory'] },
   'approved-quality-sweep': { script: 'approved-quality-sweep', argv: ['--limit', '5'] },
   'approved-warning-review': { script: 'approved-warning-review', argv: ['--report', 'out/warnings.md'] },
   'evaluation-quality-review': { script: 'evaluation-quality-review', argv: ['--ids', '101,x,-3,102'] },

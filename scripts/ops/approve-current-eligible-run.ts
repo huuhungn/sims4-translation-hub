@@ -66,13 +66,14 @@ function parseArgs(args = process.argv.slice(2)): RunArgs {
   const argv = parseFlags(
     args,
     ['--base-url', '--limit', '--start-after-id', '--report', '--json-report'],
-    ['--dry-run', '--skip-queue-check'],
+    ['--apply', '--dry-run', '--skip-queue-check'],
   );
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     limit: Math.max(1, Math.min(5000, readNumber(argv, '--limit') ?? 500)),
     startAfterId: readNumber(argv, '--start-after-id'),
-    dryRun: argv.has('--dry-run'),
+    // Writes only when asked: without --apply the run is a dry run.
+    dryRun: !argv.has('--apply') || argv.has('--dry-run'),
     skipQueueCheck: argv.has('--skip-queue-check'),
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),

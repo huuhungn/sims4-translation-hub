@@ -1,7 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 // Layer boundaries: dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md.
 // tests/architecture/boundary-allowlist.json maps each file that breaks a rule today to its number of violations. Those
@@ -19,7 +19,7 @@ const inside = (...paths) => `^(?:@/|${RELATIVE_UP})(?:${paths.join("|")})(?:/|$
 // lib modules that need Node, the environment, the DB, Redis or a service at runtime.
 // shortcut: kept by hand, add a new server-only lib module here; the test only checks that every name still exists.
 export const SERVER_ONLY_LIB = [
-  "admin-session", "api-response", "community-tm-import", "context-provider", "env", "env-loader", "env-loader-config",
+  "admin-session", "community-tm-import", "context-provider", "env", "env-loader", "env-loader-config",
   "evaluation-metadata", "evaluation-model", "job-cancellation",
   "lint-dismissal", "package-writer", "queue", "runtime-paths", "translation-draft-model",
 ];
@@ -29,6 +29,8 @@ const noScripts = {
   message: "Nothing outside scripts/ imports scripts/ (rule 7).",
 };
 const NEXT = "^next(?:/|$)";
+// A file directly under app/ reaches the routes with `./api/`, which inside() does not match.
+const ROUTES = `${inside("(?:app/)?api")}|^\\./api/`;
 
 // A pure layer names what it may import; anything else is refused. `types` folders are allowed for `import type` only.
 const pureLayer = (folder, { packages, types, message }) => [
@@ -46,6 +48,14 @@ const domainLayer = (...morePackages) =>
     types: ["contracts", "types"],
     message: "domain/ imports only domain/, zod, pure Node built-ins, and types from types/ and contracts/ (rule 1).",
   });
+
+// A page without `use client` is a server component: it may call a service, but not the DB. Read from the files, so a page
+// that becomes client code gets the client rule again. Only pages: a client file may import any other file under app/.
+const serverPages = readdirSync(new URL("./app/", import.meta.url), { recursive: true })
+  .map((file) => `app/${file.replaceAll("\\", "/")}`)
+  .filter((file) => file.endsWith("/page.tsx"))
+  .filter((file) => !/^\s*["']use client["']/m.test(readFileSync(new URL(`./${file}`, import.meta.url), "utf8")))
+  .map((file) => file.replace(/[[\]]/g, "\\$&"));
 
 // `import()` is matched by the same patterns, because no-restricted-imports does not look at it.
 function boundary(files, patterns, ignores = []) {
@@ -113,12 +123,26 @@ const boundaries = [
   ]),
   ...boundary([code("app"), code("components"), code("hooks")], [
     {
-      regex: inside("services", "db", `lib/(?:${SERVER_ONLY_LIB.join("|")})`),
+      regex:
+        `${ROUTES}|${inside("services", "db", `lib/(?:${SERVER_ONLY_LIB.join("|")})`)}|^drizzle-orm(?:/|$)`,
       allowTypeImports: true,
-      message: "Client code imports only types from services/, db/ and server-only lib/ modules (rule 6).",
+      message: "Client code imports only types from app/api/, services/, the DB and server-only lib/ modules (rule 6).",
     },
     noScripts,
   ], [code("app/api")]),
+  ...boundary(serverPages, [
+    {
+      regex: `${inside("db")}|^drizzle-orm(?:/|$)`,
+      allowTypeImports: true,
+      message: "A server page calls a service instead of the DB (rule 6).",
+    },
+    {
+      regex: ROUTES,
+      allowTypeImports: true,
+      message: "A server page calls a service instead of importing from app/api/ (rule 6).",
+    },
+    noScripts,
+  ]),
 ];
 
 const eslintConfig = defineConfig([

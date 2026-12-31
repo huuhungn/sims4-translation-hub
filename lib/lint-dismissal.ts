@@ -5,8 +5,7 @@ import { createHash } from 'node:crypto';
 
 export type LintDismissalRow = { code: string; textHash: string };
 
-/** The Vietnamese text and the codes dismissed on it, as the workspace detail carries them. */
-export type LintDismissals = { forText: string; codes: string[] };
+export type { LintDismissals } from '@/contracts/workspace';
 
 export function lintDismissalHash(sourceText: string, targetText: string): string {
   // NUL cannot occur in either text, so ("ab", "c") and ("a", "bc") hash differently.

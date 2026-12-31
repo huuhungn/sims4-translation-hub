@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { fail, ok, parseJson } from '@/lib/api-response';
+import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
 import {
   APPROVED_CONSISTENCY_DISMISSAL_ID_PATTERN,
   APPROVED_CONSISTENCY_MAX_DISMISSALS,

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { SIMS_PACK_TYPES } from '@/services/pack-sync.service';
 import { mapUnmappedDlc } from '@/services/unmapped-dlc.service';
 

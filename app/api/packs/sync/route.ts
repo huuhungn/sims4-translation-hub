@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { syncSimsPacks } from '@/services/pack-sync.service';
 
 export const dynamic = 'force-dynamic';

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { fail } from '@/lib/api-response';
+import { fail } from '@/app/api/_lib/api-response';
 import { AppError } from '@/lib/errors';
 import { getDictionarySnapshotModeErrors } from '@/lib/dictionary-import-validation';
 import {

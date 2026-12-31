@@ -5,7 +5,7 @@ import {
   deleteWorkspaceString,
   getWorkspaceStringById,
 } from '@/services/workspace.service';
-import { fail, ok, parseJson } from '@/lib/api-response';
+import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
 import { ValidationError } from '@/lib/errors';
 import { resolveRequestActor } from '@/lib/request-actor';
 

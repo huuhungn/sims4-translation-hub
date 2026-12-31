@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { listWikiRuns } from '@/services/wiki-run-list.service';
 
 export const dynamic = 'force-dynamic';

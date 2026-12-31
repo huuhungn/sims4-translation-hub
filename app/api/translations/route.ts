@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { ok, fail, parseJson } from '@/lib/api-response';
+import { ok, fail, parseJson } from '@/app/api/_lib/api-response';
 import { resolveRequestActor } from '@/lib/request-actor';
 import { autosaveWorkspaceString } from '@/services/workspace.service';
 

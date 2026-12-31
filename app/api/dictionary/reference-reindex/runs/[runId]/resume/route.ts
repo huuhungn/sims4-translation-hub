@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AppError } from '@/lib/errors';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import {
   resumeDictionaryReferenceReindexRun,
 } from '@/services/dictionary-reference-memory.service';

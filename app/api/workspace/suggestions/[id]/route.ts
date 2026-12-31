@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { fail, ok, parseJson } from '@/lib/api-response';
+import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
 import { resolveRequestActor } from '@/lib/request-actor';
 import { deleteTranslationSuggestion, updateTranslationSuggestion } from '@/services/translation-suggestions.service';
 import { getWorkspaceStringById } from '@/services/workspace.service';

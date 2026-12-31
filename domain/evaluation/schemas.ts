@@ -6,6 +6,7 @@ import type {
   EvaluationLanguageStatus,
   EvaluationQualityVerdict,
   EvaluationRiskFlag,
+  MqmError,
 } from '@/types';
 import type { EvaluationMode } from './mode';
 
@@ -20,6 +21,43 @@ const rubricSchema = z.object({
 
 const qualityVerdictSchema = z.enum(['excellent', 'usable', 'weak', 'bad']);
 
+// How the error list affects a new score (SPEC default answer 26): the stored score stays the judge's own number, with no
+// weight formula. A `critical` error adds the risk flag `mqm_critical`, which blocks auto-approve like the other hard
+// blockers; `major` and `minor` errors are shown to the reviewer only. A score without a list keeps its old meaning.
+const MQM_MAX_ERRORS = 10;
+const mqmErrorSchema = z.object({
+  category: z.enum(['accuracy', 'fluency', 'terminology', 'style', 'locale']),
+  severity: z.enum(['minor', 'major', 'critical']),
+  span: z.string().optional(),
+});
+const mqmErrorListSchema = z.array(mqmErrorSchema).max(MQM_MAX_ERRORS).optional();
+
+// A bad entry never fails the reply: it is dropped and counted in one warning. A list with no valid entry left is
+// "no list", not "no errors".
+export function readMqmErrors(value: unknown): MqmError[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const entries: unknown[] = Array.isArray(value) ? value : [value];
+  const lowerCase = (field: unknown) => (typeof field === 'string' ? field.trim().toLowerCase() : field);
+  const errors = entries
+    .flatMap((entry) => {
+      const { category, severity, span } = (entry ?? {}) as Record<string, unknown>;
+      const parsed = mqmErrorSchema.safeParse({
+        category: lowerCase(category),
+        severity: lowerCase(severity),
+        ...(typeof span === 'string' && span.trim() ? { span } : {}),
+      });
+      return parsed.success ? [parsed.data] : [];
+    })
+    // Critical first, so the cap can never cut the entry that blocks auto-approve.
+    .sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'))
+    .slice(0, MQM_MAX_ERRORS);
+  const dropped = entries.length - errors.length;
+  if (dropped > 0) console.warn(`[Evaluation] Dropped ${dropped} invalid or surplus MQM error(s) from a judge reply.`);
+  return errors.length > 0 || dropped === 0 ? errors : undefined;
+}
+
+const judgeErrorsSchema = z.preprocess(readMqmErrors, mqmErrorListSchema).optional();
+
 export const candidateEvaluationSchema = z.object({
   winningCandidateIndex: z.number().int().min(0),
   bestScore: z.number().min(1).max(100),
@@ -29,6 +67,7 @@ export const candidateEvaluationSchema = z.object({
       score: z.number().min(1).max(100),
       rubric: rubricSchema,
       reasoning: z.string(),
+      errors: judgeErrorsSchema,
     })
   ).min(1),
 });
@@ -38,6 +77,7 @@ export const singleCandidateEvaluationSchema = z.object({
   rubric: rubricSchema,
   reasoning: z.string(),
   qualityVerdict: qualityVerdictSchema.optional(),
+  errors: judgeErrorsSchema,
 });
 
 const workspaceOptionScoreSchema = z.object({
@@ -46,6 +86,7 @@ const workspaceOptionScoreSchema = z.object({
   rubric: rubricSchema,
   reasoning: z.string(),
   qualityVerdict: qualityVerdictSchema.optional(),
+  errors: judgeErrorsSchema,
 });
 
 export const workspaceOptionBatchEvaluationSchema = z.object({
@@ -71,6 +112,7 @@ export const workspaceOptionBatchEvaluationSchema = z.object({
             rubric: rubricSchema,
             reasoning: z.string(),
             qualityVerdict: qualityVerdictSchema.optional(),
+            errors: mqmErrorListSchema,
           })
         )
         .min(1)
@@ -97,6 +139,7 @@ export interface SingleTranslationEvaluationResult {
   reasoning: string;
   rubric: CandidateEvaluationRubric;
   riskFlags: EvaluationRiskFlag[];
+  mqmErrors?: MqmError[];
   groundingWarnings?: string[];
   languageStatus: EvaluationLanguageStatus;
   formatStatus: EvaluationFormatStatus;
@@ -181,6 +224,7 @@ type WorkspaceOptionParsedScore = {
   rubric: CandidateEvaluationRubric;
   reasoning: string;
   qualityVerdict?: EvaluationQualityVerdict;
+  errors?: MqmError[];
 };
 
 export function reconcileWorkspaceOptionBatchScores(
@@ -231,6 +275,7 @@ type LlmEvaluationDraft = {
   rubric?: CandidateEvaluationRubric | null;
   qualityVerdict?: EvaluationQualityVerdict;
   scoreStatus?: CandidateScore['scoreStatus'];
+  errors?: MqmError[];
 };
 
 export type { LlmEvaluationDraft, WorkspaceOptionBatchParsed, WorkspaceOptionParsedScore };

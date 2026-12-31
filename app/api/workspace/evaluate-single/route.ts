@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
             reasoning: result.reasoning,
             rubric: result.rubric,
             riskFlags: result.riskFlags,
+            mqmErrors: result.mqmErrors,
             languageStatus: result.languageStatus,
             formatStatus: result.formatStatus,
             autoApproveEligible: false,

@@ -36,6 +36,7 @@ const HARD_BLOCKER_FLAGS = new Set([
   'empty_translation',
   'literal_mistranslation',
   'grounding_hallucination',
+  'mqm_critical',
 ]);
 
 function readNumber<Name extends string>(flags: Flags<Name>, name: NoInfer<Name>, fallback: number): number {

@@ -12,6 +12,7 @@ import {
   formatTraceToken,
   getSuggestionHardBlockers,
   formatEvidenceWarning,
+  formatMqmError,
 } from '@/app/workspace/_lib/suggestion-quality';
 import { formatUpdatedAt, formatReviewAuditItem } from '@/app/workspace/_lib/labels';
 
@@ -244,6 +245,16 @@ export function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarning
           ) : null}
           {suggestion.scoreReasoning ? (
             <div className="mt-2 text-foreground/80">{suggestion.scoreReasoning}</div>
+          ) : null}
+          {suggestion.mqmErrors?.length ? (
+            <div className="mt-2 text-foreground/80">
+              <span className="font-bold">Lỗi bộ chấm nêu ra:</span>
+              <ul className="mt-1 space-y-1">
+                {suggestion.mqmErrors.map((error, index) => (
+                  <li key={index} className="break-words">- {formatMqmError(error)}</li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </div>
 

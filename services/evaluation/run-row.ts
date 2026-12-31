@@ -564,6 +564,7 @@ export async function processSingleEvaluation(
             reasoning: result.reasoning,
             rubric: result.rubric,
             riskFlags: result.riskFlags,
+            mqmErrors: result.mqmErrors,
             groundingWarnings: result.groundingWarnings,
             languageStatus: result.languageStatus,
             formatStatus: result.formatStatus,

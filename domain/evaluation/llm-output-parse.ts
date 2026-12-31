@@ -1,4 +1,5 @@
 import {
+  readMqmErrors,
   workspaceOptionBatchEvaluationSchema,
   type WorkspaceOptionBatchParsed,
   type WorkspaceOptionParsedScore,
@@ -130,13 +131,31 @@ function extractReasoningField(text: string): string {
     .trim() || 'Recovered from malformed LLM JSON output.';
 }
 
-function extractOptionScoreFromMalformedText(text: string, optionKey: string): WorkspaceOptionParsedScore | null {
+// Keeps a critical error of a reply that is not valid JSON, so the recovered score cannot auto-approve.
+// shortcut: reads category and severity in the prompt's order and no span; parse the entries if judges vary the order.
+function extractMqmErrors(optionText: string): WorkspaceOptionParsedScore['errors'] {
+  const errors = [...optionText.matchAll(/"category"\s*:\s*"([^"]*)"\s*,\s*"severity"\s*:\s*"([^"]*)"/gi)].map(
+    ([, category, severity]) => ({ category, severity })
+  );
+  return errors.length > 0 ? readMqmErrors(errors) : undefined;
+}
+
+function extractOptionScoreFromMalformedText(
+  text: string,
+  optionKey: string,
+  validOptionKeys: string[]
+): WorkspaceOptionParsedScore | null {
   const keyIndex = text.indexOf(`"${optionKey}"`);
   if (keyIndex < 0) return null;
 
   const optionSlice = text.slice(keyIndex);
   const score = extractNumberField(optionSlice, 'score');
   if (score === null) return null;
+  const nextOptionIndex = Math.min(
+    text.length,
+    ...validOptionKeys.map((key) => text.indexOf(`"${key}"`, keyIndex + 1)).filter((index) => index >= 0)
+  );
+  const errors = extractMqmErrors(text.slice(keyIndex, nextOptionIndex));
 
   return {
     optionKey,
@@ -150,6 +169,7 @@ function extractOptionScoreFromMalformedText(text: string, optionKey: string): W
       contextFit: extractNumberField(optionSlice, 'contextFit') ?? score,
     },
     reasoning: extractReasoningField(optionSlice),
+    ...(errors ? { errors } : {}),
   };
 }
 
@@ -162,7 +182,7 @@ export function parseWorkspaceOptionBatchEvaluationOutput(
   if (parsedJson) return parsedJson;
 
   const recoveredScores = validOptionKeys
-    .map((optionKey) => extractOptionScoreFromMalformedText(text, optionKey))
+    .map((optionKey) => extractOptionScoreFromMalformedText(text, optionKey, validOptionKeys))
     .filter((score): score is WorkspaceOptionParsedScore => Boolean(score));
 
   if (recoveredScores.length > 0) {

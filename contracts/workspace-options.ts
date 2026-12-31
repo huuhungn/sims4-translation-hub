@@ -47,6 +47,7 @@ export interface WorkspaceOptionDtoOf<TDate> {
   isRecommended?: boolean;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  mqmErrors?: CandidateScore['mqmErrors'];
   groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;

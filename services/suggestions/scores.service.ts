@@ -56,6 +56,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   reasoning: string;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  mqmErrors?: CandidateScore['mqmErrors'];
   groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;
@@ -183,6 +184,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         rank: 0,
         rubric: input.rubric ?? null,
         riskFlags: input.riskFlags ?? [],
+        mqmErrors: input.mqmErrors,
         groundingWarnings: input.groundingWarnings ?? [],
         languageStatus: input.languageStatus,
         formatStatus: input.formatStatus,
@@ -299,6 +301,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         isRecommended: rankedCurrent.autoApproveEligible ?? false,
         rubric: rankedCurrent.rubric ?? null,
         riskFlags: rankedCurrent.riskFlags ?? [],
+        mqmErrors: rankedCurrent.mqmErrors,
         groundingWarnings: rankedCurrent.groundingWarnings ?? [],
         languageStatus: rankedCurrent.languageStatus,
         formatStatus: rankedCurrent.formatStatus,

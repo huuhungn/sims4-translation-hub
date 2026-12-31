@@ -1,4 +1,5 @@
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
+import type { MqmError } from '@/types';
 
 export function getSuggestionScorePercent(
   suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent' | 'absoluteScore' | 'scoreStatus' | 'isNotScored' | 'llmFallbackReason' | 'qualityFallbackReason'>
@@ -57,6 +58,8 @@ export function getSuggestionRiskLabel(flag: NonNullable<WorkspaceSuggestion['ri
       return 'Sai định dạng';
     case 'grounding_hallucination':
       return 'Không khớp nguồn tham chiếu';
+    case 'mqm_critical':
+      return 'Lỗi dịch nghiêm trọng';
     case 'empty_translation':
       return 'Trống';
     case 'close_tie':
@@ -64,6 +67,19 @@ export function getSuggestionRiskLabel(flag: NonNullable<WorkspaceSuggestion['ri
     default:
       return 'Cần soát';
   }
+}
+
+const MQM_CATEGORY_LABELS: Record<MqmError['category'], string> = {
+  accuracy: 'sai nghĩa',
+  fluency: 'diễn đạt',
+  terminology: 'thuật ngữ',
+  style: 'văn phong',
+  locale: 'quy ước tiếng Việt',
+};
+const MQM_SEVERITY_LABELS: Record<MqmError['severity'], string> = { minor: 'Nhẹ', major: 'Nặng', critical: 'Nghiêm trọng' };
+
+export function formatMqmError({ category, severity, span }: MqmError): string {
+  return `${MQM_SEVERITY_LABELS[severity]}, ${MQM_CATEGORY_LABELS[category]}${span ? `: "${span}"` : ''}`;
 }
 
 export function getSuggestionRiskBadgeClass(flag: NonNullable<WorkspaceSuggestion['riskFlags']>[number]): string {

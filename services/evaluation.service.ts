@@ -132,14 +132,14 @@ export async function evaluateTranslationCandidates(
   const parser = createJsonOutputParser(candidateEvaluationSchema);
 
   const candidatesText = translation.candidates
-    .map((candidate, index) => `[${index}] ${candidate}`)
+    .map((candidate, index) => `[${index}] ${JSON.stringify(candidate)}`)
     .join('\n');
 
   const parsed = await runEvaluationLlmTaskWithSlot(
     async (signal) => {
       const formattedPrompt = renderPromptTemplate(CANDIDATE_EVALUATION_PROMPT_TEMPLATE, {
           customGuidance: prompts.evaluationPrompt,
-          englishText: translation.englishText,
+          englishText: JSON.stringify(translation.englishText),
           sourceMeta: contextPack.sourceMeta,
           formatRules: contextPack.formatRules,
           approvedMemory: contextPack.approvedMemory,
@@ -198,6 +198,7 @@ export async function evaluateTranslationCandidates(
         score: parsedScore?.score ?? 1,
         rubric: parsedScore?.rubric,
         reasoning: grounded.reasoning,
+        errors: parsedScore?.errors,
       }, {
         glossaryMatches: contextPack.glossaryMatches,
         groundingWarnings: grounded.groundingWarnings,
@@ -405,7 +406,7 @@ async function runWorkspaceBatchLlmPass(
     .map((option, index) => [
       `[${index + 1}] optionKey=${llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey}`,
       `Source: ${option.sourceLabel || option.kind}`,
-      `VI: ${option.suggestedText}`,
+      `VI: ${JSON.stringify(option.suggestedText)}`,
     ].join('\n'))
     .join('\n\n');
 
@@ -444,7 +445,7 @@ async function runWorkspaceBatchLlmPass(
       async (signal) => {
         if (options.retry) {
           const promptInput = {
-            englishText: translation.englishText,
+            englishText: JSON.stringify(translation.englishText),
             formatRules: contextPack.formatRules,
             glossaryText: contextPack.glossaryText,
             optionsText,
@@ -469,7 +470,7 @@ async function runWorkspaceBatchLlmPass(
 
         const promptInput = {
           customGuidance: prompts.evaluationPrompt,
-          englishText: translation.englishText,
+          englishText: JSON.stringify(translation.englishText),
           promptMode,
           sourceMeta: contextPack.sourceMeta,
           formatRules: contextPack.formatRules,
@@ -700,6 +701,7 @@ function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEva
         score: parsedScore?.score ?? deterministicDraft?.score ?? missingLlmDraft?.score ?? 1,
         rubric: parsedScore?.rubric ?? deterministicDraft?.rubric ?? missingLlmDraft?.rubric,
         reasoning: grounded.reasoning,
+        errors: parsedScore?.errors,
       }, {
         glossaryMatches: contextPack.glossaryMatches,
         groundingWarnings: grounded.groundingWarnings,
@@ -746,6 +748,7 @@ function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEva
         reasoning: candidate.reasoning,
         rubric: normalizeRubric(candidate.rubric, scorePercent),
         riskFlags: candidate.riskFlags ?? [],
+        mqmErrors: candidate.mqmErrors,
         groundingWarnings: candidate.groundingWarnings ?? [],
         languageStatus: candidate.languageStatus ?? 'unknown',
         formatStatus: candidate.formatStatus ?? inspectTranslationCandidate(translation.englishText, option.suggestedText, {
@@ -854,7 +857,7 @@ export async function evaluateSingleTranslationText(
     async (signal) => {
       const formattedPrompt = renderPromptTemplate(SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE, {
           systemPrompt: prompts.evaluationPrompt,
-          englishText,
+          englishText: JSON.stringify(englishText),
           sourceMeta: contextPack.sourceMeta,
           approvedMemory: contextPack.approvedMemory,
           crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
@@ -863,7 +866,7 @@ export async function evaluateSingleTranslationText(
           candidateMemory: contextPack.candidateMemory,
           glossaryText: contextPack.glossaryText,
           pronounContext: contextPack.pronounContext,
-          vietnameseText,
+          vietnameseText: JSON.stringify(vietnameseText),
           format_instructions: parser.getFormatInstructions(),
       });
       const rawOutput = await invokeConfiguredChatTextWithSlot(

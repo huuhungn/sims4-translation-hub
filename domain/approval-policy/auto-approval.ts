@@ -51,6 +51,7 @@ const HARD_APPROVAL_RISK_FLAGS = new Set<EvaluationRiskFlag>([
   'format_mismatch',
   'literal_mistranslation',
   'grounding_hallucination',
+  'mqm_critical',
 ]);
 
 function hasBlockingRisk(candidate: CandidateScore | null | undefined): boolean {
@@ -162,6 +163,7 @@ function getCandidateBlockedReason(candidate: CandidateScore): string | null {
   if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, separators, or line breaks.';
   if (flags.includes('literal_mistranslation')) return 'Candidate uses a literal translation that changes the intended meaning.';
   if (flags.includes('grounding_hallucination')) return 'Evaluator reasoning cites translated text that is not present in the candidate.';
+  if (flags.includes('mqm_critical')) return 'The evaluator reported a critical translation error.';
   if (flags.includes('close_tie')) return 'Multiple high-scoring options are too close; manual review is required.';
   if (candidate.contextCompleteness === 'degraded_review_required') {
     return 'RAG context is degraded and requires manual review before auto-approve.';

@@ -34,6 +34,7 @@ export function finalizeCandidateEvaluation(
   if (groundingWarnings.length > 0 && !riskFlags.includes('grounding_hallucination')) {
     riskFlags.push('grounding_hallucination');
   }
+  if (draft.errors?.some((error) => error.severity === 'critical')) riskFlags.push('mqm_critical');
   const finalSafety: EvaluationSafetyCheck = {
     ...safety,
     riskFlags,
@@ -69,6 +70,7 @@ export function finalizeCandidateEvaluation(
     reasoning: composeReasoning(composeKnownTermReasoning(draft.reasoning, knownTermAdjustment), finalSafety),
     rubric: adjustedRubric,
     riskFlags,
+    ...(draft.errors ? { mqmErrors: draft.errors } : {}),
     groundingWarnings,
     languageStatus: safety.languageStatus,
     formatStatus: safety.formatStatus,

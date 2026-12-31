@@ -1,16 +1,12 @@
 # Typecheck baseline (W0-03)
 
 `tsconfig.scripts.json` typechecks `scripts/**`, `tests/**`, `proxy.ts` and `run-worker.ts`. Ten of the 13 errors it
-found on `refactor-base` were fixed with type-only edits. The two below (a third was removed by W5-06, see the note after the table) cannot be fixed without
-changing what the script does at runtime, so each carries `// @ts-expect-error refactor-baseline(W0-03): <reason>` and waits for a
-later `behavior-change` wave. Find them with `git grep -n "refactor-baseline"`.
+found on `refactor-base` were fixed with type-only edits. The other three carried a
+`// @ts-expect-error refactor-baseline(W0-03)` comment until a wave could change what the script does at runtime. None is left.
 
-| File | Symbol | Error | Why it is not fixed here |
-|---|---|---|---|
-| `scripts/ops/reevaluate-fallback-scores.ts` | `markLegacyFallbackScoresNotScored`, `blockedReason` | TS2339: `blockedReason` is not a field of `CandidateScore` | The local `normalizeCandidateScores` passes stored JSON through, so a legacy `blockedReason` can be present. Reading `autoApproveBlockedReason` instead would change the reason written back to `candidate_scores`. |
-| `scripts/qa/bench-rag-retrieval.ts` | `timedOutSources` mapping, `item.source` | TS2339: `RagTimedOutSource` has no `source` | The value is always `undefined` today. Switching to `label` would change the bench report output. |
+#351 fixed the last two. `scripts/ops/reevaluate-fallback-scores.ts` writes its reason to `autoApproveBlockedReason`, the field that the app reads; no stored score carried the old `blockedReason` key (read-only count on live, 2026-12-31). `scripts/qa/bench-rag-retrieval.ts` reports the `label` of a timed-out source, which was always `undefined` before.
 
-W5-06 removed a third entry, `scripts/ops/stale-score-reevaluation-run.ts` (`classifyManualReview`, the legacy flag `'glossary_locked_missing'`): the W0-06 read-only scan found no persisted score carrying it and no code emits it (SPEC default answer 8), so dropping the check moves no row to another category.
+W5-06 removed the other one, `scripts/ops/stale-score-reevaluation-run.ts` (`classifyManualReview`, the legacy flag `'glossary_locked_missing'`): the W0-06 read-only scan found no persisted score carrying it and no code emits it (SPEC default answer 8), so dropping the check moves no row to another category.
 
 W6-09b deleted `scripts/etl/import-glossary.ts`, so 3 of the ten fixes below no longer apply.
 

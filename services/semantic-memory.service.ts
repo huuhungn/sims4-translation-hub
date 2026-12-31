@@ -8,7 +8,7 @@ import { containsPattern } from '@/lib/like-pattern';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { getSemanticIndexQueue } from '@/lib/queue';
 import { embedTextWithOllama } from './context.service';
-import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
+import { currentSourceHashAtReviewSql, currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import { generateGenderVariants } from '@/lib/pronoun-patterns';
 import type { ProjectKind, SemanticTranslationMatch, SourceScopeKind } from '@/types';
@@ -206,7 +206,17 @@ export async function scheduleSemanticBackfillForApprovedTranslations(input: {
         semanticTranslationMemory,
         eq(semanticTranslationMemory.translationId, translations.id)
       )
-      .where(and(eq(translations.status, 'approved'), isNull(semanticTranslationMemory.id)))
+      .where(
+        and(
+          eq(translations.status, 'approved'),
+          isNull(semanticTranslationMemory.id),
+          // A row whose source changed after its last edit waits for a review: its Vietnamese may not fit the new text.
+          or(
+            isNull(translations.sourceContentHashAtLastEdit),
+            eq(translations.sourceContentHashAtLastEdit, currentSourceHashAtReviewSql())
+          )
+        )
+      )
       .orderBy(asc(translations.id))
       .limit(requestedLimit);
 
@@ -278,17 +288,19 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
       return { action: 'removed' };
     }
 
-    const trimmedEnglish = translation.englishText.trim();
     const trimmedVietnamese = translation.vietnameseText.trim();
-    if (!trimmedEnglish || !trimmedVietnamese) {
+    if (!translation.englishText.trim() || !trimmedVietnamese) {
       await removeSemanticMemoryByTranslationId(translationId);
       return { action: 'removed' };
     }
 
-    await db
+    const [snapshot] = await db
       .update(translations)
       .set(currentSourceReviewSnapshotSql())
-      .where(eq(translations.id, translationId));
+      .where(eq(translations.id, translationId))
+      .returning({ sourceText: translations.sourceTextAtLastReview });
+    // `englishText` is the text at import time. The approved Vietnamese belongs to the current source text.
+    const trimmedEnglish = snapshot?.sourceText?.trim() || translation.englishText.trim();
 
     const sourceHash = buildSourceHash({
       englishText: trimmedEnglish,

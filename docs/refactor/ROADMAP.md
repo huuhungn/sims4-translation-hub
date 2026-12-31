@@ -223,16 +223,16 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | merged | #343 |
 | W9-09 | MCP password only from the passed env | security-fix | merged | #335 |
 | D6 | Deploy gate 6 (Phase 9) | ops | deployed 8f79aa82a4b329a3d39a77653f71d42a683d41a6 | - |
-| W10-01 | Final verification | ops | blocked: the in-game smoke (step 5, waits for the owner) and the `npm test` 30 s limit (#353) are open; steps 1-4 are done, step 6 except the `.pin` deletion, see [`FINAL-REPORT.md`](FINAL-REPORT.md) | #352 |
-| W11-01 | Approved "reused target" consistency check | feature | todo | - |
-| W11-02 | Candidate score goes stale when the English source changes | behavior-change | todo | - |
-| W11-03 | Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML | feature | todo | - |
-| W11-04 | Vietnamese labels for the `length_ratio` and `bracket_balance` lint codes | ui | todo | - |
-| W11-05a | MQM-style error list from the judge, for newly scored rows only | behavior-change | todo | - |
-| W11-05b | "Refine from judge feedback" in the workspace | feature | todo | - |
-| W11-06 | Manual demotion script for a raised auto-approve threshold | ops | todo | - |
-| W11-07 | Mask placeholders and tags around the translation LLM call (flag, default off) | behavior-change | todo | - |
-| D7 | Deploy gate 7 (Phase 11) | ops | todo | - |
+| W10-01 | Final verification | ops | merged | #352 |
+| W11-01 | Approved "reused target" consistency check | feature | merged | #356 |
+| W11-02 | Candidate score goes stale when the English source changes | behavior-change | merged | #357 |
+| W11-03 | Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML | feature | merged | #366 |
+| W11-04 | Vietnamese labels for the `length_ratio` and `bracket_balance` lint codes | ui | merged | #355 |
+| W11-05a | MQM-style error list from the judge, for newly scored rows only | behavior-change | merged | #358 |
+| W11-05b | "Refine from judge feedback" in the workspace | feature | merged | #361, #362, #363 |
+| W11-06 | Manual demotion script for a raised auto-approve threshold | ops | merged | #360, #359 |
+| W11-07 | Mask placeholders and tags around the translation LLM call (flag, default off) | behavior-change | merged | #364, #365 |
+| D7 | Deploy gate 7 (Phase 11) | ops | deployed d31ddf8e97b0157b79c90a73b6ff34c74babf062 | - |
 
 W8-01 of revision 1 is retired: its unscoped-branch throw moved to W1-06. Revision 3 split W0-08, W9-03 and W9-04, and
 added W0-09c and W8-11. Revision 4 added W0-00 and W0-09d, split W0-02 into W0-02a/b and W7-02 into W7-02a/b, and
@@ -499,7 +499,7 @@ fixture is recaptured on this dump (#214, which also carries this rule change on
 data the newest accepted glossary term has no source variants, so `GET /api/glossary` and `GET /api/glossary/:id` pin
 `sourceVariants: []` and no longer its item type: W7-05 compares that item type by hand, like the suggestion item
 shape in the W0-13b note. The `NET-CHECK` baselines were recaptured on this dump after D4 (NET-BASELINE), on a copy
-no `MCP-CHECK` ran on, with the UI PRs up to #215 in. The `.pin` file is deleted after W10-01 merges.
+no `MCP-CHECK` ran on, with the UI PRs up to #215 in. The `.pin` file was deleted after D7 (2026-12-31).
 
 ### `MCP-CHECK`
 
@@ -3857,11 +3857,13 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
     `restore -NoMigrate`. The images were built with `docker build` under their own tags, then tagged `:scratch`.
   - Step 3 names `translation_versions` and `audit_log` as the places to trace a difference. One string of C is missing
     because its source row was set to `missing` by hand (#284), which neither table records; the report names it.
-  - Step 5 is not run: home PC work starts only with the owner's word.
-  - `npm test` takes 38 to 68 s in CI, not under 30 s. #353 asks for a speed-up wave or a recorded new limit.
-  - The Status row changes to `merged` only when step 5 has passed and #353 is settled.
-  - The `.pin` deletion of step 6 waits for that, not for the merge of #352, and also until no Phase 11 wave needs
-    `MCP-CHECK` or `NET-CHECK`: a failed smoke reopens a wave that may need the pinned dump.
+  - Step 5 was not run by this wave. The orchestrator accepted the play session of the translation work on the home PC
+    in its place (ruling of 2026-12-31, comment 8256863507 in #98): packages R16z8gi to R16z8gm, exported with the D6
+    code, were read on screen there. Gap: no separate record that Better Exceptions reported nothing new, and no
+    screenshots attached.
+  - `npm test` takes 38 to 68 s in CI, not under 30 s, the limit set for the smaller suite of Phase 0. The same ruling
+    sets the limit in the "Done definition" to 90 s (#353). No test was removed or weakened.
+  - The `.pin` deletion of step 6 waited for D7: a failed smoke or a Phase 11 wave could still have needed the dump.
 
 ## Phase 11: improvements harvested from related projects
 
@@ -4286,7 +4288,7 @@ files, as the header of `lib/community-tm-import.ts` does.
 
 - Every wave row is `merged` or `skipped` with a reason, every gate row `deployed`; no `blocked` row.
 - CI on main (push runs) passes: both typecheck configs and MCP `tsc` at 0 errors, MCP `tools-list` test, `eslint .`
-  with boundary rules at error level and an empty allowlist, `madge` 0 cycles, `npm test` under 30 s, the `db` job
+  with boundary rules at error level and an empty allowlist, `madge` 0 cycles, `npm test` under 90 s, the `db` job
   (fresh replay, `drizzle-kit check`, generate-empty, `test:db`, empty known-gaps file).
 - `refactor-baseline` count is 0 or each remaining entry has a follow-up issue; the text-assert ratchet is below its
   W0-02a value.

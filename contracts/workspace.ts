@@ -1,10 +1,26 @@
 import type { CandidateScore, ProjectKind, ResolvedWorkspaceScope, SourceScopeKind, TranslationStatus } from '@/types';
-import type { GlossaryMatchRule } from '@/lib/glossary-matching';
-import type { LintDismissals } from '@/lib/lint-dismissal';
 import type { WorkspaceSuggestion } from './workspace-options';
 
 // Workspace DTOs declared once for the service, the API routes, the hooks and the page. `TDate` is `Date` where the
 // service builds a value and `string` in the JSON that the page and hooks read.
+
+export type GlossaryMatchRule = {
+  /** Extra target spellings that count as the term being present. */
+  acceptVariants?: readonly string[] | null;
+  /** Extra English spellings that count as the term in the source (e.g. a plural). */
+  sourceVariants?: readonly string[] | null;
+  /**
+   * `|`-separated literal phrases (case-insensitive). Their occurrences in the source are ignored before
+   * looking for the English term. Never compiled as user regex syntax.
+   */
+  excludePattern?: string | null;
+  caseSensitive?: boolean | null;
+  /** Reference hint only: never counted as missing. */
+  ambiguous?: boolean | null;
+};
+
+/** The Vietnamese text and the codes dismissed on it, as the workspace detail carries them. */
+export type LintDismissals = { forText: string; codes: string[] };
 
 export type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
 

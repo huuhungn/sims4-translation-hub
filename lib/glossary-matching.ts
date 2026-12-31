@@ -3,20 +3,9 @@
  * Matching rules come from the glossary row, so nothing here knows about specific terms.
  */
 
-export type GlossaryMatchRule = {
-  /** Extra target spellings that count as the term being present. */
-  acceptVariants?: readonly string[] | null;
-  /** Extra English spellings that count as the term in the source (e.g. a plural). */
-  sourceVariants?: readonly string[] | null;
-  /**
-   * `|`-separated literal phrases (case-insensitive). Their occurrences in the source are ignored before
-   * looking for the English term. Never compiled as user regex syntax.
-   */
-  excludePattern?: string | null;
-  caseSensitive?: boolean | null;
-  /** Reference hint only: never counted as missing. */
-  ambiguous?: boolean | null;
-};
+import type { GlossaryMatchRule } from '@/contracts/workspace';
+
+export type { GlossaryMatchRule };
 
 /** Source usages of "Lot" that are the English idiom ("a lot", "lots of"), not the Sims parcel term. */
 export const SIMS_LOT_EXCLUDE_PATTERN = 'a lot|a lots|lot of|lots of';

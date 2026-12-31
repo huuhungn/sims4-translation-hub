@@ -77,7 +77,7 @@ test('sync indexes an approved row once, updates it after an edit and removes it
   const [row] = await seedTranslations([
     { projectId: project.id, fileId: file.id, status: 'approved', englishText: ' Hello ', vietnameseText: ' Xin chào ', dlcTag: 'BASE_GAME' },
   ]);
-  // The current source text differs from the English text the row was imported with.
+  // The current source text differs from the English text the row was imported with: the memory holds the current one.
   spend(1);
   await db.insert(projectSourceStrings).values({
     projectId: project.id, fileId: file.id, instanceId: row.instanceId, instanceIdShort: row.instanceId.slice(-8), sourceLocale: 'English',
@@ -87,11 +87,11 @@ test('sync indexes an approved row once, updates it after an edit and removes it
 
   assert.deepEqual(await syncSemanticMemoryForTranslation(row.id), { action: 'indexed' });
   assert.deepEqual(await syncSemanticMemoryForTranslation(row.id), { action: 'skipped' });
-  assert.deepEqual(embedded, ['Hello']);
+  assert.deepEqual(embedded, ['Hello there']);
   const [memory] = await db.select().from(semanticTranslationMemory);
   assert.deepEqual(
     [memory.translationId, memory.englishText, memory.vietnameseText, memory.projectId, memory.fileId, memory.embeddingModel, memory.embedding?.length],
-    [row.id, 'Hello', 'Xin chào', project.id, file.id, 'stub-embed', EMBEDDING_VECTOR_DIMENSIONS]
+    [row.id, 'Hello there', 'Xin chào', project.id, file.id, 'stub-embed', EMBEDDING_VECTOR_DIMENSIONS]
   );
 
   await db.update(translations).set({ vietnameseText: 'Chào bạn' }).where(eq(translations.id, row.id));

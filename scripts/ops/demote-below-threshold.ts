@@ -8,9 +8,9 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { auditLog, translations, translationVersions } from '../../db/schema';
+import { auditLog, semanticTranslationMemory, translations, translationVersions } from '../../db/schema';
 import { isNotScored, normalizeCandidateScores, scorePercent } from '../../domain/approval-policy/ops-guards';
 import { printDbTarget } from '../../lib/env-loader';
 import { parseFlags, readValue } from './_lib/cli';
@@ -18,8 +18,10 @@ import { REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
 
 const BACKUP_NAME = /^Sims4Hub_[A-Za-z0-9-]+_\d{4}-\d\d-\d\d_v\d+\.dump$/;
 const BACKUP_MAX_AGE_MS = 60 * 60 * 1000;
+const REDIS_TIMEOUT_MS = 10_000;
 
 type SelectedRow = { id: number; version: number; updatedAt: string; score: number };
+type ApplyResult = Record<'demoted' | 'changedMeanwhile' | 'removalRetried' | 'semanticRemovalFailed', number[]>;
 
 /**
  * One read over every translation, so the buckets add up to the table. A row is a strict auto-approval only when
@@ -154,29 +156,64 @@ async function demoteAutoApprovedRow(row: SelectedRow, actor: string, minScore: 
   });
 }
 
-async function applyDemotion(selected: SelectedRow[], actor: string, minScore: number, backup: string) {
+/** The shared Redis connection retries without end, so a command on a dead server never settles by itself. */
+async function answerFromRedis<T>(command: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Redis did not answer within 10 seconds; the run stopped.')), REDIS_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([command, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Rows of an earlier apply that still have a semantic memory entry: their removal was never queued or never ran. */
+async function demotedRowsStillInMemory(): Promise<number[]> {
+  const rows = await db
+    .selectDistinct({ id: translations.id })
+    .from(translations)
+    .innerJoin(semanticTranslationMemory, eq(semanticTranslationMemory.translationId, translations.id))
+    .innerJoin(auditLog, and(
+      eq(auditLog.entityType, 'translations'),
+      eq(auditLog.entityId, translations.id),
+      eq(auditLog.action, 'translation.auto_approve_demoted'),
+    ))
+    .where(ne(translations.status, 'approved'));
+  return rows.map((row) => row.id);
+}
+
+/** Fills `result` as it goes, so the report is right even when a row throws. */
+async function applyDemotion(selected: SelectedRow[], actor: string, minScore: number, backup: string, result: ApplyResult) {
   // Loaded here only, so a dry run never opens Redis. The ping comes before the first write.
-  const [{ scheduleSemanticRemoval }, { getRedisConnection, getSemanticIndexQueue }] = await Promise.all([
+  const [{ scheduleSemanticRemoval }, { getRedisConnection }] = await Promise.all([
     import('../../services/semantic-memory.service'),
     import('../../lib/queue'),
   ]);
-  await getRedisConnection().ping();
-  const result = { demoted: [] as number[], changedMeanwhile: [] as number[], semanticRemovalFailed: [] as number[] };
+  const removeFromMemory = async (id: number) => {
+    // Listed as failed until Redis takes the job, because a timeout throws.
+    result.semanticRemovalFailed.push(id);
+    if ((await answerFromRedis(scheduleSemanticRemoval(id))).queued) result.semanticRemovalFailed.pop();
+  };
   try {
+    await answerFromRedis(getRedisConnection().ping());
+    for (const id of await demotedRowsStillInMemory()) {
+      await removeFromMemory(id);
+      result.removalRetried.push(id);
+    }
     for (const row of selected) {
       if (!(await demoteAutoApprovedRow(row, actor, minScore, backup))) {
         result.changedMeanwhile.push(row.id);
         continue;
       }
       result.demoted.push(row.id);
-      if (!(await scheduleSemanticRemoval(row.id)).queued) result.semanticRemovalFailed.push(row.id);
+      await removeFromMemory(row.id);
     }
   } finally {
-    const queue = getSemanticIndexQueue();
-    if ('close' in queue) await queue.close();
-    await getRedisConnection().quit();
+    // Not quit() or queue.close(): both wait for a server that may be gone, and every job above is already answered.
+    getRedisConnection().disconnect();
   }
-  return result;
 }
 
 async function main() {
@@ -201,9 +238,13 @@ async function main() {
     const report = { mode: apply ? 'apply' : 'dry-run', minScore, actor, backup, counts, selected };
     // Written before the first change, so the list of rows exists even when an apply stops halfway.
     await writeReportFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-    const result = apply && actor && backup ? await applyDemotion(selected, actor, minScore, backup) : null;
-    if (result) await writeReportFile(reportPath, `${JSON.stringify({ ...report, result }, null, 2)}\n`);
-    console.log(JSON.stringify({ mode: report.mode, minScore, counts, selectedIds: selected.map((row) => row.id), result, reportPath }));
+    const result: ApplyResult | null = apply ? { demoted: [], changedMeanwhile: [], removalRetried: [], semanticRemovalFailed: [] } : null;
+    try {
+      if (result && actor && backup) await applyDemotion(selected, actor, minScore, backup, result);
+    } finally {
+      console.log(JSON.stringify({ mode: report.mode, minScore, counts, selectedIds: selected.map((row) => row.id), result, reportPath }));
+      if (result) await writeReportFile(reportPath, `${JSON.stringify({ ...report, result }, null, 2)}\n`);
+    }
     if (result && result.semanticRemovalFailed.length > 0) process.exitCode = 1;
   } finally {
     await db.$client.end();

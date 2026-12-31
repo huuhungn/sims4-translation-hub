@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -29,8 +30,12 @@ after(() => rmSync(DIR, { recursive: true, force: true }));
 type Output = { mode: string; counts: Record<string, number>; selectedIds: number[]; result: Record<string, number[]> | null; reportPath: string };
 
 /** A child process in a folder without `.env`; it gets the TEST targets of the runner. */
-async function run(...argv: string[]): Promise<{ code: unknown; stderr: string; output: Output | null }> {
-  const env = { ...process.env, TSX_TSCONFIG_PATH: path.join(ROOT, 'tsconfig.json'), DOTENV_CONFIG_QUIET: 'true' };
+async function run(...argv: string[]) {
+  return await runWithRedis(process.env.REDIS_URL, ...argv);
+}
+
+async function runWithRedis(redisUrl: string | undefined, ...argv: string[]): Promise<{ code: unknown; stderr: string; output: Output | null }> {
+  const env = { ...process.env, REDIS_URL: redisUrl, TSX_TSCONFIG_PATH: path.join(ROOT, 'tsconfig.json'), DOTENV_CONFIG_QUIET: 'true' };
   return await new Promise((resolve) => {
     execFile(process.execPath, [TSX_CLI, SCRIPT, ...argv], { cwd: DIR, env }, (error, stdout, stderr) =>
       resolve({ code: error ? error.code : 0, stderr, output: stdout.trim() ? (JSON.parse(stdout) as Output) : null }));
@@ -44,6 +49,17 @@ function writeBackup(name: string, { ageMinutes = 0, sha256 }: { ageMinutes?: nu
   const time = new Date(Date.now() - ageMinutes * 60_000);
   utimesSync(file, time, time);
   return file;
+}
+
+/** Returns once the script waits at its UPDATE for the row lock that the test holds. */
+async function waitForBlockedUpdate(): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  for (let waiting = 0; waiting === 0; ) {
+    assert.ok(Date.now() < deadline, 'the script never reached its UPDATE');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const [row] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_locks where not granted`);
+    waiting = row.n;
+  }
 }
 
 async function protectedTables() {
@@ -154,7 +170,7 @@ test('--apply demotes only the selected row, keeps its text and records why; a s
   const first = await run(...argv);
   assert.equal(first.code, 0, first.stderr);
   assert.deepEqual(first.output?.counts, COUNTS);
-  assert.deepEqual(first.output?.result, { demoted: [ids.below], changedMeanwhile: [], semanticRemovalFailed: [] });
+  assert.deepEqual(first.output?.result, { demoted: [ids.below], changedMeanwhile: [], removalRetried: [], semanticRemovalFailed: [] });
 
   const now = await protectedTables();
   const old = before.translations.find((row) => row.id === ids.below)!;
@@ -197,19 +213,70 @@ test('--apply leaves a row alone that gets a new score between the read and the 
   await db.transaction(async (tx) => {
     await tx.update(translations).set({ evaluationReason: 'Scored again.', updatedAt: new Date() }).where(eq(translations.id, id));
     child = run(...argv);
-    const deadline = Date.now() + 60_000;
-    for (let waiting = 0; waiting === 0; ) {
-      assert.ok(Date.now() < deadline, 'the script never reached its UPDATE');
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      const [row] = await db.execute<{ n: number }>(sql`select count(*)::int as n from pg_locks where not granted`);
-      waiting = row.n;
-    }
+    await waitForBlockedUpdate();
   });
   const { code, stderr, output } = await child!;
   assert.equal(code, 0, stderr);
-  assert.deepEqual(output?.result, { demoted: [], changedMeanwhile: [id], semanticRemovalFailed: [] });
+  assert.deepEqual(output?.result, { demoted: [], changedMeanwhile: [id], removalRetried: [], semanticRemovalFailed: [] });
   const [row] = await db.select().from(translations).where(eq(translations.id, id));
   assert.deepEqual([row.status, row.version], ['approved', 2]);
+});
+
+test('--apply stops when Redis goes away, reports what it did, and the next run queues the missed removal', async () => {
+  const id = await seedAutoApproved(96);
+  await db.insert(semanticTranslationMemory).values({
+    translationId: id, instanceId: '0x1', englishText: 'Good morning', vietnameseText: 'Chào buổi sáng', embeddingModel: 'test', sourceHash: 'test',
+  });
+  for (const queue of allQueues()) await queue.obliterate({ force: true });
+  const argv = ['--min-score', '97', '--apply', '--actor', 'owner', '--backup', writeBackup('Sims4Hub_Redis_2026-12-31_v1.dump')];
+
+  // Redis through a proxy that the test can cut.
+  const redis = new URL(process.env.REDIS_URL!);
+  const sockets = new Set<Socket>();
+  const proxy = createServer((client) => {
+    const upstream = connect(Number(redis.port), redis.hostname);
+    for (const socket of [client, upstream]) sockets.add(socket.on('error', () => {}));
+    client.pipe(upstream).pipe(client);
+  });
+  await new Promise<void>((resolve) => { proxy.listen(0, '127.0.0.1', resolve); });
+  const proxied = new URL(redis);
+  proxied.hostname = '127.0.0.1';
+  proxied.port = String((proxy.address() as AddressInfo).port);
+  const cut = () => {
+    proxy.close();
+    for (const socket of sockets) socket.destroy();
+  };
+
+  let child: ReturnType<typeof run> | undefined;
+  try {
+    await db.transaction(async (tx) => {
+      await tx.select().from(translations).where(eq(translations.id, id)).for('update');
+      child = runWithRedis(proxied.href, ...argv);
+      await waitForBlockedUpdate();
+      cut();
+    });
+  } finally {
+    cut();
+  }
+  const lost = await child!;
+  assert.equal(lost.code, 1, lost.stderr);
+  assert.match(lost.stderr, /Redis did not answer/);
+  const partial = { demoted: [id], changedMeanwhile: [], removalRetried: [], semanticRemovalFailed: [id] };
+  assert.deepEqual(lost.output?.result, partial);
+  assert.deepEqual((JSON.parse(readFileSync(path.join(DIR, lost.output.reportPath), 'utf8')) as Output).result, partial);
+  assert.deepEqual(await recordQueuedJobs(), []);
+
+  // The proxy is gone: the ping fails before the first write.
+  const before = await protectedTables();
+  const down = await runWithRedis(proxied.href, ...argv);
+  assert.equal(down.code, 1, down.stderr);
+  assert.match(down.stderr, /Redis did not answer/);
+  assert.deepEqual(await protectedTables(), before);
+
+  const retried = await run(...argv);
+  assert.equal(retried.code, 0, retried.stderr);
+  assert.deepEqual(retried.output?.result, { demoted: [], changedMeanwhile: [], removalRetried: [id], semanticRemovalFailed: [] });
+  assert.deepEqual((await recordQueuedJobs()).map((job) => job.data), [{ translationId: id, action: 'remove' }]);
 });
 
 test('--apply refuses to start without an actor and a verified dump of the last hour, and a run needs --min-score', async () => {

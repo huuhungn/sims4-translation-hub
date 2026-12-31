@@ -1360,8 +1360,10 @@ async function upsertDictionaryRecords(
       staleMarkedCount += missing.staleMarkedCount;
     }
 
+    // Also for an upload with source rows only: the workspace reads do not look for new packs.
+    await ensureDefaultWorkspaceAssignment();
+
     if (targetRecords.length > 0) {
-      await ensureDefaultWorkspaceAssignment();
       const [vanillaProject] = await db
         .select({ id: projects.id })
         .from(projects)

@@ -391,31 +391,49 @@ function getVanillaWorkspaceFileTitle(packTag: string): string {
   return rest.length > 0 ? rest.join(' - ') : displayName;
 }
 
+async function findDefaultWorkspaceAssignment(
+  executor: Pick<typeof db, 'select'>
+): Promise<DefaultWorkspaceAssignment | undefined> {
+  const [assignment] = await executor
+    .select({
+      workspaceKind: projects.kind,
+      projectId: projects.id,
+      projectKey: projects.key,
+      projectName: projects.name,
+      fileId: projectFiles.id,
+      fileSlug: projectFiles.slug,
+      fileTitle: projectFiles.title,
+      sourceScopeKind: projectFiles.sourceScopeKind,
+      sourceScopeKey: projectFiles.sourceScopeKey,
+      sourceLabel: projectFiles.title,
+    })
+    .from(projects)
+    .innerJoin(projectFiles, eq(projectFiles.projectId, projects.id))
+    .where(
+      and(
+        eq(projects.key, DEFAULT_PROJECT_KEY),
+        eq(projectFiles.slug, DEFAULT_FILE_SLUG)
+      )
+    )
+    .limit(1);
+  return assignment;
+}
+
+/** For reads: skips the scan for new packs and the inserts of `ensureDefaultWorkspaceAssignment` once the workspace exists. */
+export async function getDefaultWorkspaceAssignment(): Promise<DefaultWorkspaceAssignment> {
+  try {
+    return (await findDefaultWorkspaceAssignment(db)) ?? (await ensureDefaultWorkspaceAssignment());
+  } catch (error) {
+    if (error instanceof DatabaseError) throw error;
+    throw new DatabaseError('Failed to load default workspace assignment', error);
+  }
+}
+
+/** Creates the default project and one file per English source pack; every import of source rows must call it. */
 export async function ensureDefaultWorkspaceAssignment(): Promise<DefaultWorkspaceAssignment> {
   try {
     return await db.transaction(async (tx) => {
-      const [existingAssignment] = await tx
-        .select({
-          workspaceKind: projects.kind,
-          projectId: projects.id,
-          projectKey: projects.key,
-          projectName: projects.name,
-          fileId: projectFiles.id,
-          fileSlug: projectFiles.slug,
-          fileTitle: projectFiles.title,
-          sourceScopeKind: projectFiles.sourceScopeKind,
-          sourceScopeKey: projectFiles.sourceScopeKey,
-          sourceLabel: projectFiles.title,
-        })
-        .from(projects)
-        .innerJoin(projectFiles, eq(projectFiles.projectId, projects.id))
-        .where(
-          and(
-            eq(projects.key, DEFAULT_PROJECT_KEY),
-            eq(projectFiles.slug, DEFAULT_FILE_SLUG)
-          )
-        )
-        .limit(1);
+      const existingAssignment = await findDefaultWorkspaceAssignment(tx);
 
       await tx
         .insert(projects)
@@ -1012,7 +1030,7 @@ export async function getWorkspaceOptions(): Promise<{
 }> {
   try {
     const [assignment, allProjects, allFiles, approvedByFile] = await Promise.all([
-      ensureDefaultWorkspaceAssignment(),
+      getDefaultWorkspaceAssignment(),
       listProjects({ includeArchived: false }),
       listProjectFiles(),
       getApprovedCountsByFile(),

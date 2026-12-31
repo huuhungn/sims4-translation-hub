@@ -2,7 +2,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { projectFiles, projects } from '@/db/schema';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
-import { ensureDefaultWorkspaceAssignment } from '@/services/project.service';
+import { getDefaultWorkspaceAssignment } from '@/services/project.service';
 import type { ResolvedWorkspaceScope } from '@/types';
 
 export type WorkspaceAssignment = ResolvedWorkspaceScope;
@@ -12,7 +12,7 @@ export async function resolveWorkspaceAssignment(input: {
   fileId?: string;
 } = {}): Promise<WorkspaceAssignment> {
   if (!input.fileId && !input.projectId) {
-    return ensureDefaultWorkspaceAssignment();
+    return getDefaultWorkspaceAssignment();
   }
 
   try {

@@ -775,6 +775,7 @@ export default function AiTasksPage() {
           onOpenJob={openJobDetailById}
         />
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <div
             className={cn(

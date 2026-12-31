@@ -1,0 +1,2453 @@
+{
+  "wave": "W9-07d-char",
+  "cases": {
+    "source merge": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":3,\"processedCount\":3,\"insertedCount\":1,\"updatedCount\":2,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":2,\"changedCount\":1,\"unchangedCount\":1,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":1,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[]},\"receivedCount\":3,\"processedCount\":3,\"insertedCount\":1,\"updatedCount\":2,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":2,\"changedCount\":1,\"unchangedCount\":1,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":1,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[]}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "Changed English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "<id-2>",
+            "lastImportState": "changed"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-4>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "<id-2>",
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-5>",
+            "instanceId": "0x000000000000A0F1",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "New English source",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "<id-2>",
+            "lastImportState": "new"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-4>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "<id-2>",
+            "sourceKind": "dictionary",
+            "mode": "merge",
+            "scopeKey": "dictionary:source",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 3,
+            "processedCount": 3,
+            "insertedCount": 1,
+            "changedCount": 1,
+            "unchangedCount": 1,
+            "missingCount": 0,
+            "staleTranslationsCount": 1,
+            "orphanCount": 0,
+            "pendingVectorRefresh": true,
+            "summary": {
+              "snapshot": null,
+              "finalized": false,
+              "chunkIndex": null,
+              "totalChunks": null
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": [
+          {
+            "queue": "semantic-index",
+            "name": "semantic-index",
+            "id": "semantic-remove-1-*",
+            "data": {
+              "translationId": 1,
+              "action": "remove"
+            }
+          }
+        ]
+      }
+    },
+    "source chunk of a run": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":3,\"processedCount\":3,\"insertedCount\":1,\"updatedCount\":2,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":2,\"changedCount\":1,\"unchangedCount\":1,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":1,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[]},\"receivedCount\":3,\"processedCount\":3,\"insertedCount\":1,\"updatedCount\":2,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":2,\"changedCount\":1,\"unchangedCount\":1,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":1,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[],\"chunkIndex\":1,\"totalChunks\":2}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "Changed English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "00000000-0000-4000-8000-00000000d001",
+            "lastImportState": "changed"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "00000000-0000-4000-8000-00000000d001",
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-4>",
+            "instanceId": "0x000000000000A0F1",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "New English source",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "00000000-0000-4000-8000-00000000d001",
+            "lastImportState": "new"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "00000000-0000-4000-8000-00000000d001",
+            "sourceKind": "dictionary",
+            "mode": "merge",
+            "scopeKey": "dictionary:source",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 3,
+            "processedCount": 3,
+            "insertedCount": 1,
+            "changedCount": 1,
+            "unchangedCount": 1,
+            "missingCount": 0,
+            "staleTranslationsCount": 1,
+            "orphanCount": 0,
+            "pendingVectorRefresh": true,
+            "summary": {
+              "snapshot": null,
+              "finalized": false,
+              "chunkIndex": 1,
+              "totalChunks": 2
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": [
+          {
+            "queue": "semantic-index",
+            "name": "semantic-index",
+            "id": "semantic-remove-1-*",
+            "data": {
+              "translationId": 1,
+              "action": "remove"
+            }
+          }
+        ]
+      }
+    },
+    "source full snapshot": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":3,\"processedCount\":3,\"insertedCount\":1,\"updatedCount\":2,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":2,\"changedCount\":1,\"unchangedCount\":1,\"missingCount\":1,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":2,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[]},\"receivedCount\":3,\"processedCount\":3,\"insertedCount\":1,\"updatedCount\":2,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":2,\"changedCount\":1,\"unchangedCount\":1,\"missingCount\":1,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":2,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[],\"chunkIndex\":1,\"totalChunks\":1}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "Changed English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "00000000-0000-4000-8000-00000000d001",
+            "lastImportState": "changed"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "missing",
+            "lastImportRunId": null,
+            "lastImportState": "missing"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "00000000-0000-4000-8000-00000000d001",
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-4>",
+            "instanceId": "0x000000000000A0F1",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "New English source",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "00000000-0000-4000-8000-00000000d001",
+            "lastImportState": "new"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "00000000-0000-4000-8000-00000000d001",
+            "sourceKind": "dictionary",
+            "mode": "merge_mark_missing",
+            "scopeKey": "dictionary:source",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 3,
+            "processedCount": 3,
+            "insertedCount": 1,
+            "changedCount": 1,
+            "unchangedCount": 1,
+            "missingCount": 1,
+            "staleTranslationsCount": 2,
+            "orphanCount": 0,
+            "pendingVectorRefresh": true,
+            "summary": {
+              "snapshot": {
+                "shape": "single",
+                "fileNames": [
+                  "strings.csv"
+                ],
+                "fullSnapshot": true
+              },
+              "finalized": true,
+              "chunkIndex": 1,
+              "totalChunks": 1
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": [
+          {
+            "queue": "semantic-index",
+            "name": "semantic-index",
+            "id": "semantic-remove-1-*",
+            "data": {
+              "translationId": 1,
+              "action": "remove"
+            }
+          }
+        ]
+      }
+    },
+    "source full snapshot without its metadata": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_FULL_SNAPSHOT\",\"message\":\"Full snapshot metadata is required before source rows can be marked missing. Full snapshot mode requires an importRunId shared by all chunks. Full snapshot mode requires chunkIndex and totalChunks. Full snapshot mode requires snapshot.shape to be single or multipart. Full snapshot mode requires at least one source filename.\"}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "source drops rows without a key or text": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":1,\"processedCount\":1,\"insertedCount\":1,\"updatedCount\":0,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":0,\"changedCount\":0,\"unchangedCount\":0,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":0,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[]},\"receivedCount\":1,\"processedCount\":1,\"insertedCount\":1,\"updatedCount\":0,\"sourceInsertedCount\":1,\"sourceUpdatedCount\":0,\"changedCount\":0,\"unchangedCount\":0,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":0,\"pendingVectorRefresh\":true,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[]}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-4>",
+            "instanceId": "0x000000000000A0F1",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "New English source",
+            "sourceLifecycle": "active",
+            "lastImportRunId": "<id-5>",
+            "lastImportState": "new"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "<id-5>",
+            "sourceKind": "dictionary",
+            "mode": "merge",
+            "scopeKey": "dictionary:source",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 1,
+            "processedCount": 1,
+            "insertedCount": 1,
+            "changedCount": 0,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "staleTranslationsCount": 0,
+            "orphanCount": 0,
+            "pendingVectorRefresh": true,
+            "summary": {
+              "snapshot": null,
+              "finalized": false,
+              "chunkIndex": null,
+              "totalChunks": null
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "source only rows without a key or text": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"EMPTY_FILE\",\"message\":\"No valid data rows found in the uploaded file.\"}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "source row without a pack": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\",0,\"Pack\"],\"code\":\"too_small\",\"message\":\"Pack is required.\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "source too many rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\"],\"code\":\"too_big\",\"message\":\"Too big: expected array to have <=1500 items\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "source no rows field": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\"],\"code\":\"invalid_type\",\"message\":\"Invalid input: expected array, received undefined\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "source invalid JSON": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_JSON\",\"message\":\"Request body must be valid JSON.\"}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "translation upload": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":4,\"processedCount\":3,\"insertedCount\":0,\"updatedCount\":1,\"sourceInsertedCount\":0,\"sourceUpdatedCount\":0,\"changedCount\":0,\"unchangedCount\":0,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":2,\"candidateAddedCount\":2,\"staleMarkedCount\":0,\"pendingVectorRefresh\":false,\"orphanCount\":0,\"invalidCount\":1,\"errorsSample\":[{\"index\":0,\"reason\":\"Skipped non-Vietnamese row for translation ingest: 0x000000000000A0F1/BASE_GAME/English\"}]},\"receivedCount\":4,\"processedCount\":3,\"insertedCount\":0,\"updatedCount\":1,\"sourceInsertedCount\":0,\"sourceUpdatedCount\":0,\"changedCount\":0,\"unchangedCount\":0,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":2,\"candidateAddedCount\":2,\"staleMarkedCount\":0,\"pendingVectorRefresh\":false,\"orphanCount\":0,\"invalidCount\":1,\"errorsSample\":[{\"index\":0,\"reason\":\"Skipped non-Vietnamese row for translation ingest: 0x000000000000A0F1/BASE_GAME/English\"}],\"chunkIndex\":1,\"totalChunks\":3}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản nhập đang chờ",
+            "status": "needs_review",
+            "version": 2,
+            "lastEditedBy": "dictionary-import"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "<id-4>",
+            "sourceKind": "translation_target",
+            "mode": "merge_only",
+            "scopeKey": "dictionary:target:Vietnamese",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 3,
+            "processedCount": 3,
+            "insertedCount": 0,
+            "changedCount": 3,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "staleTranslationsCount": 0,
+            "orphanCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "chunkIndex": null,
+              "totalChunks": null,
+              "targetImportMode": "merge_only",
+              "candidateAddedCount": 2,
+              "protectedApprovedCount": 2
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [
+          {
+            "id": 1,
+            "translationId": 3,
+            "version": 2,
+            "vietnameseText": "Bản nhập đang chờ",
+            "editedBy": "dictionary-import",
+            "editSource": "dictionary_import",
+            "createdAt": "<now>"
+          }
+        ],
+        "translationSuggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Bản nhập đã duyệt",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "dictionary-import:b5faf6f99169177b",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Bản nhập đã sửa",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "dictionary-import:5e5caff94529be30",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          {
+            "id": 3,
+            "translationId": 3,
+            "suggestedText": "Bản nhập đang chờ",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "dictionary-import:7770a821e01e4a6b",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "queuedJobs": []
+      }
+    },
+    "translation only English rows": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":1,\"processedCount\":0,\"insertedCount\":0,\"updatedCount\":0,\"sourceInsertedCount\":0,\"sourceUpdatedCount\":0,\"changedCount\":0,\"unchangedCount\":0,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":0,\"pendingVectorRefresh\":false,\"orphanCount\":0,\"invalidCount\":1,\"errorsSample\":[{\"index\":0,\"reason\":\"Skipped non-Vietnamese row for translation ingest: 0x000000000000A0F1/BASE_GAME/English\"}]},\"receivedCount\":1,\"processedCount\":0,\"insertedCount\":0,\"updatedCount\":0,\"sourceInsertedCount\":0,\"sourceUpdatedCount\":0,\"changedCount\":0,\"unchangedCount\":0,\"missingCount\":0,\"targetInsertedCount\":0,\"targetUpdatedCount\":0,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"staleMarkedCount\":0,\"pendingVectorRefresh\":false,\"orphanCount\":0,\"invalidCount\":1,\"errorsSample\":[{\"index\":0,\"reason\":\"Skipped non-Vietnamese row for translation ingest: 0x000000000000A0F1/BASE_GAME/English\"}]}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "translation row without text": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\",1,\"Source Text\"],\"code\":\"custom\",\"message\":\"Source Text is required.\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "translation empty rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\"],\"code\":\"too_small\",\"message\":\"Too small: expected array to have >=1 items\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "translation too many rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\"],\"code\":\"too_big\",\"message\":\"Too big: expected array to have <=1500 items\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "translation invalid JSON": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_JSON\",\"message\":\"Request body must be valid JSON.\"}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "simple upload": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":4,\"processedCount\":4,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":2,\"candidateAddedCount\":2,\"matchedSourceCount\":3,\"orphanCount\":1,\"invalidCount\":0,\"errorsSample\":[{\"index\":3,\"reason\":\"No English source row found for key 0x000000000000A0F1.\"}],\"exactDuplicateSkippedCount\":0,\"keysWithVariantCount\":0,\"variantRecordCount\":0,\"diagnostics\":{\"orphanReasonCounts\":{\"missing_english_source\":1,\"missing_workspace_pack_file\":0},\"orphanSamples\":[{\"index\":3,\"instanceId\":\"0x000000000000A0F1\",\"reason\":\"missing_english_source\",\"message\":\"No English source row found for key 0x000000000000A0F1.\",\"importedText\":\"Không có nguồn\"}],\"protectedApprovedSamples\":[{\"translationId\":1,\"instanceId\":\"0x000000000000A050\",\"pack\":\"BASE_GAME\",\"existingText\":\"Bản dịch approved\",\"importedText\":\"Bản nhập đã duyệt\",\"message\":\"Approved translation preserved; imported text added as a candidate.\"},{\"translationId\":2,\"instanceId\":\"0x000000000000A051\",\"pack\":\"BASE_GAME\",\"existingText\":\"Bản dịch human_edited\",\"importedText\":\"Bản nhập đã sửa\",\"message\":\"Approved translation preserved; imported text added as a candidate.\"}],\"updatedSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"previousText\":\"Bản dịch pending\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Existing needs-review translation updated from import.\"}],\"candidateSamples\":[{\"translationId\":1,\"instanceId\":\"0x000000000000A050\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đã duyệt\",\"message\":\"Candidate added for approved translation.\"},{\"translationId\":2,\"instanceId\":\"0x000000000000A051\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đã sửa\",\"message\":\"Candidate added for approved translation.\"},{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Human import candidate attached to updated translation.\"}],\"variantSamples\":[]}},\"receivedCount\":4,\"processedCount\":4,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":2,\"candidateAddedCount\":2,\"matchedSourceCount\":3,\"orphanCount\":1,\"invalidCount\":0,\"errorsSample\":[{\"index\":3,\"reason\":\"No English source row found for key 0x000000000000A0F1.\"}],\"exactDuplicateSkippedCount\":0,\"keysWithVariantCount\":0,\"variantRecordCount\":0,\"diagnostics\":{\"orphanReasonCounts\":{\"missing_english_source\":1,\"missing_workspace_pack_file\":0},\"orphanSamples\":[{\"index\":3,\"instanceId\":\"0x000000000000A0F1\",\"reason\":\"missing_english_source\",\"message\":\"No English source row found for key 0x000000000000A0F1.\",\"importedText\":\"Không có nguồn\"}],\"protectedApprovedSamples\":[{\"translationId\":1,\"instanceId\":\"0x000000000000A050\",\"pack\":\"BASE_GAME\",\"existingText\":\"Bản dịch approved\",\"importedText\":\"Bản nhập đã duyệt\",\"message\":\"Approved translation preserved; imported text added as a candidate.\"},{\"translationId\":2,\"instanceId\":\"0x000000000000A051\",\"pack\":\"BASE_GAME\",\"existingText\":\"Bản dịch human_edited\",\"importedText\":\"Bản nhập đã sửa\",\"message\":\"Approved translation preserved; imported text added as a candidate.\"}],\"updatedSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"previousText\":\"Bản dịch pending\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Existing needs-review translation updated from import.\"}],\"candidateSamples\":[{\"translationId\":1,\"instanceId\":\"0x000000000000A050\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đã duyệt\",\"message\":\"Candidate added for approved translation.\"},{\"translationId\":2,\"instanceId\":\"0x000000000000A051\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đã sửa\",\"message\":\"Candidate added for approved translation.\"},{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Human import candidate attached to updated translation.\"}],\"variantSamples\":[]},\"chunkIndex\":2,\"totalChunks\":2}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản nhập đang chờ",
+            "status": "needs_review",
+            "version": 2,
+            "lastEditedBy": "vietnamese-simple-import"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "00000000-0000-4000-8000-00000000d001",
+            "sourceKind": "translation_target",
+            "mode": "merge_only",
+            "scopeKey": "vietnamese-simple:target",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 4,
+            "processedCount": 4,
+            "insertedCount": 0,
+            "changedCount": 3,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "staleTranslationsCount": 0,
+            "orphanCount": 1,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "chunkIndex": 2,
+              "diagnostics": {
+                "orphanSamples": [
+                  {
+                    "index": 3,
+                    "reason": "missing_english_source",
+                    "message": "No English source row found for key 0x000000000000A0F1.",
+                    "instanceId": "0x000000000000A0F1",
+                    "importedText": "Không có nguồn"
+                  }
+                ],
+                "updatedSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Existing needs-review translation updated from import.",
+                    "instanceId": "0x000000000000A052",
+                    "importedText": "Bản nhập đang chờ",
+                    "previousText": "Bản dịch pending",
+                    "translationId": 3
+                  }
+                ],
+                "variantSamples": [],
+                "candidateSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Candidate added for approved translation.",
+                    "instanceId": "0x000000000000A050",
+                    "importedText": "Bản nhập đã duyệt",
+                    "translationId": 1
+                  },
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Candidate added for approved translation.",
+                    "instanceId": "0x000000000000A051",
+                    "importedText": "Bản nhập đã sửa",
+                    "translationId": 2
+                  },
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Human import candidate attached to updated translation.",
+                    "instanceId": "0x000000000000A052",
+                    "importedText": "Bản nhập đang chờ",
+                    "translationId": 3
+                  }
+                ],
+                "orphanReasonCounts": {
+                  "missing_english_source": 1,
+                  "missing_workspace_pack_file": 0
+                },
+                "protectedApprovedSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Approved translation preserved; imported text added as a candidate.",
+                    "instanceId": "0x000000000000A050",
+                    "existingText": "Bản dịch approved",
+                    "importedText": "Bản nhập đã duyệt",
+                    "translationId": 1
+                  },
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Approved translation preserved; imported text added as a candidate.",
+                    "instanceId": "0x000000000000A051",
+                    "existingText": "Bản dịch human_edited",
+                    "importedText": "Bản nhập đã sửa",
+                    "translationId": 2
+                  }
+                ]
+              },
+              "totalChunks": 2,
+              "targetImportMode": "merge_only",
+              "variantRecordCount": 0,
+              "candidateAddedCount": 2,
+              "keysWithVariantCount": 0,
+              "protectedApprovedCount": 2,
+              "exactDuplicateSkippedCount": 0
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [
+          {
+            "id": 1,
+            "translationId": 3,
+            "version": 2,
+            "vietnameseText": "Bản nhập đang chờ",
+            "editedBy": "vietnamese-simple-import",
+            "editSource": "vietnamese_simple_import",
+            "createdAt": "<now>"
+          }
+        ],
+        "translationSuggestions": [
+          {
+            "id": 1,
+            "translationId": 1,
+            "suggestedText": "Bản nhập đã duyệt",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "vietnamese-simple-import:b5faf6f99169177b",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          {
+            "id": 2,
+            "translationId": 2,
+            "suggestedText": "Bản nhập đã sửa",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "vietnamese-simple-import:5e5caff94529be30",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          {
+            "id": 3,
+            "translationId": 3,
+            "suggestedText": "Bản nhập đang chờ",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "vietnamese-simple-import:7770a821e01e4a6b",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "queuedJobs": []
+      }
+    },
+    "simple upload full snapshot": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":1,\"processedCount\":1,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"matchedSourceCount\":1,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[],\"exactDuplicateSkippedCount\":0,\"keysWithVariantCount\":0,\"variantRecordCount\":0,\"diagnostics\":{\"orphanReasonCounts\":{\"missing_english_source\":0,\"missing_workspace_pack_file\":0},\"orphanSamples\":[],\"protectedApprovedSamples\":[],\"updatedSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"previousText\":\"Bản dịch pending\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Existing needs-review translation updated from import.\"}],\"candidateSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Human import candidate attached to updated translation.\"}],\"variantSamples\":[]}},\"receivedCount\":1,\"processedCount\":1,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"matchedSourceCount\":1,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[],\"exactDuplicateSkippedCount\":0,\"keysWithVariantCount\":0,\"variantRecordCount\":0,\"diagnostics\":{\"orphanReasonCounts\":{\"missing_english_source\":0,\"missing_workspace_pack_file\":0},\"orphanSamples\":[],\"protectedApprovedSamples\":[],\"updatedSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"previousText\":\"Bản dịch pending\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Existing needs-review translation updated from import.\"}],\"candidateSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập đang chờ\",\"message\":\"Human import candidate attached to updated translation.\"}],\"variantSamples\":[]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản nhập đang chờ",
+            "status": "needs_review",
+            "version": 2,
+            "lastEditedBy": "vietnamese-simple-import"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "00000000-0000-4000-8000-00000000d001",
+            "sourceKind": "translation_target",
+            "mode": "full_snapshot",
+            "scopeKey": "vietnamese-simple:target",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 1,
+            "processedCount": 1,
+            "insertedCount": 0,
+            "changedCount": 1,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "staleTranslationsCount": 0,
+            "orphanCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "chunkIndex": null,
+              "diagnostics": {
+                "orphanSamples": [],
+                "updatedSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Existing needs-review translation updated from import.",
+                    "instanceId": "0x000000000000A052",
+                    "importedText": "Bản nhập đang chờ",
+                    "previousText": "Bản dịch pending",
+                    "translationId": 3
+                  }
+                ],
+                "variantSamples": [],
+                "candidateSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Human import candidate attached to updated translation.",
+                    "instanceId": "0x000000000000A052",
+                    "importedText": "Bản nhập đang chờ",
+                    "translationId": 3
+                  }
+                ],
+                "orphanReasonCounts": {
+                  "missing_english_source": 0,
+                  "missing_workspace_pack_file": 0
+                },
+                "protectedApprovedSamples": []
+              },
+              "totalChunks": null,
+              "targetImportMode": "full_snapshot",
+              "variantRecordCount": 0,
+              "candidateAddedCount": 0,
+              "keysWithVariantCount": 0,
+              "protectedApprovedCount": 0,
+              "exactDuplicateSkippedCount": 0
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [
+          {
+            "id": 1,
+            "translationId": 3,
+            "version": 2,
+            "vietnameseText": "Bản nhập đang chờ",
+            "editedBy": "vietnamese-simple-import",
+            "editSource": "vietnamese_simple_import",
+            "createdAt": "<now>"
+          }
+        ],
+        "translationSuggestions": [
+          {
+            "id": 1,
+            "translationId": 3,
+            "suggestedText": "Bản nhập đang chờ",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "vietnamese-simple-import:7770a821e01e4a6b",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "queuedJobs": []
+      }
+    },
+    "simple drops rows without a key or text": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"receivedCount\":1,\"processedCount\":1,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"matchedSourceCount\":1,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[],\"exactDuplicateSkippedCount\":0,\"keysWithVariantCount\":0,\"variantRecordCount\":0,\"diagnostics\":{\"orphanReasonCounts\":{\"missing_english_source\":0,\"missing_workspace_pack_file\":0},\"orphanSamples\":[],\"protectedApprovedSamples\":[],\"updatedSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"previousText\":\"Bản dịch pending\",\"importedText\":\"Bản nhập\",\"message\":\"Existing needs-review translation updated from import.\"}],\"candidateSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập\",\"message\":\"Human import candidate attached to updated translation.\"}],\"variantSamples\":[]}},\"receivedCount\":1,\"processedCount\":1,\"targetInsertedCount\":0,\"targetUpdatedCount\":1,\"targetUnchangedCount\":0,\"protectedApprovedCount\":0,\"candidateAddedCount\":0,\"matchedSourceCount\":1,\"orphanCount\":0,\"invalidCount\":0,\"errorsSample\":[],\"exactDuplicateSkippedCount\":0,\"keysWithVariantCount\":0,\"variantRecordCount\":0,\"diagnostics\":{\"orphanReasonCounts\":{\"missing_english_source\":0,\"missing_workspace_pack_file\":0},\"orphanSamples\":[],\"protectedApprovedSamples\":[],\"updatedSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"previousText\":\"Bản dịch pending\",\"importedText\":\"Bản nhập\",\"message\":\"Existing needs-review translation updated from import.\"}],\"candidateSamples\":[{\"translationId\":3,\"instanceId\":\"0x000000000000A052\",\"pack\":\"BASE_GAME\",\"importedText\":\"Bản nhập\",\"message\":\"Human import candidate attached to updated translation.\"}],\"variantSamples\":[]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản nhập",
+            "status": "needs_review",
+            "version": 2,
+            "lastEditedBy": "vietnamese-simple-import"
+          }
+        ],
+        "sourceImportRuns": [
+          {
+            "id": "<id-4>",
+            "sourceKind": "translation_target",
+            "mode": "merge_only",
+            "scopeKey": "vietnamese-simple:target",
+            "projectId": null,
+            "fileId": null,
+            "pack": null,
+            "locale": null,
+            "receivedCount": 1,
+            "processedCount": 1,
+            "insertedCount": 0,
+            "changedCount": 1,
+            "unchangedCount": 0,
+            "missingCount": 0,
+            "staleTranslationsCount": 0,
+            "orphanCount": 0,
+            "pendingVectorRefresh": false,
+            "summary": {
+              "chunkIndex": null,
+              "diagnostics": {
+                "orphanSamples": [],
+                "updatedSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Existing needs-review translation updated from import.",
+                    "instanceId": "0x000000000000A052",
+                    "importedText": "Bản nhập",
+                    "previousText": "Bản dịch pending",
+                    "translationId": 3
+                  }
+                ],
+                "variantSamples": [],
+                "candidateSamples": [
+                  {
+                    "pack": "BASE_GAME",
+                    "message": "Human import candidate attached to updated translation.",
+                    "instanceId": "0x000000000000A052",
+                    "importedText": "Bản nhập",
+                    "translationId": 3
+                  }
+                ],
+                "orphanReasonCounts": {
+                  "missing_english_source": 0,
+                  "missing_workspace_pack_file": 0
+                },
+                "protectedApprovedSamples": []
+              },
+              "totalChunks": null,
+              "targetImportMode": "merge_only",
+              "variantRecordCount": 0,
+              "candidateAddedCount": 0,
+              "keysWithVariantCount": 0,
+              "protectedApprovedCount": 0,
+              "exactDuplicateSkippedCount": 0
+            },
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "translationVersions": [
+          {
+            "id": 1,
+            "translationId": 3,
+            "version": 2,
+            "vietnameseText": "Bản nhập",
+            "editedBy": "vietnamese-simple-import",
+            "editSource": "vietnamese_simple_import",
+            "createdAt": "<now>"
+          }
+        ],
+        "translationSuggestions": [
+          {
+            "id": 1,
+            "translationId": 3,
+            "suggestedText": "Bản nhập",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": "<now>",
+            "createdBy": "vietnamese-simple-import:eafa7e441f68f255",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          }
+        ],
+        "queuedJobs": []
+      }
+    },
+    "simple only rows without a key or text": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"EMPTY_FILE\",\"message\":\"No valid data rows found in the uploaded file.\"}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "simple unknown mode": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"mode\"],\"code\":\"invalid_value\",\"message\":\"Invalid option: expected one of \\\"merge_only\\\"|\\\"full_snapshot\\\"\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "simple too many rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\"],\"code\":\"too_big\",\"message\":\"Too big: expected array to have <=1500 items\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "simple no rows field": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"rows\"],\"code\":\"invalid_type\",\"message\":\"Invalid input: expected array, received undefined\"}]}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    },
+    "simple invalid JSON": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_JSON\",\"message\":\"Request body must be valid JSON.\"}}",
+      "written": {
+        "sources": [
+          {
+            "id": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source approved",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source human_edited",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          },
+          {
+            "id": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "pack": "BASE_GAME",
+            "lang": "English",
+            "value": "English source pending",
+            "sourceLifecycle": "active",
+            "lastImportRunId": null,
+            "lastImportState": "unchanged"
+          }
+        ],
+        "translations": [
+          {
+            "id": 1,
+            "sourceId": "<id-1>",
+            "instanceId": "0x000000000000A050",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source approved",
+            "vietnameseText": "Bản dịch approved",
+            "status": "approved",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 2,
+            "sourceId": "<id-2>",
+            "instanceId": "0x000000000000A051",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source human_edited",
+            "vietnameseText": "Bản dịch human_edited",
+            "status": "human_edited",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          },
+          {
+            "id": 3,
+            "sourceId": "<id-3>",
+            "instanceId": "0x000000000000A052",
+            "dlcTag": "BASE_GAME",
+            "englishText": "English source pending",
+            "vietnameseText": "Bản dịch pending",
+            "status": "pending",
+            "version": 1,
+            "lastEditedBy": "seed-editor"
+          }
+        ],
+        "sourceImportRuns": [],
+        "translationVersions": [],
+        "translationSuggestions": [],
+        "queuedJobs": []
+      }
+    }
+  }
+}

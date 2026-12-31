@@ -503,7 +503,7 @@ from the branch `npx tsx scripts/ops/capture-mcp-route-shapes.ts --base-url http
 difference. The MCP routes are the (method, path) pairs of the `client.get|post|put|patch|delete(...)` calls in
 `mcp/sims4-hub-mcp-server/src/index.ts` (today 27 get, 22 post, 2 patch, 2 delete: 53 calls, plus one
 `client.runtimeInfo()`, a local method that sends no request; `src/http-client.ts`
-contains no `/api/` path, only the transport and the `.env` password walk). Limit, accepted: SCRATCH forces every LLM
+contains no `/api/` path, only the transport). Limit, accepted: SCRATCH forces every LLM
 URL dead, so for the LLM-backed routes (evaluate-single, rag-quality, context-preview and similar) the fixture pins the
 error shape, not the success shape; their success paths are covered by W3-02's LLM replay. Required for every wave that
 touches a route or service reached by those calls (all W7, W1-07, W8-03a/b, W8-07, W8-09, W9-07a-c, W9-09).
@@ -3704,9 +3704,13 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
 - Steps: first confirm, read-only and without printing values, that every MCP client config on this PC that starts
   `sims4-hub` passes the password through env (key present); if one does not, stop and post a notice instead.
 - Files: `mcp/sims4-hub-mcp-server/src/index.ts`, `mcp/sims4-hub-mcp-server/src/http-client.ts` (delete
-  `readRepoEnvValue` and its call), its tests.
+  `readRepoEnvValue` and its call), its tests, `docs/mcp.md`.
 - Verify: `STD`; `MCP-CHECK`.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-31): the first step is met. The one client config that starts `sims4-hub` starts node with
+  `--env-file=<main checkout>/.env`, so `ADMIN_PASSWORD` is in the process env (ruling of 2026-12-31 in #98, point 3).
+  `docs/mcp.md` joins `Files` because it described the fallback and has to describe this form. `src/index.ts` needs no
+  edit: it never named the fallback.
 
 ### D6 Deploy gate 6
 - Type: ops (live deploy); Deps: every W9-* row merged or skipped; OWNER-NOTIFY: yes

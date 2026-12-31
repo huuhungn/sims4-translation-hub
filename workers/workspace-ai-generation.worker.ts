@@ -4,7 +4,8 @@ import {
   WORKSPACE_AI_GENERATION_QUEUE_NAME,
   type WorkspaceAiGenerationJobData,
 } from '@/lib/queue';
-import { generateFallbackTranslationWithMetadata } from '@/services/generation.service';
+import { generateFallbackTranslationWithMetadata, type GenerationRuntimeHooks } from '@/services/generation.service';
+import { refineSuggestionFromFeedback } from '@/services/suggestion-refine.service';
 import { listTranslationsForBatchTranslation } from '@/services/translation.service';
 import {
   completeProcessingAiSuggestion,
@@ -31,7 +32,7 @@ async function updateWorkspaceAiGenerationProgress(
 }
 
 async function processWorkspaceAiGenerationJob(job: Job<WorkspaceAiGenerationJobData>) {
-  const { translationId, suggestionId, editorId } = job.data;
+  const { translationId, suggestionId, editorId, refine } = job.data;
   const draftModelName = getTranslationDraftModelName(job.data.draftModelName);
   const runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
   const draftProfile = getTranslationDraftProfile(draftModelName);
@@ -63,20 +64,7 @@ async function processWorkspaceAiGenerationJob(job: Job<WorkspaceAiGenerationJob
     }
 
     await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-    const generated = await generateFallbackTranslationWithMetadata({
-      id: translation.id,
-      instanceId: translation.instanceId,
-      projectId: translation.projectId,
-      fileId: translation.fileId,
-      dlcTag: translation.dlcTag,
-      categoryTag: translation.categoryTag,
-      englishText: translation.englishText,
-      vietnameseText: translation.vietnameseText,
-      aiSuggestion: translation.aiSuggestion,
-      status: translation.status,
-      candidates: [],
-      candidateScores: null,
-    }, {
+    const runtime: GenerationRuntimeHooks = {
       onLlmQueueWaitStart: async () => {
         await updateWorkspaceAiGenerationProgress(job, {
           stage: 'waiting_for_chat_slot',
@@ -102,7 +90,23 @@ async function processWorkspaceAiGenerationJob(job: Job<WorkspaceAiGenerationJob
         });
       },
       draftModelName,
-    });
+    };
+    const generated = refine
+      ? await refineSuggestionFromFeedback({ ...refine, englishText: translation.englishText }, runtime)
+      : await generateFallbackTranslationWithMetadata({
+          id: translation.id,
+          instanceId: translation.instanceId,
+          projectId: translation.projectId,
+          fileId: translation.fileId,
+          dlcTag: translation.dlcTag,
+          categoryTag: translation.categoryTag,
+          englishText: translation.englishText,
+          vietnameseText: translation.vietnameseText,
+          aiSuggestion: translation.aiSuggestion,
+          status: translation.status,
+          candidates: [],
+          candidateScores: null,
+        }, runtime);
 
     await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
     await updateWorkspaceAiGenerationProgress(job, {
@@ -118,10 +122,13 @@ async function processWorkspaceAiGenerationJob(job: Job<WorkspaceAiGenerationJob
     await completeProcessingAiSuggestion({
       suggestionId,
       suggestedText: generated.text,
-      evaluationReason: generated.provider === 'approved_memory'
-        ? `Single-row AI suggestion reused an exact approved-memory match (${generated.draftProfile}).`
-        : `Single-row AI suggestion generated. Draft model: ${generated.modelName} (${generated.draftProfile}).`,
+      evaluationReason: refine
+        ? `Refined from suggestion #${refine.suggestionId} with the judge's error list. Draft model: ${generated.modelName} (${generated.draftProfile}).`
+        : generated.provider === 'approved_memory'
+          ? `Single-row AI suggestion reused an exact approved-memory match (${generated.draftProfile}).`
+          : `Single-row AI suggestion generated. Draft model: ${generated.modelName} (${generated.draftProfile}).`,
       completedBy: editorId,
+      refinedFromSuggestionId: refine?.suggestionId,
     });
 
     await updateWorkspaceAiGenerationProgress(job, {

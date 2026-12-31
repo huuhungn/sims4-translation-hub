@@ -1,7 +1,7 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
-import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import { AppError, DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { isProtectedStatus } from '@/domain/translation-status';
 import { scheduleSemanticSync, type SemanticScheduleResult } from '../semantic-memory.service';
 import { currentSourceReviewSnapshotSql } from '../source-snapshot.service';
@@ -326,6 +326,8 @@ export async function createTranslationSuggestion(input: {
 export async function createProcessingAiSuggestion(input: {
   translationId: number;
   createdBy: string;
+  /** Answers 409 while another AI suggestion of the row is running, instead of handing that one back. */
+  rejectIfProcessing?: boolean;
 }): Promise<{ suggestion: TranslationSuggestionDto; created: boolean }> {
   try {
     return await db.transaction(async (tx) => {
@@ -357,6 +359,9 @@ export async function createProcessingAiSuggestion(input: {
         .limit(1);
 
       if (existingProcessing) {
+        if (input.rejectIfProcessing) {
+          throw new AppError('An AI suggestion for this row is still being generated.', 409, 'AI_GENERATION_RUNNING');
+        }
         return { suggestion: existingProcessing, created: false };
       }
 
@@ -418,7 +423,7 @@ export async function createProcessingAiSuggestion(input: {
       return { suggestion, created: true };
     });
   } catch (error) {
-    if (error instanceof NotFoundError) throw error;
+    if (error instanceof AppError) throw error;
     throw new DatabaseError(`Failed to queue AI suggestion for translation #${input.translationId}`, error);
   }
 }
@@ -428,6 +433,8 @@ export async function completeProcessingAiSuggestion(input: {
   suggestedText: string;
   evaluationReason: string;
   completedBy: string;
+  /** Set for a refine: the `translations` row is not written at all, and the audit entry keeps the reason. */
+  refinedFromSuggestionId?: number;
 }): Promise<TranslationSuggestionDto> {
   const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
@@ -492,21 +499,23 @@ export async function completeProcessingAiSuggestion(input: {
         throw new ValidationError('AI suggestion is not owned by this worker or is no longer processing.');
       }
 
-      await tx
-        .update(translations)
-        .set({
-          aiSuggestion: suggestedText,
-          aiSuggestedAt: now,
-          status: sql`case
-            when ${protectedStatusSql(translations.status)}
-              then ${translations.status}
-            else 'ai_translated'
-          end`,
-          evaluationReason: input.evaluationReason,
-          evaluatedAt: null,
-          updatedAt: now,
-        })
-        .where(eq(translations.id, suggestion.translationId));
+      if (input.refinedFromSuggestionId === undefined) {
+        await tx
+          .update(translations)
+          .set({
+            aiSuggestion: suggestedText,
+            aiSuggestedAt: now,
+            status: sql`case
+              when ${protectedStatusSql(translations.status)}
+                then ${translations.status}
+              else 'ai_translated'
+            end`,
+            evaluationReason: input.evaluationReason,
+            evaluatedAt: null,
+            updatedAt: now,
+          })
+          .where(eq(translations.id, suggestion.translationId));
+      }
 
       await tx.insert(auditLog).values({
         action: 'translation.ai_generation_completed',
@@ -514,6 +523,9 @@ export async function completeProcessingAiSuggestion(input: {
         entityId: suggestion.id,
         details: {
           translationId: suggestion.translationId,
+          ...(input.refinedFromSuggestionId === undefined
+            ? {}
+            : { refinedFromSuggestionId: input.refinedFromSuggestionId, evaluationReason: input.evaluationReason }),
         },
         performedBy: input.completedBy,
         createdAt: now,

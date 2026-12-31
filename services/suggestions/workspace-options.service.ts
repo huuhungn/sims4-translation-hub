@@ -300,7 +300,8 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     isRecommended: isNotScored ? false : matchedScore?.autoApproveEligible ?? legacyRecommended,
     rubric: matchedScore?.rubric ?? null,
     riskFlags: matchedScore?.riskFlags ?? [],
-    mqmErrors: matchedScore?.mqmErrors,
+    // An edited suggestion keeps the score of its id, but the error list belongs to the text the judge read.
+    mqmErrors: matchedScore?.text.trim() === normalizedSuggestionText ? matchedScore.mqmErrors : undefined,
     groundingWarnings: matchedScore?.groundingWarnings ?? [],
     languageStatus: matchedScore?.languageStatus,
     formatStatus: matchedScore?.formatStatus,

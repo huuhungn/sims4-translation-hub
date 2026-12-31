@@ -195,6 +195,18 @@ export async function generateAiSuggestion(rowId: string, scope: RowScope) {
   );
 }
 
+export async function refineSuggestion(rowId: string, suggestionId: number) {
+  const response = await fetch(
+    `/api/workspace/strings/${encodeURIComponent(rowId)}/refine-suggestion`,
+    { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify({ suggestionId }) }
+  );
+  return readData<WorkspaceSuggestionCreateResponse>(
+    response,
+    `/api/workspace/strings/${rowId}/refine-suggestion`,
+    'Không viết lại được phương án theo lỗi AI nêu'
+  );
+}
+
 export async function approveSuggestion(suggestionId: number, warningOverrideReason?: string) {
   const url = `/api/workspace/suggestions/${suggestionId}/approve`;
   const response = await fetch(url, {

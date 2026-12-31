@@ -8,6 +8,7 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  WandSparkles,
 } from 'lucide-react';
 import { actionButtonVariants, compactActionButtonBase } from '@/app/workspace/_lib/constants';
 import { formatUpdatedAt } from '@/app/workspace/_lib/labels';
@@ -61,6 +62,8 @@ type SuggestionOptionsListProps = {
   handleEditSuggestion: (suggestion: WorkspaceSuggestion) => void;
   editingSuggestionId: number | null;
   handleEvaluateSingleSuggestion: (suggestionId: number, textToEvaluate: string) => Promise<void>;
+  handleRefineSuggestion: (suggestionId: number) => Promise<void>;
+  refiningSuggestionId: number | null;
   detailEvaluationBusy: boolean;
   handleEvaluateActiveOptions: (options?: {
     autoApprove?: boolean;
@@ -99,6 +102,8 @@ export function SuggestionOptionsList({
   handleEditSuggestion,
   editingSuggestionId,
   handleEvaluateSingleSuggestion,
+  handleRefineSuggestion,
+  refiningSuggestionId,
   detailEvaluationBusy,
   handleEvaluateActiveOptions,
   handleUnapprove,
@@ -440,6 +445,22 @@ export function SuggestionOptionsList({
 		                    >
                         <BookOpen className="h-4 w-4" />
                         Chấm sâu
+                      </button>
+                    ) : null}
+                    {suggestion.mqmErrors?.length && !isHistoryOption && !isProcessingOption && !isFailedOption ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleRefineSuggestion(suggestion.id)}
+                        disabled={optionMutationLocked || detailEvaluationBusy || evaluatingSuggestionId !== null || refiningSuggestionId !== null}
+                        className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
+                        title="Nhờ AI viết lại phương án này theo danh sách lỗi của lượt chấm. Kết quả là một phương án mới, bản đã duyệt không đổi."
+                      >
+                        {refiningSuggestionId === suggestion.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <WandSparkles className="h-4 w-4" />
+                        )}
+                        Viết lại theo lỗi
                       </button>
                     ) : null}
                     {scorePercent !== null ? (

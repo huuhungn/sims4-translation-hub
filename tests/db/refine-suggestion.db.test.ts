@@ -2,16 +2,17 @@
 // `translations` row and its versions stay byte for byte, whatever the status of the row.
 import { REPLAY_MODEL } from './eval-replay-env';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
+import { POST } from '@/app/api/workspace/strings/[id]/refine-suggestion/route';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translationVersions } from '@/db/schema';
 import {
   createProcessingAiSuggestion,
   listWorkspaceOptions,
   recordWorkspaceOptionEvaluationScore,
+  updateTranslationSuggestion,
 } from '@/services/translation-suggestions.service';
 import type { MqmError, TranslationStatus } from '@/types';
 import { workspaceAiGenerationWorker } from '@/workers/workspace-ai-generation.worker';
@@ -23,10 +24,6 @@ import { SEEDED_STATUSES, seedTranslationStatuses } from './seed-translation-sta
 // Before the harness closes the shared Redis connection; forced for the reason given in batch-translate-worker.db.test.ts.
 after(() => workspaceAiGenerationWorker.close(true));
 registerTestDatabaseHooks();
-
-// The route merges in W11-05b3, after this file (scripts/check-untouched-writers.mjs); that PR removes the skip.
-const ROUTE = 'app/api/workspace/strings/[id]/refine-suggestion/route';
-const skip = existsSync(`${ROUTE}.ts`) ? false : `${ROUTE}.ts arrives in W11-05b3`;
 
 const ORIGINAL = 'Bản dịch "dở"';
 const REFINED = 'Bản dịch đã sửa';
@@ -50,8 +47,7 @@ async function seedScored(statuses: readonly TranslationStatus[], errors: MqmErr
 }
 
 async function post(rowId: number | string, suggestionId: number) {
-  const { POST } = await import(`@/${ROUTE}`);
-  const response: Response = await POST(
+  const response = await POST(
     new NextRequest('http://127.0.0.1/api/workspace/strings/x/refine-suggestion', {
       method: 'POST', headers: { ...(await signedInHeaders()), 'content-type': 'application/json' }, body: JSON.stringify({ suggestionId }),
     }),
@@ -81,7 +77,7 @@ test('the options of a row carry the error list of a scored suggestion, whatever
   }
 });
 
-test('a refine adds exactly one suggestion and never writes the row or its versions', { skip }, async () => {
+test('a refine adds exactly one suggestion and never writes the row or its versions', async () => {
   for (const { id, status, englishText, suggestionId } of await seedScored(SEEDED_STATUSES)) {
     const before = await readRow(id);
     assert.equal(before.versions.length, 1);
@@ -113,7 +109,7 @@ test('a refine adds exactly one suggestion and never writes the row or its versi
   }
 });
 
-test('a refine is refused without an error list, for a history option, another row and a running generation', { skip }, async () => {
+test('a refine is refused without an error list, for a history option, another row and a running generation', async () => {
   const [noList] = await seedScored(['approved'], null);
   const [emptyList] = await seedScored(['approved'], []);
   const [scored] = await seedScored(['approved']);
@@ -128,11 +124,26 @@ test('a refine is refused without an error list, for a history option, another r
   assert.deepEqual(await refused(scored.id, emptyList.suggestionId), [404, 'NOT_FOUND']);
   for (const { id } of [noList, emptyList, scored]) assert.equal((await readRow(id)).suggestions.length, 1);
 
+  // The error list belongs to the text the judge read, so an edit hides it until the next evaluation.
+  const [edited] = await seedScored(['approved']);
+  await updateTranslationSuggestion({ suggestionId: edited.suggestionId, suggestedText: 'Bản dịch đã sửa tay', updatedBy: 'test' });
+  assert.equal((await listWorkspaceOptions(edited.id)).find((o) => o.id === edited.suggestionId)?.mqmErrors, undefined);
+  assert.deepEqual(await refused(edited.id, edited.suggestionId), [400, 'VALIDATION_ERROR']);
+
   await createProcessingAiSuggestion({ translationId: scored.id, createdBy: 'ai-worker@test' });
   assert.deepEqual(await refused(scored.id, scored.suggestionId), [409, 'AI_GENERATION_RUNNING']);
 });
 
-test('a refine that breaks the game syntax fails its suggestion only, and a second click runs again', { skip }, async () => {
+test('a refine that returns the same text, or the same text in another case, fails with that reason', async () => {
+  const [{ id, suggestionId }] = await seedScored(['approved']);
+  for (const [reply, reason] of [[ORIGINAL, /returned the same text/], ['Bản Dịch "Dở"', /only letter case or spacing: Bản Dịch "Dở"/]] as const) {
+    const { error } = await refine(id, suggestionId, reply);
+    assert.match(error ?? '', reason);
+    assert.deepEqual((await readRow(id)).suggestions.map((s) => s.status), ['ready', 'failed']);
+  }
+});
+
+test('a refine that breaks the game syntax fails its suggestion only, and a second click runs again', async () => {
   const [{ id, suggestionId }] = await seedScored(['approved']);
   const before = await readRow(id);
   const failed = await refine(id, suggestionId, 'Bản dịch {0.SimFirstName}');

@@ -4126,6 +4126,21 @@ files, as the header of `lib/community-tm-import.ts` does.
   (`characterizedBy: null` in `untouched-writers.json`), so `check-untouched-writers` blocks any added line in that worker.
   W11-05b1 adds `tests/db/ai-generation-worker.db.test.ts` and merges first. The same check wants the DB test of the new
   route on main before the route, so W11-05b2 adds `tests/db/refine-suggestion.db.test.ts` and W11-05b3 is the feature.
+  (2) Steps 2 and 3 disagreed: `evaluationReason` is a column of `translations`, and `completeProcessingAiSuggestion` writes
+  that row (AI text, reason, `evaluatedAt`, and the status of an unprotected row). Step 3 wins. With the new
+  `refinedFromSuggestionId` the function does not write the row at all, and the `translation.ai_generation_completed`
+  audit entry of the new suggestion keeps the reason and the source suggestion.
+  (3) The refine generation is in the new `services/suggestion-refine.service.ts`, because W11-07 held
+  `services/generation.service.ts`. The UI action is in `hooks/workspace/useSuggestionActions.ts` and
+  `app/workspace/_lib/workspace-api.ts`, not in `useWorkspaceSuggestions.ts`, which only loads the list.
+  (4) An empty `mqmErrors` list gets 400 like a missing one. While another AI suggestion of the row is being generated the
+  route answers 409 (`rejectIfProcessing`, checked inside the lock), because `createProcessingAiSuggestion` would hand
+  back that one and the refine would be lost. A suggestion edited after its evaluation has no error list any more (400).
+  (5) A failed suggestion is reused with its id, and BullMQ ignores a new job while it keeps the failed one of the same id,
+  so the route removes that job first. `generate-ai-suggestion` does not do this yet (follow-up, not in this wave).
+  (6) A rewrite that changes nothing, or only letter case or spacing, fails with that reason and the new text in it. The
+  option list and `candidate_scores` hold one entry per case-insensitive text, and approval reads both, so showing two
+  case variants needs its own wave.
 
 ### W11-06 Manual demotion script for a raised auto-approve threshold
 - Type: ops; Size: ~300; Deps: W10-01; Parallel: yes with W11-01..W11-07 (new files; `package.json` one script line,

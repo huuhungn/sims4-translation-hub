@@ -33,6 +33,8 @@ type ApprovedSweepRow = {
   sourceScopeKey: string;
   dlcTag: string | null;
   englishText: string;
+  /** The row's `english_text`, which its scores were made for, when `englishText` is the current source. */
+  storedEnglishText?: string;
   vietnameseText: string;
   candidateScores: CandidateScore[] | null;
 };
@@ -453,7 +455,10 @@ export function classifyApprovedQualityRow(input: {
   }
 
   const matchingScore = findMatchingCandidateScore(input.row);
-  const staleCandidateScore = Boolean(matchingScore && isCandidateScoreStale(matchingScore, input.freshness));
+  const staleCandidateScore = Boolean(
+    matchingScore &&
+      isCandidateScoreStale(matchingScore, input.freshness, input.row.storedEnglishText ?? input.row.englishText)
+  );
   if (!matchingScore) addUnique(warningReasons, 'missing_candidate_score');
   if (staleCandidateScore) addUnique(warningReasons, 'stale_candidate_score');
 
@@ -502,6 +507,7 @@ export function approvedRowsQuery(afterId = 0) {
       dlcTag: translations.dlcTag,
       // Lint the text export checks against: english_text keeps the text from the last edit and goes stale.
       englishText: sql<string>`coalesce(${currentSourceTextAtReviewSql()}, '')`,
+      storedEnglishText: translations.englishText,
       vietnameseText: translations.vietnameseText,
       candidateScores: translations.candidateScores,
     })

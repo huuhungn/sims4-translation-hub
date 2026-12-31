@@ -260,6 +260,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     confidenceScore: number | null;
     evaluationReason: string | null;
     aiSuggestion: string | null;
+    englishText: string;
   },
   freshness: EvaluationFreshnessContext | null = null
 ): TOption & WorkspaceOptionScoreFields {
@@ -309,7 +310,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     modelName: matchedScore?.modelName ?? null,
     contextPackHash: matchedScore?.contextPackHash ?? null,
     evaluatedAt: matchedScore?.evaluatedAt ?? null,
-    isScoreStale: Boolean(matchedScore && isCandidateScoreStale(matchedScore, freshness)),
+    isScoreStale: Boolean(matchedScore && isCandidateScoreStale(matchedScore, freshness, scoring.englishText)),
     ragTrustLevel: matchedScore?.ragTrustLevel,
     ragEvidenceSummary: matchedScore?.ragEvidenceSummary,
     evidenceWarnings: matchedScore?.evidenceWarnings ?? [],
@@ -636,6 +637,7 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
         evaluationReason: translations.evaluationReason,
         aiSuggestion: translations.aiSuggestion,
         vietnameseText: translations.vietnameseText,
+        englishText: translations.englishText,
       })
       .from(translations)
       .where(eq(translations.id, translationId))
@@ -681,6 +683,7 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
       confidenceScore: translation.confidenceScore,
       evaluationReason: translation.evaluationReason,
       aiSuggestion: translation.aiSuggestion,
+      englishText: translation.englishText,
     };
     const currentDraftText = translation.vietnameseText?.trim() ?? '';
 

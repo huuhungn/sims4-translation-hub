@@ -106,6 +106,7 @@ export interface SingleTranslationEvaluationResult {
   promptHash?: string | null;
   modelName?: string | null;
   contextPackHash?: string | null;
+  sourceHash?: string;
   evaluatedAt?: string | null;
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;

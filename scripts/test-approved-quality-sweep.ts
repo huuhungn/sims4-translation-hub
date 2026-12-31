@@ -21,6 +21,7 @@ async function main() {
     classifyApprovedWarningFinding,
     parseApprovedWarningReviewArgs,
   } = await import('./ops/approved-warning-review');
+  const { hashSourceText } = await import('../domain/evaluation/freshness');
 
   const freshness = {
     evaluationVersion: 'sims4-eval-v3.0',
@@ -301,6 +302,24 @@ async function main() {
     freshness,
   });
   assert.equal(simoleonsPluralVariant.warningReasons.includes('locked_glossary_missing'), false);
+
+  // The scores belong to the stored english_text, not to the current source the other checks read.
+  const staleBySource = (storedEnglishText: string) => classifyApprovedQualityRow({
+    row: {
+      id: 37,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Feed the cats.',
+      storedEnglishText,
+      vietnameseText: 'Cho m\u00e8o \u0103n.',
+      candidateScores: [{ ...currentCandidateScore('Cho m\u00e8o \u0103n.'), sourceHash: hashSourceText('Feed the cat.') }],
+    },
+    glossaryEntries: [],
+    freshness,
+  }).staleCandidateScore;
+  assert.equal(staleBySource('Feed the cat.'), false);
+  assert.equal(staleBySource('Feed the dog.'), true);
 
   const mtKomorebiLocalizedVariant = classifyApprovedQualityRow({
     row: {

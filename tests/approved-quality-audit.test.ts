@@ -22,6 +22,7 @@ const approvedRow = (id: number) => ({
   sourceScopeKey: 'BASE_GAME',
   dlcTag: null,
   englishText: `Buy Term${id % TERM_COUNT} for the household today`,
+  storedEnglishText: `Buy Term${id % TERM_COUNT} for the household today`,
   vietnameseText: 'Mua món này cho cả nhà hôm nay',
   candidateScores: null,
 });

@@ -176,6 +176,7 @@ export async function evaluateTranslationCandidates(
     evaluationPrompt: prompts.evaluationPrompt,
     modelName: getConfiguredEvaluationChatModelName(),
     contextPack,
+    englishText: translation.englishText,
   });
 
   if (parsed.candidateScores.length !== translation.candidates.length) {
@@ -625,6 +626,7 @@ function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEva
     evaluationPrompt: prompts.evaluationPrompt,
     modelName: getConfiguredEvaluationChatModelName(),
     contextPack,
+    englishText: translation.englishText,
     performance: {
       contextBuildMs: contextPack.latencyBreakdown?.contextBuildMs ?? contextBuildMs,
       ragOnlyMs: contextPack.retrievalTrace.latencyMs,
@@ -755,6 +757,7 @@ function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEva
         promptHash: candidate.promptHash ?? null,
         modelName: candidate.modelName ?? null,
         contextPackHash: candidate.contextPackHash ?? null,
+        sourceHash: candidate.sourceHash,
         evaluatedAt: candidate.evaluatedAt ?? null,
         ragTrustLevel: candidate.ragTrustLevel,
         ragEvidenceSummary: candidate.ragEvidenceSummary,

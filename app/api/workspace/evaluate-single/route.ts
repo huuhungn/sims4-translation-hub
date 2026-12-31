@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
             promptHash: result.promptHash,
             modelName: result.modelName,
             contextPackHash: result.contextPackHash,
+            clientEnglishText: params.englishText,
             evaluatedAt: result.evaluatedAt,
             ragTrustLevel: result.ragTrustLevel,
             ragEvidenceSummary: result.ragEvidenceSummary,

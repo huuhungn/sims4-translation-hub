@@ -573,6 +573,7 @@ export async function processSingleEvaluation(
             promptHash: result.promptHash,
             modelName: result.modelName,
             contextPackHash: result.contextPackHash,
+            sourceHash: result.sourceHash,
             evaluatedAt: result.evaluatedAt,
             ragTrustLevel: result.ragTrustLevel,
             ragEvidenceSummary: result.ragEvidenceSummary,

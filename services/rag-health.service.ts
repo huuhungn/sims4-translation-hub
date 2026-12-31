@@ -1679,7 +1679,7 @@ async function getScoreFreshnessHealth(): Promise<RagHealthReport['scoreFreshnes
   // A failed prompt load (null hash) drops the prompt-hash condition and keeps the version and model ones.
   const freshness = { evaluationVersion: EVALUATION_VERSION, promptHash, modelName: evaluationModelName };
   const stalePredicate = sql`
-        ${staleScoreSql(sql, 'score', freshness, '\n        or ')}
+        ${staleScoreSql(sql, 'score', 't.english_text', freshness, '\n        or ')}
       `;
 
   const rows = await db.execute<{

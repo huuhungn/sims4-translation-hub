@@ -4080,11 +4080,12 @@ files, as the header of `lib/community-tm-import.ts` does.
   `services/glossary-impact-audit.service.ts`, the evaluate-single route, `contracts/workspace{,-options}.ts`,
   `app/workspace/_lib/suggestion-quality.ts`, `components/workspace/review-audit.tsx` (shows the list) and
   `scripts/ops/{evaluation-quality-review,full-game-readiness-report}.ts`.
-  (2) Unknown values are dropped by `readMqmErrors` in `schemas.ts`, because `llm-output-parse.ts` imports that file.
-  An entry with an unknown category or severity is dropped whole, and the cap of 10 keeps critical errors first.
+  (2) Step 1 said that the parser drops unknown values. That could hide a critical error, so `readMqmErrors` (in
+  `schemas.ts`) fails closed instead: every entry is kept, a category that cannot be read becomes `other`, and a severity
+  that cannot be read becomes `unknown`, which blocks auto-approve like `critical`. The cap of 10 cuts blocking errors last.
   (3) The expected replay JSON also changes in `promptSha256`: the templates changed, so the hash of every judge call did.
   (4) The templates ask for at most 3 errors per text, so that a batch reply still fits its output token limit.
-  (5) A reply that is not valid JSON keeps the errors found next to the recovered score, so a critical one still blocks.
+  (5) A score recovered from a reply that is not valid JSON always gets one `unknown` error, so it needs a person.
 
 ### W11-05b "Refine from judge feedback" in the workspace
 - Type: feature; Size: ~300; Deps: W10-01, W11-05a; Parallel: no with W11-05a (Deps, `domain/prompts/templates.ts`) or

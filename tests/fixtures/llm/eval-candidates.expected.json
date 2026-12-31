@@ -157,7 +157,7 @@
         "winningCandidateIndex": 0,
         "bestScore": 10,
         "bestText": "Tương Ớt",
-        "bestReasoning": "The evaluator reported a critical translation error. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+        "bestReasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
         "candidateScores": [
           {
             "id": "A",
@@ -168,7 +168,7 @@
             "absoluteScore": 94,
             "relativeRank": 1,
             "qualityVerdict": "excellent",
-            "reasoning": "The evaluator reported a critical translation error. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
             "rank": 1,
             "rubric": {
               "meaningAccuracy": 95,
@@ -192,7 +192,7 @@
             "languageStatus": "vietnamese",
             "formatStatus": "pass",
             "autoApproveEligible": false,
-            "autoApproveBlockedReason": "The evaluator reported a critical translation error.",
+            "autoApproveBlockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
             "evaluationVersion": "sims4-eval-v3.0",
             "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
             "modelName": "replay-eval:test",
@@ -214,27 +214,35 @@
             "id": "B",
             "text": "Nước Sốt Cay",
             "scoreStatus": "scored",
-            "score": 9,
-            "scorePercent": 90,
-            "absoluteScore": 90,
+            "score": 8,
+            "scorePercent": 80,
+            "absoluteScore": 80,
             "relativeRank": 2,
-            "qualityVerdict": "excellent",
-            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier.",
+            "qualityVerdict": "usable",
+            "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier.",
             "rank": 2,
             "rubric": {
-              "meaningAccuracy": 90,
-              "vietnameseNaturalness": 90,
-              "terminologyConsistency": 90,
-              "simsTone": 90,
+              "meaningAccuracy": 85,
+              "vietnameseNaturalness": 76,
+              "terminologyConsistency": 70,
+              "simsTone": 80,
               "formatIntegrity": 100,
-              "contextFit": 90
+              "contextFit": 80
             },
-            "riskFlags": [],
+            "riskFlags": [
+              "mqm_critical"
+            ],
+            "mqmErrors": [
+              {
+                "category": "fluency",
+                "severity": "unknown"
+              }
+            ],
             "groundingWarnings": [],
             "languageStatus": "vietnamese",
             "formatStatus": "pass",
             "autoApproveEligible": false,
-            "autoApproveBlockedReason": null,
+            "autoApproveBlockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
             "evaluationVersion": "sims4-eval-v3.0",
             "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
             "modelName": "replay-eval:test",

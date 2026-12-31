@@ -12,7 +12,7 @@ import { readMqmErrors } from '../domain/evaluation/schemas';
 import { buildEvaluationPromptHash, EVALUATION_VERSION, isCandidateScoreStale } from '../lib/evaluation-metadata';
 import type { CandidateScore, MqmError } from '../types';
 
-test('readMqmErrors keeps at most 10 valid entries and warns once with the number it dropped', (t) => {
+test('readMqmErrors keeps at most 10 entries and warns once about what it could not read', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const minor: MqmError = { category: 'locale', severity: 'minor' };
   assert.equal(readMqmErrors(undefined), undefined);
@@ -22,22 +22,12 @@ test('readMqmErrors keeps at most 10 valid entries and warns once with the numbe
   assert.equal(warn.mock.callCount(), 0);
   assert.equal(readMqmErrors([...Array(12).fill(minor), null])?.length, 10);
   assert.equal(warn.mock.callCount(), 1);
-  assert.match(String(warn.mock.calls[0].arguments[0]), /Dropped 3 /);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /1 unreadable, 3 over the limit/);
   const surplus = readMqmErrors([...Array(10).fill(minor), { category: 'accuracy', severity: 'critical' }]);
   assert.equal(surplus?.[0].severity, 'critical', 'the cap never cuts a critical error');
-  assert.equal(readMqmErrors([{ category: 'other', severity: 'minor' }]), undefined, 'nothing valid is no list, not no errors');
 });
 
-test('a reply that is not valid JSON keeps the critical error of the option it belongs to', () => {
-  const option = (key: string, errors: string) => `"${key}": {"score": 97, "reasoning": "says "hi" twice", "errors": ${errors}}`;
-  const reply = `{"optionScores": {${option('opt_1', '[]')}, ${option('opt_2', '[{"category": "accuracy", "severity": "critical", "span": "{0.SimName}"}]')}}`;
-  const { optionScores } = parseWorkspaceOptionBatchEvaluationOutput(reply, ['opt_1', 'opt_2']);
-  assert.deepEqual(optionScores.map(({ score, errors }) => ({ score, errors })), [
-    { score: 97, errors: undefined },
-    { score: 97, errors: [{ category: 'accuracy', severity: 'critical' }] },
-  ]);
-});
-
+const RUBRIC = { meaningAccuracy: 97, vietnameseNaturalness: 97, terminologyConsistency: 97, simsTone: 97, formatIntegrity: 97, contextFit: 97 };
 const finalize = (errors?: MqmError[]) =>
   finalizeCandidateEvaluation('Go to the garden', 'Đi ra khu vườn', { score: 97, reasoning: 'ok', errors }, 95);
 
@@ -51,7 +41,41 @@ test('only a critical error blocks auto-approve, and no error changes the numeri
   assert.equal(critical.scorePercent, none.scorePercent);
   assert.deepEqual(critical.riskFlags, ['mqm_critical']);
   assert.equal(critical.autoApproveEligible, false);
-  assert.equal(critical.autoApproveBlockedReason, 'The evaluator reported a critical translation error.');
+  assert.equal(critical.autoApproveBlockedReason, 'The evaluator reported a critical translation error or an error list that could not be read.');
+});
+
+test('an error entry that cannot be read fails closed: the option is not eligible for auto-approve', () => {
+  const minor = { category: 'style', severity: 'minor' };
+  const unreadable: Array<[string, unknown, MqmError]> = [
+    ['unknown category', [minor, { category: 'mistranslation', severity: 'critical' }], { category: 'other', severity: 'critical' }],
+    ['missing category', [minor, { severity: 'Critical' }], { category: 'other', severity: 'critical' }],
+    ['unknown severity', [minor, { category: 'accuracy', severity: 'blocker' }], { category: 'accuracy', severity: 'unknown' }],
+    ['missing severity', [minor, { category: 'accuracy' }], { category: 'accuracy', severity: 'unknown' }],
+    ['not a list', 'critical: wrong meaning', { category: 'other', severity: 'unknown' }],
+  ];
+  for (const [name, errors, first] of unreadable) {
+    const reply = JSON.stringify({ optionScores: [{ optionKey: 'opt_1', score: 97, rubric: RUBRIC, reasoning: 'ok', errors }] });
+    const { optionScores } = parseWorkspaceOptionBatchEvaluationOutput(reply, ['opt_1']);
+    assert.deepEqual(optionScores[0].errors?.[0], first, name);
+    const result = finalize(optionScores[0].errors);
+    assert.equal(result.scorePercent, finalize().scorePercent, name);
+    assert.equal(result.autoApproveEligible, false, name);
+  }
+});
+
+test('a score recovered from a reply that is not valid JSON is never eligible for auto-approve', () => {
+  const lists = {
+    'severity before category': '[{"severity": "critical", "category": "accuracy"}]',
+    'a key between the two': '[{"category": "accuracy", "span": "x", "severity": "critical"}]',
+    'cut inside the list': '[{"category": "accuracy", "sever',
+    'no error': '[]',
+  };
+  for (const [name, errors] of Object.entries(lists)) {
+    const reply = `{"optionScores": {"opt_1": {"score": 97, "reasoning": "says "hi" twice", "errors": ${errors}}}`;
+    const { optionScores } = parseWorkspaceOptionBatchEvaluationOutput(reply, ['opt_1']);
+    assert.equal(optionScores[0].score, 97, name);
+    assert.equal(finalize(optionScores[0].errors).autoApproveEligible, false, name);
+  }
 });
 
 test('a score stored before the error list keeps its freshness and its auto-approve result', () => {

@@ -59,7 +59,7 @@ export function getSuggestionRiskLabel(flag: NonNullable<WorkspaceSuggestion['ri
     case 'grounding_hallucination':
       return 'Không khớp nguồn tham chiếu';
     case 'mqm_critical':
-      return 'Lỗi dịch nghiêm trọng';
+      return 'Lỗi nghiêm trọng hoặc không rõ';
     case 'empty_translation':
       return 'Trống';
     case 'close_tie':
@@ -75,8 +75,14 @@ const MQM_CATEGORY_LABELS: Record<MqmError['category'], string> = {
   terminology: 'thuật ngữ',
   style: 'văn phong',
   locale: 'quy ước tiếng Việt',
+  other: 'loại khác',
 };
-const MQM_SEVERITY_LABELS: Record<MqmError['severity'], string> = { minor: 'Nhẹ', major: 'Nặng', critical: 'Nghiêm trọng' };
+const MQM_SEVERITY_LABELS: Record<MqmError['severity'], string> = {
+  minor: 'Nhẹ',
+  major: 'Nặng',
+  critical: 'Nghiêm trọng',
+  unknown: 'Không đọc được mức lỗi',
+};
 
 export function formatMqmError({ category, severity, span }: MqmError): string {
   return `${MQM_SEVERITY_LABELS[severity]}, ${MQM_CATEGORY_LABELS[category]}${span ? `: "${span}"` : ''}`;

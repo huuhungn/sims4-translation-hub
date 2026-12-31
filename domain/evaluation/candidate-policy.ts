@@ -5,7 +5,12 @@ import {
   composeKnownTermReasoning,
   getDeterministicTranslationAdjustment,
 } from './known-term-policies';
-import type { EvaluationSafetyCheck, LlmEvaluationDraft, SingleTranslationEvaluationResult } from './schemas';
+import {
+  isBlockingMqmError,
+  type EvaluationSafetyCheck,
+  type LlmEvaluationDraft,
+  type SingleTranslationEvaluationResult,
+} from './schemas';
 import { buildBlockedReason, type EvaluationSafetyOptions } from './deterministic-checks';
 import {
   composeReasoning,
@@ -34,7 +39,7 @@ export function finalizeCandidateEvaluation(
   if (groundingWarnings.length > 0 && !riskFlags.includes('grounding_hallucination')) {
     riskFlags.push('grounding_hallucination');
   }
-  if (draft.errors?.some((error) => error.severity === 'critical')) riskFlags.push('mqm_critical');
+  if (draft.errors?.some(isBlockingMqmError)) riskFlags.push('mqm_critical');
   const finalSafety: EvaluationSafetyCheck = {
     ...safety,
     riskFlags,

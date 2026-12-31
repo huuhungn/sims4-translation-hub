@@ -280,8 +280,8 @@ test('auto-approve decision: only the strong winner of a complete reply is eligi
     const { result } = ranScenario(scenario) as { result: { value: Array<{ optionKey: string; result: { autoApproveEligible: boolean } }> } };
     return result.value.filter((option) => option.result.autoApproveEligible).map((option) => option.optionKey);
   };
-  for (const scenario of ['valid_quality', 'valid_deep', 'missing_option', 'missing_option_deep', 'mqm_malformed_entry']) assert.deepEqual(eligible(scenario), ['SUG-11']);
-  for (const scenario of ['malformed', 'timeout', 'mqm_critical']) assert.deepEqual(eligible(scenario), []);
+  for (const scenario of ['valid_quality', 'valid_deep', 'missing_option', 'missing_option_deep']) assert.deepEqual(eligible(scenario), ['SUG-11']);
+  for (const scenario of ['malformed', 'timeout', 'mqm_critical', 'mqm_malformed_entry']) assert.deepEqual(eligible(scenario), []);
 });
 
 test('error lists: stored as mqmErrors, the numeric score is untouched, a reply without a list stores none', () => {
@@ -294,8 +294,12 @@ test('error lists: stored as mqmErrors, the numeric score is untouched, a reply 
   ]);
   assert.deepEqual(results('mqm_critical')[0].riskFlags, ['mqm_critical']);
   assert.deepEqual(results('mqm_malformed_entry').map((result) => result.mqmErrors), [
-    [{ category: 'terminology', severity: 'major', span: 'Ớt' }],
-    undefined,
+    [
+      { category: 'terminology', severity: 'unknown' },
+      { category: 'other', severity: 'unknown' },
+      { category: 'terminology', severity: 'major', span: 'Ớt' },
+    ],
+    [{ category: 'other', severity: 'unknown' }],
     undefined,
   ]);
   assert.deepEqual(results('valid_quality').map((result) => result.mqmErrors), [undefined, undefined, undefined]);

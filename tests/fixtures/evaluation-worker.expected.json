@@ -7090,7 +7090,7 @@
     "recommendedOptionKey": null,
     "autoApprovedOptionKey": null,
     "approvalStatus": "blocked",
-    "blockedReason": "The evaluator reported a critical translation error.",
+    "blockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
     "closeTie": false,
     "sourceCircuitSummary": {
      "threshold": 2,
@@ -7318,7 +7318,7 @@
     "translationId": 1,
     "completed": 2,
     "total": 2,
-    "message": "The evaluator reported a critical translation error.",
+    "message": "The evaluator reported a critical translation error or an error list that could not be read.",
     "approvalResults": "1 items",
     "approvalSummary": {
      "approved": 0,
@@ -7410,7 +7410,7 @@
         "severity": "critical"
        }
       ],
-      "reasoning": "The evaluator reported a critical translation error. Replayed option score 99",
+      "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Replayed option score 99",
       "riskFlags": [
        "mqm_critical"
       ],
@@ -7471,7 +7471,7 @@
       "missingLlmOptionCount": 0,
       "qualityFallbackReason": null,
       "evaluationRunCircuitKey": null,
-      "autoApproveBlockedReason": "The evaluator reported a critical translation error.",
+      "autoApproveBlockedReason": "The evaluator reported a critical translation error or an error list that could not be read.",
       "evaluatedByLlmOptionKeys": [
        "suggestion:2",
        "suggestion:1"
@@ -7563,7 +7563,7 @@
     "originalRow": null,
     "status": "pending",
     "confidenceScore": 10,
-    "evaluationReason": "The evaluator reported a critical translation error. Replayed option score 99",
+    "evaluationReason": "The evaluator reported a critical translation error or an error list that could not be read. Replayed option score 99",
     "version": 1,
     "lastEditedBy": "seed-editor",
     "lastTargetImportRunId": null,

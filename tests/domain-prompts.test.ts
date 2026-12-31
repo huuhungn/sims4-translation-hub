@@ -146,11 +146,15 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         expected: { optionScores: [{ optionKey: 'opt_2', score: 70, rubric: RUBRIC, reasoning: 'r' }] },
       },
       {
-        name: 'record form, error entries with unknown values are dropped',
+        name: 'record form, error values that cannot be read become other and unknown, blocking entries first',
         text: `{"optionScores":{"opt_2":{"score":70,"rubric":${R},"reasoning":"r","errors":[{"category":"Accuracy","severity":"MAJOR","span":null},{"category":"accuracy","severity":"blocker"},"x"]}}}`,
         expected: {
           optionScores: [
-            { optionKey: 'opt_2', score: 70, rubric: RUBRIC, reasoning: 'r', errors: [{ category: 'accuracy', severity: 'major' }] },
+            { optionKey: 'opt_2', score: 70, rubric: RUBRIC, reasoning: 'r', errors: [
+              { category: 'accuracy', severity: 'unknown' },
+              { category: 'other', severity: 'unknown' },
+              { category: 'accuracy', severity: 'major' },
+            ] },
           ],
         },
       },

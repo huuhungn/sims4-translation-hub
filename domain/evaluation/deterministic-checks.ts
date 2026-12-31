@@ -624,7 +624,7 @@ function buildBlockedReason(flags: EvaluationRiskFlag[]): string | null {
   if (flags.includes('literal_mistranslation')) return 'Candidate uses a literal translation that changes the intended meaning.';
   if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, separators, or line breaks.';
   if (flags.includes('grounding_hallucination')) return 'Evaluator reasoning cites translated text that is not present in the candidate.';
-  if (flags.includes('mqm_critical')) return 'The evaluator reported a critical translation error.';
+  if (flags.includes('mqm_critical')) return 'The evaluator reported a critical translation error or an error list that could not be read.';
   if (flags.includes('close_tie')) return 'Multiple high-scoring options are too close; manual review is required.';
   return null;
 }

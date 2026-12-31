@@ -3614,9 +3614,15 @@ W9-08 and D6 wait for them.
   nothing in between reads them. `nextMissingTag` stays in the page: the editor pane and the shortcuts both use it.
 
 ### W9-04h Workspace page markup into components
-- Type: pure-move; Size: block moves plus wiring; Deps: W9-04g; Parallel: as W9-04a; OWNER-NOTIFY: no
-- Goal: the toolbar, messages, empty state and dialogs of the page move into `components/workspace/*`.
+- Type: pure-move; Size: ~510 moved plus ~360 wiring; Deps: W9-04g; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: the toolbar, messages, empty state and dialogs of the page move into `components/workspace/*`: `WorkspaceToolbar` (scope,
+  export, filters, find and replace buttons), `WorkspacePageDialogs` (the confirm dialog and the warning dialog with its reason),
+  `WorkspaceMessages` (the three message bars) and `WorkspaceScreenStates` (no project, loading, syncing, error, empty).
+- Files: `app/workspace/page.tsx`, `components/workspace/{WorkspaceToolbar,WorkspacePageDialogs,WorkspaceMessages,WorkspaceScreenStates}.tsx`
+  (new).
 - Verify / Rollback: as W9-04a.
+- Note: markup only; no state, effect, memo or callback moves, so the hook order does not change. The calls of `FindReplaceModal`,
+  the two panes and `WorkspaceQueueTracker` stay in the page: they are components already, and a wrapper would only repeat their props.
 
 ### W9-04i Workspace page: the remaining blocks
 - Type: pure-move; Size: from the real count; Deps: W9-04h; Parallel: as W9-04a; OWNER-NOTIFY: no

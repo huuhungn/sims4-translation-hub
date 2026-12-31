@@ -4170,6 +4170,20 @@ files, as the header of `lib/community-tm-import.ts` does.
 - Acceptance: the live dry run is reported with its counts and ids, and nothing on live is written (the `STEP3`
   approved checksum is equal before and after the dry run).
 - Rollback: `REVERT` (the script is new, and this wave changes nothing on live).
+- Roadmap correction (W11-06): five points, checked at `a294ac7`.
+  - Step 1: the version row and the `suggestion_approved` audit row do not tell a strict auto-approval from approve-best.
+    `services/evaluation/run-row.ts` passes `evaluatedBy: 'system'` with `forceApprove` too, so a queued approve-best run
+    leaves the same two marks. Only `approvalMode` in the `translation.option_evaluation_finalized` audit row differs. The
+    script therefore also needs a finalize row with `approvalMode = 'strict_auto'` and `autoApprove = true` from the minute
+    before the approval, and no approve-best one in that minute. Approved rows without that proof stay as they are, in a
+    new bucket `excluded_not_strict`.
+  - Step 3: the buckets cover every row of `translations`, so they add up to the table. `excluded_person` therefore holds
+    every other approved row whose last write is not a system approval, imports included.
+  - Step 4: the `UPDATE` is also guarded by the `updated_at` read in step 1, because a new score does not raise the version.
+  - Files: also one line each in `tests/text-assert-ratchet.test.ts` (`DATA_READS`) and
+    `tests/fixtures/ops-cli/inventory.json`, which list every ops script and every report read-back.
+  - Split: W11-06a merges the DB test first, W11-06b the script. Together they are over the size budget, and
+    `scripts/check-untouched-writers.mjs` wants the test of a listed writer at the merge base, also for a new file.
 
 ### W11-07 Mask placeholders and tags around the translation LLM call (flag, default off)
 - Type: behavior-change; Size: ~350; Deps: W10-01; Parallel: no with W11-05b (`services/generation.service.ts`); yes

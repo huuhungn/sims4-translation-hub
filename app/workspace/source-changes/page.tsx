@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FileDiff, Loader2, RotateCcw } from 'lucide-react';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
@@ -63,14 +64,6 @@ const statusLabels: Record<string, string> = {
   rejected: 'Từ chối',
   not_translated: 'Chưa dịch',
 };
-
-async function readJson<T>(response: Response): Promise<T> {
-  try {
-    return (await response.json()) as T;
-  } catch {
-    throw new Error(`Máy chủ trả về dữ liệu không đọc được (HTTP ${response.status}).`);
-  }
-}
 
 function SourceDiff({ previous, current }: { previous: string | null; current: string }) {
   const parts = useMemo(() => (previous === null ? [] : diffWords(previous, current)), [previous, current]);
@@ -187,7 +180,7 @@ function SourceChangesContent() {
         );
       } catch (loadError) {
         if (cancelled) return;
-        setOptionsError(loadError instanceof Error ? loadError.message : 'Không tải được danh sách pack.');
+        setOptionsError(getRequestErrorMessage(loadError, 'Không tải được danh sách pack.'));
       }
     })();
     return () => {
@@ -213,7 +206,7 @@ function SourceChangesContent() {
         });
       } catch (loadError) {
         if (controller.signal.aborted) return;
-        setFailure({ key: requestKey, message: loadError instanceof Error ? loadError.message : 'Không tải được dữ liệu.' });
+        setFailure({ key: requestKey, message: getRequestErrorMessage(loadError, 'Không tải được dữ liệu.') });
       }
     })();
     return () => controller.abort();

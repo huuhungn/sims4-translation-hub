@@ -19,6 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import { cn } from '@/lib/utils';
 import { JobRowOpenMenu } from './_components/JobRowOpenMenu';
 import {
@@ -189,7 +190,7 @@ export default function AiTasksPage() {
     setLoading(true);
     try {
       const response = await fetch('/api/ops/jobs?limit=200', { cache: 'no-store', signal });
-      const payload = (await response.json()) as OpsJobsResponse;
+      const payload = await readJson<OpsJobsResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không tải được danh sách tác vụ AI.'));
       }
@@ -201,7 +202,7 @@ export default function AiTasksPage() {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không tải được danh sách tác vụ AI.',
+        text: getRequestErrorMessage(error, 'Không tải được danh sách tác vụ AI.'),
       });
     } finally {
       setLoading(false);
@@ -213,14 +214,14 @@ export default function AiTasksPage() {
     setRagHealthError(null);
     try {
       const response = await fetch('/api/ai/rag-health', { cache: 'no-store', signal });
-      const payload = (await response.json()) as RagHealthResponse;
+      const payload = await readJson<RagHealthResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không tải được tình trạng RAG/Ollama.'));
       }
       setRagHealth(payload.data);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setRagHealthError(error instanceof Error ? error.message : 'Không tải được tình trạng RAG/Ollama.');
+      setRagHealthError(getRequestErrorMessage(error, 'Không tải được tình trạng RAG/Ollama.'));
     } finally {
       setRagHealthLoading(false);
     }
@@ -231,14 +232,14 @@ export default function AiTasksPage() {
     setFullTranslateError(null);
     try {
       const response = await fetch('/api/workspace/full-translate', { cache: 'no-store', signal });
-      const payload = (await response.json()) as FullTranslateStatusResponse;
+      const payload = await readJson<FullTranslateStatusResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không tải được trạng thái Dịch toàn bộ.'));
       }
       setFullTranslateStatus(payload.data);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setFullTranslateError(error instanceof Error ? error.message : 'Không tải được trạng thái Dịch toàn bộ.');
+      setFullTranslateError(getRequestErrorMessage(error, 'Không tải được trạng thái Dịch toàn bộ.'));
     } finally {
       setFullTranslateLoading(false);
     }
@@ -256,14 +257,14 @@ export default function AiTasksPage() {
         method: 'POST',
         cache: 'no-store',
       });
-      const payload = (await response.json()) as RagOllamaWarmupResponse;
+      const payload = await readJson<RagOllamaWarmupResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không làm nóng được mô hình Ollama.'));
       }
       setLastRagWarmup({ before, after: payload.data });
       await loadRagHealth();
     } catch (error) {
-      setRagHealthError(error instanceof Error ? error.message : 'Không làm nóng được mô hình Ollama.');
+      setRagHealthError(getRequestErrorMessage(error, 'Không làm nóng được mô hình Ollama.'));
     } finally {
       setRagWarmupLoading(false);
     }
@@ -279,7 +280,7 @@ export default function AiTasksPage() {
         cache: 'no-store',
         body: JSON.stringify({ provider }),
       });
-      const payload = (await response.json()) as { success: boolean; error?: { message?: string } };
+      const payload = await readJson<{ success: boolean; error?: { message?: string } }>(response);
       if (!response.ok || !payload.success) {
         throw new Error(getErrorMessage(payload, 'Không cập nhật được nhà cung cấp chat.'));
       }
@@ -290,7 +291,7 @@ export default function AiTasksPage() {
         text: `Đã chuyển nhà cung cấp chat sang ${formatProviderName(provider)}.`,
       });
     } catch (error) {
-      const text = error instanceof Error ? error.message : 'Không cập nhật được nhà cung cấp chat.';
+      const text = getRequestErrorMessage(error, 'Không cập nhật được nhà cung cấp chat.');
       setRagHealthError(text);
       setMessage({ type: 'error', text });
     } finally {
@@ -336,7 +337,7 @@ export default function AiTasksPage() {
         cache: 'no-store',
         signal,
       });
-      const payload = (await response.json()) as OpsJobDetailResponse;
+      const payload = await readJson<OpsJobDetailResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không tải được chi tiết tác vụ AI.'));
       }
@@ -344,7 +345,7 @@ export default function AiTasksPage() {
       setJobDetail(payload.data);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setDetailError(error instanceof Error ? error.message : 'Không tải được chi tiết tác vụ AI.');
+      setDetailError(getRequestErrorMessage(error, 'Không tải được chi tiết tác vụ AI.'));
     } finally {
       setDetailLoading(false);
     }
@@ -392,7 +393,7 @@ export default function AiTasksPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : `Không sao chép được ${label}.`,
+        text: getRequestErrorMessage(error, `Không sao chép được ${label}.`),
       });
     }
   }, []);
@@ -444,7 +445,7 @@ export default function AiTasksPage() {
       const response = await fetch(`/api/ops/jobs/${encodeURIComponent(job.id)}/${action}`, {
         method: 'POST',
       });
-      const payload = (await response.json()) as {
+      const payload = await readJson<{
         success: boolean;
         data?: {
           canceled?: boolean;
@@ -452,7 +453,7 @@ export default function AiTasksPage() {
           status?: string;
         };
         error?: { message?: string };
-      };
+      }>(response);
       if (!response.ok || !payload.success) {
         throw new Error(getErrorMessage(payload, action === 'retry' ? 'Không thử lại được tác vụ.' : 'Không hủy được tác vụ.'));
       }
@@ -470,7 +471,7 @@ export default function AiTasksPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : action === 'retry' ? 'Không thử lại được tác vụ.' : 'Không hủy được tác vụ.',
+        text: getRequestErrorMessage(error, action === 'retry' ? 'Không thử lại được tác vụ.' : 'Không hủy được tác vụ.'),
       });
     } finally {
       setBusyAction(null);
@@ -494,7 +495,7 @@ export default function AiTasksPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resumeLatest: true, clearStop: shouldClearStop }),
       });
-      const payload = (await response.json()) as FullTranslateStartResponse;
+      const payload = await readJson<FullTranslateStartResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không bắt đầu được Dịch toàn bộ.'));
       }
@@ -510,7 +511,7 @@ export default function AiTasksPage() {
             : `Dịch toàn bộ đang chạy với mã ${payload.data.existingJobId ?? payload.data.jobId}.`,
       });
     } catch (error) {
-      const text = error instanceof Error ? error.message : 'Không bắt đầu được Dịch toàn bộ.';
+      const text = getRequestErrorMessage(error, 'Không bắt đầu được Dịch toàn bộ.');
       setFullTranslateError(text);
       setMessage({ type: 'error', text });
     } finally {
@@ -528,7 +529,7 @@ export default function AiTasksPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: 'Safe stop requested from AI Tasks UI.' }),
       });
-      const payload = (await response.json()) as FullTranslateStopResponse;
+      const payload = await readJson<FullTranslateStopResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không gửi được yêu cầu dừng an toàn Dịch toàn bộ.'));
       }
@@ -541,7 +542,7 @@ export default function AiTasksPage() {
         text: payload.message ?? 'Đã yêu cầu dừng an toàn Dịch toàn bộ.',
       });
     } catch (error) {
-      const text = error instanceof Error ? error.message : 'Không gửi được yêu cầu dừng an toàn Dịch toàn bộ.';
+      const text = getRequestErrorMessage(error, 'Không gửi được yêu cầu dừng an toàn Dịch toàn bộ.');
       setFullTranslateError(text);
       setMessage({ type: 'error', text });
     } finally {
@@ -556,11 +557,11 @@ export default function AiTasksPage() {
       const response = await fetch(`/api/dictionary/reference-reindex/runs/${encodeURIComponent(runId)}/stop`, {
         method: 'POST',
       });
-      const payload = (await response.json()) as {
+      const payload = await readJson<{
         success: boolean;
         data?: { activeJobsSignaled?: number; queuedJobsRemoved?: number; status?: string };
         error?: { message?: string };
-      };
+      }>(response);
       if (!response.ok || !payload.success) {
         throw new Error(getErrorMessage(payload, 'Không dừng được lượt lập lại chỉ mục từ điển.'));
       }
@@ -576,7 +577,7 @@ export default function AiTasksPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không dừng được lượt lập lại chỉ mục từ điển.',
+        text: getRequestErrorMessage(error, 'Không dừng được lượt lập lại chỉ mục từ điển.'),
       });
     } finally {
       setBusyAction(null);
@@ -588,7 +589,7 @@ export default function AiTasksPage() {
     setMessage(null);
     try {
       const response = await fetch('/api/workspace/queue-cancel', { method: 'POST' });
-      const payload = (await response.json()) as QueueCancelResponse;
+      const payload = await readJson<QueueCancelResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessage(payload, 'Không dừng được các tác vụ đang chờ.'));
       }
@@ -606,7 +607,7 @@ export default function AiTasksPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không dừng được các tác vụ đang chờ.',
+        text: getRequestErrorMessage(error, 'Không dừng được các tác vụ đang chờ.'),
       });
     } finally {
       setBusyAction(null);
@@ -632,7 +633,7 @@ export default function AiTasksPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ statuses: ['completed', 'failed'], limit: 50000 }),
       });
-      const historyPayload = (await historyResponse.json()) as ClearJobsResponse;
+      const historyPayload = await readJson<ClearJobsResponse>(historyResponse);
       if (!historyResponse.ok || !historyPayload.success || !historyPayload.data) {
         throw new Error(getErrorMessage(historyPayload, 'Không xóa được lịch sử tác vụ AI.'));
       }
@@ -645,7 +646,7 @@ export default function AiTasksPage() {
           kind: 'dictionary_reference_index',
         }),
       });
-      const indexPayload = (await indexResponse.json()) as ClearJobsResponse;
+      const indexPayload = await readJson<ClearJobsResponse>(indexResponse);
       if (!indexResponse.ok || !indexPayload.success || !indexPayload.data) {
         throw new Error(getErrorMessage(indexPayload, 'Không xóa được hàng đợi chỉ mục từ điển.'));
       }
@@ -662,7 +663,7 @@ export default function AiTasksPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không xóa được dữ liệu tác vụ AI.',
+        text: getRequestErrorMessage(error, 'Không xóa được dữ liệu tác vụ AI.'),
       });
     } finally {
       setBusyAction(null);

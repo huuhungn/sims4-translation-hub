@@ -591,7 +591,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }
@@ -798,7 +798,7 @@
         "think": true,
         "options": {
           "temperature": 0.1,
-          "num_predict": 4996
+          "num_predict": 5896
         },
         "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }
@@ -1391,7 +1391,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "6f0f6a506d9ef95bcef70bdcd4b3827a92c21cc80ba649e7645d19de21d5b6e9"
       },
@@ -1402,7 +1402,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "1330893186d11108c6b3304bd937c368bded79481f79bc7c2291618845153c5c"
       },
@@ -1413,7 +1413,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }
@@ -1429,18 +1429,18 @@
           "result": {
             "score": 10,
             "scoreStatus": "scored",
-            "scorePercent": 94,
-            "absoluteScore": 94,
+            "scorePercent": 98,
+            "absoluteScore": 98,
             "relativeRank": 1,
             "qualityVerdict": "excellent",
             "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
             "rubric": {
-              "meaningAccuracy": 95,
-              "vietnameseNaturalness": 94,
-              "terminologyConsistency": 96,
-              "simsTone": 92,
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
               "formatIntegrity": 100,
-              "contextFit": 93
+              "contextFit": 98
             },
             "riskFlags": [
               "mqm_critical"
@@ -1639,18 +1639,18 @@
           "result": {
             "score": 10,
             "scoreStatus": "scored",
-            "scorePercent": 94,
-            "absoluteScore": 94,
+            "scorePercent": 98,
+            "absoluteScore": 98,
             "relativeRank": 1,
             "qualityVerdict": "excellent",
             "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
             "rubric": {
-              "meaningAccuracy": 95,
-              "vietnameseNaturalness": 94,
-              "terminologyConsistency": 96,
-              "simsTone": 92,
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
               "formatIntegrity": 100,
-              "contextFit": 93
+              "contextFit": 98
             },
             "riskFlags": [
               "mqm_critical"
@@ -1712,20 +1712,20 @@
           "optionKey": "SUG-12",
           "suggestedText": "Nước Sốt Cay",
           "result": {
-            "score": 8,
+            "score": 9,
             "scoreStatus": "scored",
-            "scorePercent": 80,
-            "absoluteScore": 80,
+            "scorePercent": 90,
+            "absoluteScore": 90,
             "relativeRank": 2,
-            "qualityVerdict": "usable",
+            "qualityVerdict": "excellent",
             "reasoning": "The evaluator reported a critical translation error or an error list that could not be read. Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
             "rubric": {
-              "meaningAccuracy": 85,
-              "vietnameseNaturalness": 76,
-              "terminologyConsistency": 70,
-              "simsTone": 80,
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
               "formatIntegrity": 100,
-              "contextFit": 80
+              "contextFit": 90
             },
             "riskFlags": [
               "mqm_critical"
@@ -2045,7 +2045,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "6f0f6a506d9ef95bcef70bdcd4b3827a92c21cc80ba649e7645d19de21d5b6e9"
       },
@@ -2056,7 +2056,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "1330893186d11108c6b3304bd937c368bded79481f79bc7c2291618845153c5c"
       },
@@ -2067,7 +2067,7 @@
         "think": false,
         "options": {
           "temperature": 0.1,
-          "num_predict": 900
+          "num_predict": 1800
         },
         "promptSha256": "7d1b9a5a6a087ae555d1cd72604f0c042744ea37f573160f1365d94b986d5af0"
       }

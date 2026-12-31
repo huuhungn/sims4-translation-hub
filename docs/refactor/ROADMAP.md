@@ -4084,7 +4084,8 @@ files, as the header of `lib/community-tm-import.ts` does.
   `schemas.ts`) fails closed instead: every entry is kept, a category that cannot be read becomes `other`, and a severity
   that cannot be read becomes `unknown`, which blocks auto-approve like `critical`. The cap of 10 cuts blocking errors last.
   (3) The expected replay JSON also changes in `promptSha256`: the templates changed, so the hash of every judge call did.
-  (4) The templates ask for at most 3 errors per text, so that a batch reply still fits its output token limit.
+  (4) The templates ask for at most 3 errors per text, so that a batch reply still fits its output token limit. The retry limit
+  goes from 900 to 1,800 tokens for the same reason.
   (5) A score recovered from a reply that is not valid JSON always gets one `unknown` error, so it needs a person.
 
 ### W11-05b "Refine from judge feedback" in the workspace

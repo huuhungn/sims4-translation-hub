@@ -3593,9 +3593,13 @@ W9-08 and D6 wait for them.
 - `pageJumping`, `focusedExternalItem` and `renameRow` stay in the page: earlier hooks or later blocks need them.
 
 ### W9-04f Workspace page hooks (verbatim): actions on the open row
-- Type: pure-move; Size: block moves plus wiring; Deps: W9-04e; Parallel: as W9-04a; OWNER-NOTIFY: no
-- Goal: the list mutations after a status change or removal, lint dismissal, unapprove, delete, semantic memory delete.
+- Type: pure-move; Size: ~290 moved plus ~200 wiring; Deps: W9-04e; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: `useRowMutations` holds what the list, the open row and its draft become after a status change or removal;
+  `useOpenRowActions` holds lint dismissal, unapprove, delete and semantic memory delete, with their busy states.
+- Files: `app/workspace/page.tsx`, `hooks/workspace/{useRowMutations,useOpenRowActions}.ts` (new).
 - Verify / Rollback: as W9-04a.
+- Note on order: no effect, memo or callback moves, only `useState` calls and plain functions, so the effect order does not
+  change. `deleting` stays with the delete action; its setter goes from the hook to `useConfirmDialog`.
 
 ### W9-04g Workspace page hooks (verbatim): keyboard shortcuts, find and replace, glossary and review-audit memos
 - Type: pure-move; Size: block moves plus wiring; Deps: W9-04f; Parallel: as W9-04a; OWNER-NOTIFY: no

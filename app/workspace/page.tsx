@@ -76,6 +76,7 @@ function WorkspacePageContent() {
   const {
     optionsLoading,
     optionsError,
+    reloadOptions,
     workspaceKind,
     setWorkspaceKind,
     projects: projectOptions,
@@ -1209,7 +1210,7 @@ function WorkspacePageContent() {
           workspaceScreenState={workspaceScreenState}
           hasLoadedList={hasLoadedList}
           activeErrorMessage={activeErrorMessage}
-          handleRetryWorkspaceSync={handleRetryWorkspaceSync}
+          handleRetryWorkspaceSync={optionsError ? reloadOptions : handleRetryWorkspaceSync}
           showWorkspaceEmpty={showWorkspaceEmpty}
           isVanillaWithNoSelectedPacks={isVanillaWithNoSelectedPacks}
           workspaceScopeDebug={workspaceScopeDebug}

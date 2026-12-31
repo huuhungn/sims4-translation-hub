@@ -38,7 +38,11 @@ export function useWorkspaceScreenState(input: {
     }
 
     if (!input.selectedProjectId || !input.selectedFileId) {
-      return hasLoadedWorkspace ? 'ready' : 'scope_unresolved';
+      if (hasLoadedWorkspace) {
+        return 'ready';
+      }
+      // Without the options no scope can ever resolve, so waiting would never end.
+      return input.optionsError ? 'error' : 'scope_unresolved';
     }
 
     if (input.syncingWorkspace) {

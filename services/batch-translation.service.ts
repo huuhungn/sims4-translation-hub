@@ -23,7 +23,7 @@ import {
   type RagSourceCircuitBreaker,
 } from './rag-retrieval.service';
 import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
-import { replaceMarkers, unmaskProtectedSyntax } from '@/domain/text/placeholder-mask';
+import { MARKER_BRACKET_PATTERN, replaceMarkers, unmaskProtectedSyntax } from '@/domain/text/placeholder-mask';
 import {
   getTranslationDraftModelName,
   getTranslationDraftProfile,
@@ -48,7 +48,7 @@ export interface BatchTranslationResultItem {
   validation: BatchGeneratedSuggestionValidation | null;
   modelName: string;
   draftProfile: TranslationDraftProfile;
-  /** The masked output lost a marker, so this text comes from a second, unmasked generation. */
+  /** The output had a lost or stray marker, so this text comes from a second, unmasked generation. */
   restoreFallback?: true;
 }
 
@@ -440,14 +440,17 @@ ${item.gameKnowledgeContext}
     );
   }
 
+  const promptHasMarkers = items.some((item) => item.masked);
   const results = await mapWithConcurrency(parsed.items, getBatchTranslateFallbackConcurrency(), async (item, index): Promise<BatchTranslationResultItem | null> => {
     const translation = translations[index];
     if (!translation) return null;
-    const masked = items[index]?.masked;
+    // The rows share one prompt, so the model can also put a marker of another row into a row that has none.
+    const masked = items[index]?.masked
+      ?? (promptHasMarkers && !MARKER_BRACKET_PATTERN.test(translation.englishText) ? { text: translation.englishText, items: [] } : null);
     const text = masked ? unmaskProtectedSyntax(masked, item.text) : item.text;
     if (text === null) {
-      console.warn(`[BatchTranslate] restore_fallback: translation ${translation.id} lost a marker, generating it unmasked.`);
-      const [retried] = await generateBatchTranslations(
+      console.warn(`[BatchTranslate] restore_fallback: translation ${translation.id} has a lost or stray marker, generating it unmasked.`);
+      const [retried] = await generateBatchTranslationsWithFallback(
         [translation],
         {
           onLlmQueueWaitStart: runtime.onLlmQueueWaitStart,
@@ -589,6 +592,7 @@ export async function generateBatchTranslationsWithFallback(
               llmTimeoutMs: getBatchTranslateFallbackRowTimeoutMs(),
               ollamaChatQueueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
               draftModelName: fallbackModelName,
+              maskProtectedSyntax: options.maskProtectedSyntax,
             }
           );
 

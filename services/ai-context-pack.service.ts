@@ -112,17 +112,19 @@ function formatSourceMeta(translation: AiContextTranslationInput, gameString: Ga
   ].filter(Boolean).join('\n'));
 }
 
-export function formatRulesForSource(englishText: string): string {
-  const tags = extractProtectedHtmlTags(englishText);
-  const tokens = extractProtectedTokens(englishText);
-  const hasUiHighlightTags = tags.some((t) =>
+/** `maskedText` is what the model sees when markers hide the syntax; the style rules still follow the real tags. */
+export function formatRulesForSource(englishText: string, maskedText?: string): string {
+  const shownText = maskedText ?? englishText;
+  const tags = extractProtectedHtmlTags(shownText);
+  const tokens = extractProtectedTokens(shownText);
+  const hasUiHighlightTags = extractProtectedHtmlTags(englishText).some((t) =>
     ['<b>', '<i>', '<u>', '</b>', '</i>', '</u>'].includes(t.toLowerCase())
   );
   const rules = [
     'Preserve protected syntax exactly and in the same order.',
     `HTML/XML tags: ${tags.length > 0 ? tags.join(' ') : 'None'}`,
     `Sims placeholders/tokens: ${tokens.length > 0 ? tokens.join(' ') : 'None'}`,
-    formatProtectedSyntaxSummary(englishText),
+    formatProtectedSyntaxSummary(shownText),
     ...(hasGenderBranch(englishText) ? [
       'BRANCHES: keep each branch ({M0.…}/{F0.…}, {S0.…}/{P0.…}, {T0.…}/{DAE0.…}) with the same letters and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}, {S0.Cat}{P0.Cats} -> {S0.con mèo}{P0.con mèo}). Choose pronouns that fit the Sim and context. When the owner is the subject or obvious, leave out a possessive gender pair or write "mình"; drop the whole {M0.…}{F0.…} pair, never one branch, and keep noun and name branches.',
     ] : []),
@@ -131,7 +133,7 @@ export function formatRulesForSource(englishText: string): string {
     ] : []),
     ...(hasUiHighlightTags ? [
       'TAG INTEGRATION: The Vietnamese text around each tag must integrate the tagged content seamlessly into one natural sentence. Do NOT translate a word outside the tag and then repeat it inside; this creates a stutter when rendered.',
-      'UI TITLE CASE: Vietnamese text inside <b>/<i> tags that represents a game button, menu label, or named feature should use Title Case (capitalize first letter of each significant word).',
+      `UI TITLE CASE: Vietnamese text ${maskedText === undefined ? 'inside <b>/<i> tags' : 'between the markers of a b or i tag'} that represents a game button, menu label, or named feature should use Title Case (capitalize first letter of each significant word).`,
     ] : []),
   ];
 

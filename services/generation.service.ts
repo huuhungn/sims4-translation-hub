@@ -25,6 +25,8 @@ export type GenerationRuntimeHooks = {
   llmTimeoutMs?: number;
   ollamaChatQueueTimeoutMs?: number | null;
   draftModelName?: string | null;
+  /** Overrides TRANSLATION_MASK_PROTECTED_SYNTAX. */
+  maskProtectedSyntax?: boolean;
 };
 
 export interface GeneratedTranslationResult {
@@ -49,7 +51,7 @@ export function buildModelSource(
   if (!masked) return { englishText, formatRules, masked };
   return {
     englishText: masked.text,
-    formatRules: `${formatMarkerRules(masked)}\n${formatRulesForSource(masked.text)}`,
+    formatRules: `${formatMarkerRules(masked)}\n${formatRulesForSource(englishText, masked.text)}`,
     masked,
   };
 }
@@ -129,7 +131,7 @@ Context usage rule:
     return { chatResult, text: source.masked ? unmaskProtectedSyntax(source.masked, chatResult.text) : chatResult.text };
   };
 
-  let { chatResult, text } = await generate(isProtectedSyntaxMaskEnabled());
+  let { chatResult, text } = await generate(runtime.maskProtectedSyntax ?? isProtectedSyntaxMaskEnabled());
   if (text === null) {
     console.warn(`[GenerationService] restore_fallback: translation ${translation.id} lost a marker, generating it unmasked.`);
     ({ chatResult, text } = await generate(false));

@@ -80,7 +80,7 @@ const LOWERCASE_BRANCH_LETTERS = /^[MFNUSP]$/;
 // {P0.ObjectName} is a number form of a token, not a branch with words, so its inner name must stay as is.
 const BRANCH_TOKEN_FIELD_PATTERN = /^(?:Object(?:Catalog)?(?:Name|Description)|Sim(?:First|Last|Full)?Name|String|Number|Money|UnitName)(?:\|\w+)?$/;
 const GENDER_BRANCH_LETTERS = new Set(['M', 'F', 'N', 'U']);
-const SIM_PRONOUN_TOKEN_PATTERN = /^\{(\d+)\.SimPronoun\w*(?:\|\w+)?\}$/;
+export const SIM_PRONOUN_TOKEN_PATTERN = /^\{(\d+)\.SimPronoun\w*(?:\|\w+)?\}$/;
 const BRANCH_INNER_SYNTAX_PATTERN = new RegExp(`${LINE_BREAK_UNIT_PATTERN.source}|${PROTECTED_SYNTAX_PATTERN.source}`, 'g');
 
 function matchBranch(item: ProtectedSyntaxItem): { letters: string; slot: string; inner: string } | null {
@@ -377,8 +377,8 @@ function placeholderUnits(items: ProtectedSyntaxItem[]): PlaceholderUnit[] {
   return units;
 }
 
-const VOID_TAGS = new Set(['br', 'hr', 'img', 'wbr']);
-const TAG_NAME_PATTERN = /^<(\/?)([a-z][\w-]*)/i;
+export const VOID_TAGS = new Set(['br', 'hr', 'img', 'wbr']);
+export const TAG_NAME_PATTERN = /^<(\/?)([a-z][\w-]*)/i;
 
 // Splits items at every tag, token and § literal (which keep their order). Placeholders form one segment per stretch
 // between two tokens/literals and per tag pair they stand in: they may move between the same tags or past a whole

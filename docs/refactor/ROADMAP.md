@@ -4252,6 +4252,12 @@ files, as the header of `lib/community-tm-import.ts` does.
     `{T0.…}{DAE0.…}` too), which is what `hasGenderBranch` reports.
   - Step 2 also covers the batch reply's `reasoning`, which is stored as well: its markers are replaced leniently and
     never trigger a second generation.
+  - Step 1 also leaves `{n.SimPronoun…}` tokens unmasked: a translation may drop one or write a gender branch for it, and
+    the gender hint in the prompt asks for that.
+  - Step 2: the rows of a JSON batch share one prompt, so in a batch with a masked row a stray marker in an unmasked row
+    also triggers the second generation. If that one fails, only its row falls back to the plain-text generation.
+  - The A/B ran before the review fixes (pronoun tokens unmasked, the two tag style rules kept for masked rows). The
+    default stays off; run it again before anyone turns the flag on by default.
   - Step 4, the rows: the patterns of `scripts/live-evaluation-regression.ts` select rows that are not approved, and
     nearly every row is approved by now. The A/B takes the same patterns and length bounds over all rows, in a fixed
     pseudo-random order, and hides the stored Vietnamese text from both arms. A row with nothing to mask is left out,

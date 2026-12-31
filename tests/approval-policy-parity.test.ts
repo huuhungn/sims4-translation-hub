@@ -47,11 +47,12 @@ import {
   legacyServiceWithCloseTie,
 } from './fixtures/approval-policy/legacy-copies';
 
-
+// W11-05a added `mqm_critical` after the copies were frozen; the last test covers it.
+const FROZEN_HARD_FLAGS = [...HARD_APPROVAL_RISK_FLAGS].filter((flag) => flag !== 'mqm_critical');
 const FLAG_SETS: EvaluationRiskFlag[][] = [
   [],
   ['close_tie'],
-  ...[...HARD_APPROVAL_RISK_FLAGS].map((flag) => [flag]),
+  ...FROZEN_HARD_FLAGS.map((flag) => [flag]),
   ['close_tie', 'literal_mistranslation'],
 ];
 const SCORE_SHAPES: Partial<CandidateScore>[] = [
@@ -108,7 +109,7 @@ test('the shared script guards match every legacy script copy on the fixtures', 
 
 test('the shared hard blockers are the legacy script set minus the never-emitted glossary_locked_missing', () => {
   assert.deepEqual(
-    [...HARD_BLOCKERS].sort(),
+    [...HARD_BLOCKERS].filter((flag) => flag !== 'mqm_critical').sort(),
     [...LEGACY_HARD_BLOCKERS].filter((flag) => flag !== 'glossary_locked_missing').sort()
   );
   // SPEC default answer 8: the W0-06 scan found no persisted score with this flag, so dropping it selects nothing new.
@@ -156,6 +157,19 @@ test('the moved service score, ranking and blocked-reason helpers match the froz
   }
   const raw: unknown[] = [...rows.slice(0, 50), { text: 'no id', score: 9 }, { id: 'x', text: 'no score' }, null, 'text'];
   assert.deepEqual(normalizeServiceCandidateScores(raw), legacyServiceNormalizeCandidateScores(raw));
+});
+
+test('mqm_critical blocks strict, forced and script approval; minor and major errors do not', () => {
+  const score = (riskFlags: EvaluationRiskFlag[]): CandidateScore => ({
+    id: 'M', text: 'x', reasoning: '', rank: 1, score: 99, languageStatus: 'vietnamese', formatStatus: 'pass', riskFlags,
+    mqmErrors: [{ category: 'accuracy', severity: riskFlags.length ? 'critical' : 'major' }],
+  });
+  for (const [candidate, allowed] of [[score([]), true], [score(['mqm_critical']), false]] as const) {
+    assert.equal(isSafeAutoApprovalCandidate(candidate, 95), allowed);
+    assert.equal(isForceApprovalEligibleCandidate(candidate), allowed);
+    assert.equal(hasHardBlocker(candidate), !allowed);
+    assert.equal(getCandidateBlockedReasonForPolicy(candidate, 'bootstrap_auto_approved') === null, allowed);
+  }
 });
 
 test('the workspace page and the service share one recommended score threshold', () => {

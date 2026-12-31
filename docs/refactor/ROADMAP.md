@@ -10,6 +10,11 @@ The owner delegated every decision. Waves are executed by AI agents: **one wave 
 worktree, verified locally, reviewed by the `code-reviewer` agent, merged only when CI is green on the exact head commit.
 Gate rows `D1`..`D7` are deploys, not PRs (plus one status-sync docs PR each).
 
+**SPEC changes (revision 7, edited in `SPEC.md` in the W11-05a PR):**
+
+- Default answer 26 (the judge's error list is stored for newly scored rows only; old scores stay valid, no re-score,
+  no `EVALUATION_VERSION` bump, W11-05a).
+
 **SPEC changes (revision 6, edited in `SPEC.md` in the same docs PR):**
 
 - Default answers 24 (automatic approve paths re-check protected status in the `UPDATE`; approve-best skips
@@ -4068,6 +4073,20 @@ files, as the header of `lib/community-tm-import.ts` does.
 - Acceptance: new scores carry an error list, and a critical error blocks auto-approve. Every score stored before the
   wave keeps its freshness and its auto-approve result.
 - Rollback: `REVERT` (the old code ignores stored `mqmErrors` fields).
+- Roadmap correction (2026-12-31, at execution; scope and data safety unchanged):
+  (1) A score is copied field by field and three places hold their own list of blocking flags, so the change also touches
+  `domain/evaluation/{candidate-policy,deterministic-checks}.ts`, `domain/approval-policy/auto-approval.ts`,
+  `services/evaluation/{candidate-scoring,run-row}.ts`, `services/suggestions/{scores,workspace-options}.service.ts`,
+  `services/glossary-impact-audit.service.ts`, the evaluate-single route, `contracts/workspace{,-options}.ts`,
+  `app/workspace/_lib/suggestion-quality.ts`, `components/workspace/review-audit.tsx` (shows the list) and
+  `scripts/ops/{evaluation-quality-review,full-game-readiness-report}.ts`.
+  (2) Step 1 said that the parser drops unknown values. That could hide a critical error, so `readMqmErrors` (in
+  `schemas.ts`) fails closed instead: every entry is kept, a category that cannot be read becomes `other`, and a severity
+  that cannot be read becomes `unknown`, which blocks auto-approve like `critical`. The cap of 10 cuts blocking errors last.
+  (3) The expected replay JSON also changes in `promptSha256`: the templates changed, so the hash of every judge call did.
+  (4) The templates ask for at most 3 errors per text, so that a batch reply still fits its output token limit. The retry limit
+  goes from 900 to 1,800 tokens for the same reason.
+  (5) A score recovered from a reply that is not valid JSON always gets one `unknown` error, so it needs a person.
 
 ### W11-05b "Refine from judge feedback" in the workspace
 - Type: feature; Size: ~300; Deps: W10-01, W11-05a; Parallel: no with W11-05a (Deps, `domain/prompts/templates.ts`) or

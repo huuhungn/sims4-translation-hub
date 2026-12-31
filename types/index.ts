@@ -36,6 +36,7 @@ export type EvaluationRiskFlag =
   | 'mixed_language'
   | 'literal_mistranslation'
   | 'grounding_hallucination'
+  | 'mqm_critical'
   | 'close_tie';
 
 export type EvaluationLanguageStatus = 'vietnamese' | 'mixed' | 'english' | 'source_copy' | 'unknown';
@@ -53,6 +54,16 @@ export interface CandidateEvaluationRubric {
   contextFit: number;
 }
 
+/**
+ * One translation error the judge reports. `span` is the wrong text, when the judge can point at it. `other` and
+ * `unknown` stand for a value that could not be read; an `unknown` severity blocks auto-approve like `critical`.
+ */
+export interface MqmError {
+  category: 'accuracy' | 'fluency' | 'terminology' | 'style' | 'locale' | 'other';
+  severity: 'minor' | 'major' | 'critical' | 'unknown';
+  span?: string;
+}
+
 export interface CandidateScore {
   id: string;
   text: string;
@@ -66,6 +77,8 @@ export interface CandidateScore {
   rank: number;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  /** The judge's error list; missing means "no list" (a score older than the field, or not scored by the judge). */
+  mqmErrors?: MqmError[];
   groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;

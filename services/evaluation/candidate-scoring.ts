@@ -65,6 +65,7 @@ export function toCandidateScore(input: {
     rank: input.rank ?? 0,
     rubric: input.finalized.rubric,
     riskFlags: input.finalized.riskFlags,
+    mqmErrors: input.finalized.mqmErrors,
     groundingWarnings: input.finalized.groundingWarnings ?? [],
     languageStatus: input.finalized.languageStatus,
     formatStatus: input.finalized.formatStatus,

@@ -150,6 +150,8 @@ function extractOptionScoreFromMalformedText(text: string, optionKey: string): W
       contextFit: extractNumberField(optionSlice, 'contextFit') ?? score,
     },
     reasoning: extractReasoningField(optionSlice),
+    // The error list of a reply that is not valid JSON may be cut or misread, so a person has to look at the option.
+    errors: [{ category: 'other', severity: 'unknown' }],
   };
 }
 

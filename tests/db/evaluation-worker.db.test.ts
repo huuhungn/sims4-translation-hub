@@ -67,9 +67,10 @@ const rubric = (value: number) => ({
   meaningAccuracy: value, vietnameseNaturalness: value, terminologyConsistency: value,
   simsTone: value, formatIntegrity: value, contextFit: value,
 });
-const optionScores = (...scores: number[]) => JSON.stringify({
-  optionScores: scores.map((score, i) => ({ optionKey: `opt_${i + 1}`, score, rubric: rubric(score), reasoning: `Replayed option score ${score}` })),
-});
+const scoredOptions = (...scores: number[]) =>
+  scores.map((score, i) => ({ optionKey: `opt_${i + 1}`, score, rubric: rubric(score), reasoning: `Replayed option score ${score}` }));
+const optionScores = (...scores: number[]) => JSON.stringify({ optionScores: scoredOptions(...scores) });
+const CRITICAL = [{ category: 'accuracy', severity: 'critical', span: 'Gợi ý' }];
 const candidateScores = (...scores: number[]) => JSON.stringify({
   winningCandidateIndex: 0,
   bestScore: scores[0],
@@ -141,6 +142,11 @@ const CASES: Record<string, Case> = {
     seed: () => seedStatuses(['pending', 'ai_translated']), data: (translationIds) => ({ translationIds }), cancel: true,
   },
   'no ids': { seed: async () => [], data: () => ({ translationIds: [0, -1] }) },
+  'options, strict auto-approve blocked by a critical error': {
+    seed: async () => { const rows = await seedStatuses(['pending']); await addSuggestions(rows, 'Gợi ý mới', 'Gợi ý khác'); return rows; },
+    data: ([translationId]) => ({ translationId }),
+    replies: [JSON.stringify({ optionScores: scoredOptions(99, 80).map((option, i) => ({ ...option, errors: i === 0 ? CRITICAL : [] })) })],
+  },
 };
 
 // Timings, timestamps and database uuids change per run; everything else is pinned.

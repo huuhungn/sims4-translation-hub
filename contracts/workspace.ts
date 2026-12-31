@@ -381,6 +381,7 @@ export type WorkspaceSingleEvaluationResponse = {
     reasoning: string;
     rubric?: CandidateScore['rubric'];
     riskFlags?: CandidateScore['riskFlags'];
+    mqmErrors?: CandidateScore['mqmErrors'];
     languageStatus?: CandidateScore['languageStatus'];
     formatStatus?: CandidateScore['formatStatus'];
     autoApproveEligible?: boolean;

@@ -218,7 +218,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | merged | #343 |
 | W9-09 | MCP password only from the passed env | security-fix | merged | #335 |
 | D6 | Deploy gate 6 (Phase 9) | ops | deployed 8f79aa82a4b329a3d39a77653f71d42a683d41a6 | - |
-| W10-01 | Final verification | ops | blocked: only the in-game smoke (step 5) is open, it waits for the owner; steps 1-4 and 6 are done, see [`FINAL-REPORT.md`](FINAL-REPORT.md) | #PRNUM |
+| W10-01 | Final verification | ops | blocked: only the in-game smoke (step 5) is open, it waits for the owner; steps 1-4 and 6 are done, see [`FINAL-REPORT.md`](FINAL-REPORT.md) | #352 |
 | W11-01 | Approved "reused target" consistency check | feature | todo | - |
 | W11-02 | Candidate score goes stale when the English source changes | behavior-change | todo | - |
 | W11-03 | Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML | feature | todo | - |

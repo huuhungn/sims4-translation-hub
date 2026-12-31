@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { translations, lot51StringSources, projectSourceStrings, projectFiles, gameStringContexts } from '@/db/schema';
 import type { PgSelect } from 'drizzle-orm/pg-core';
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { DatabaseError } from '@/lib/errors';
 import type { ResolvedWorkspaceScope, WorkspaceEmptyReason } from '@/types';
 import { WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
@@ -21,6 +21,8 @@ import {
   buildWorkspaceWhereClause,
   decodeWorkspaceSourceCursor,
   encodeWorkspaceSourceCursor,
+  findSearchSourceIds,
+  sourceIdIn,
   vanillaCountHasVisibleFilter,
   vanillaCountNeedsTargetJoin,
   type WorkspaceAiScoreFilter,
@@ -84,6 +86,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 
     if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
       const deferCounts = options.deferCounts === true;
+      const searchSourceIds = await findSearchSourceIds(options.search);
       const approvedTargetFirst =
         options.status === 'approved' &&
         !options.sourceState &&
@@ -115,6 +118,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         if (trimmedSearch) {
           const searchWhere = buildWorkspaceApprovedSearchWhere(trimmedSearch);
           if (searchWhere) whereClauses.push(searchWhere);
+          // A translation without a source has no id to find it by.
+          const bySource = searchSourceIds && or(sourceIdIn(translations.sourceId, searchSourceIds), isNull(translations.sourceId));
+          if (bySource) whereClauses.push(bySource);
         }
 
         const approvedWhere = and(...whereClauses);
@@ -221,6 +227,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         aiScore: options.aiScore,
         content: options.content,
         search: options.search,
+        searchSourceIds,
       });
       const decodedCursor = decodeWorkspaceSourceCursor(options.cursor);
       const cursorWhere = buildWorkspaceSourceCursorWhere(decodedCursor);
@@ -533,6 +540,7 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
           aiScore: options.aiScore,
           content: options.content,
           search: options.search,
+          searchSourceIds: await findSearchSourceIds(options.search, tx),
         });
         const useTargetJoin = vanillaCountNeedsTargetJoin(options);
         const hasVisibleFilter = vanillaCountHasVisibleFilter(options);

@@ -497,7 +497,7 @@ from the branch `npx tsx scripts/ops/capture-mcp-route-shapes.ts --base-url http
 difference. The MCP routes are the (method, path) pairs of the `client.get|post|put|patch|delete(...)` calls in
 `mcp/sims4-hub-mcp-server/src/index.ts` (today 27 get, 22 post, 2 patch, 2 delete: 53 calls, plus one
 `client.runtimeInfo()`, a local method that sends no request; `src/http-client.ts`
-contains no `/api/` path, only the transport and the `.env` password walk). Limit, accepted: SCRATCH forces every LLM
+contains no `/api/` path, only the transport). Limit, accepted: SCRATCH forces every LLM
 URL dead, so for the LLM-backed routes (evaluate-single, rag-quality, context-preview and similar) the fixture pins the
 error shape, not the success shape; their success paths are covered by W3-02's LLM replay. Required for every wave that
 touches a route or service reached by those calls (all W7, W1-07, W8-03a/b, W8-07, W8-09, W9-07a-c, W9-09).

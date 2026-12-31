@@ -59,7 +59,7 @@ Let the MCP client pass the password by starting node with `--env-file`, so the 
 }
 ```
 
-`node` stops with an error if the file does not exist. Names in the client's `env` win over the file. Quote a password that contains `#`, or the rest of the line is read as a comment. Restart the MCP client after a change.
+`node` stops with an error if the file does not exist. It loads every name in the file into the server process, not only the password; to limit that, point `--env-file` at a git-ignored file that holds only `ADMIN_PASSWORD`. Names in the client's `env` win over the file. Quote a password that contains `#`, or the rest of the line is read as a comment. Restart the MCP client after a change.
 
 Read-only tools:
 

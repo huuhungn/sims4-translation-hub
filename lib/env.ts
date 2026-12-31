@@ -22,6 +22,7 @@ export const envSchema = z.object({
   EVALUATION_CHAT_MODEL: z.string().default(''),
   TRANSLATION_DRAFT_MODEL: z.string().default(''),
   TRANSLATION_DRAFT_PROFILE: z.enum(['auto', 'default', 'translategemma']).default('default'),
+  TRANSLATION_MASK_PROTECTED_SYNTAX: z.enum(['0', '1']).default('0'),
   OPENMODEL_API_KEY: z.string().default(''),
   OPENMODEL_BASE_URL: z.string().default('https://api.openmodel.ai/v1'),
   OPENMODEL_CHAT_MODEL: z.string().default('deepseek-v4-flash'),

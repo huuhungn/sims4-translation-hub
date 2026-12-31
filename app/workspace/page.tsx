@@ -31,7 +31,6 @@ import { formatNumber } from '@/lib/format-number';
 import { getNextMissingTag } from '@/lib/missing-tag';
 import { cn } from '@/lib/utils';
 import type { ProjectKind } from '@/types';
-import { replaceWorkspaceText } from '@/lib/workspace-text-utils';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { FindReplaceModal } from '@/components/workspace/FindReplaceModal';
 import { WorkspaceEmptyState } from '@/components/workspace/WorkspaceEmptyState';
@@ -54,9 +53,12 @@ import { handOffFocus } from '@/hooks/workspace/focus-handoff';
 import { useApprovedAudit } from '@/hooks/workspace/useApprovedAudit';
 import { useConfirmDialog } from '@/hooks/workspace/useConfirmDialog';
 import { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
+import { useFindReplace } from '@/hooks/workspace/useFindReplace';
+import { useGlossaryMatches } from '@/hooks/workspace/useGlossaryMatches';
 import { useOpenRowActions } from '@/hooks/workspace/useOpenRowActions';
 import { usePageJump } from '@/hooks/workspace/usePageJump';
 import { useQueueFollowUp } from '@/hooks/workspace/useQueueFollowUp';
+import { useReviewAudits } from '@/hooks/workspace/useReviewAudits';
 import { useRowMutations } from '@/hooks/workspace/useRowMutations';
 import { useRowNavigation } from '@/hooks/workspace/useRowNavigation';
 import { useSuggestionActions } from '@/hooks/workspace/useSuggestionActions';
@@ -68,27 +70,15 @@ import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
 import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
+import { useWorkspaceShortcuts } from '@/hooks/workspace/useWorkspaceShortcuts';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState } from '@/hooks/workspace/useWorkspaceQueueState';
-import {
-  findNextUnapprovedIndex,
-  getWorkspaceKeyFocus,
-  getWorkspaceRowKeyAction,
-  getWorkspaceShortcutAction,
-} from '@/lib/workspace-shortcuts';
-import {
-  buildTranslationReviewAudit,
-  type ReviewGlossaryEntry,
-  type TranslationReviewAudit,
-} from '@/lib/translation-review-audit';
 import type { WorkspaceListItem } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import type {
   InsightTab,
   WorkspaceConfirmDialogState,
-  WorkspaceTextChange,
-  WorkspaceEditOperation,
 } from '@/app/workspace/_lib/types';
 import {
   compactActionButtonBase,
@@ -96,13 +86,6 @@ import {
 } from '@/app/workspace/_lib/constants';
 import { WORKSPACE_DEFAULT_PAGE_SIZE } from '@/app/workspace/_lib/paging';
 import {
-  hasBlockingEvaluationRisk,
-  isSafeRecommendedWorkspaceOption,
-  splitSuggestionEvidenceWarnings,
-} from '@/app/workspace/_lib/suggestion-quality';
-import { dismissedLintCodesFor } from '@/app/workspace/_lib/lint-dismissals';
-import {
-  getWorkspaceOptionKey,
   withWorkspaceOptionOriginLabels,
   isWorkspaceOptionApproved,
 } from '@/app/workspace/_lib/suggestion-options';
@@ -118,10 +101,6 @@ import {
   getAiScoreFilterLabel,
   formatPackLabel,
 } from '@/app/workspace/_lib/labels';
-import {
-  getMatchedGlossaryEntriesForText,
-  type SourceGlossaryMatch,
-} from '@/app/workspace/_lib/text-highlight';
 import { buildTextDiff } from '@/app/workspace/_lib/text-diff';
 import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 
@@ -312,12 +291,6 @@ function WorkspacePageContent() {
     fileId: selectedFileId,
     refreshToken: detailRefreshToken,
   });
-  const [replaceModalOpen, setReplaceModalOpen] = useState(false);
-  const [replaceFindWhat, setReplaceFindWhat] = useState('');
-  const [replaceWithValue, setReplaceWithValue] = useState('');
-  const [replaceMatchCase, setReplaceMatchCase] = useState(false);
-  const [replaceIncludeProtectedSyntax, setReplaceIncludeProtectedSyntax] = useState(false);
-  const [replacingAll, setReplacingAll] = useState(false);
   const {
     suggestions,
     suggestionsLoading,
@@ -343,116 +316,16 @@ function WorkspacePageContent() {
     fileId: selectedFileId,
     refreshToken: detailRefreshToken,
   });
-  const [lockedGlossaryCache, setLockedGlossaryCache] = useState<SourceGlossaryMatch[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-
-    const loadLockedGlossary = async () => {
-      try {
-        const entries = await workspaceApi.fetchAcceptedGlossary(selectedProjectId, controller.signal);
-        if (!cancelled) {
-          setLockedGlossaryCache(entries);
-        }
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') return;
-        if (!cancelled) {
-          setLockedGlossaryCache([]);
-        }
-      }
-    };
-
-    void loadLockedGlossary();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [selectedProjectId]);
-  const activeSourceTextForGlossary = detail?.sourceText ?? selectedPreview?.sourceText ?? '';
-  const cachedActiveGlossaryMatches = useMemo(
-    () => getMatchedGlossaryEntriesForText(activeSourceTextForGlossary, lockedGlossaryCache),
-    [activeSourceTextForGlossary, lockedGlossaryCache]
-  );
-  const activeGlossaryMatches = useMemo<SourceGlossaryMatch[]>(() => {
-    const merged = new Map<string, SourceGlossaryMatch>();
-    for (const entry of [
-      ...cachedActiveGlossaryMatches,
-      ...(detail?.glossaryMatches ?? []),
-      ...semanticContext.glossaryMatches,
-    ]) {
-      const englishTerm = entry.englishTerm?.trim();
-      const vietnameseTerm = entry.vietnameseTerm?.trim();
-      if (!englishTerm || !vietnameseTerm) continue;
-      const key = `${englishTerm.toLocaleLowerCase('en-US')}::${vietnameseTerm.toLocaleLowerCase('vi-VN')}`;
-      if (!merged.has(key)) {
-        merged.set(key, {
-          id: entry.id,
-          englishTerm,
-          vietnameseTerm,
-          rulesContext: entry.rulesContext ?? null,
-          isLocked: entry.isLocked !== false,
-          acceptVariants: entry.acceptVariants,
-          sourceVariants: entry.sourceVariants,
-          excludePattern: entry.excludePattern,
-          caseSensitive: entry.caseSensitive,
-          ambiguous: entry.ambiguous,
-        });
-      }
-    }
-    return [...merged.values()];
-  }, [cachedActiveGlossaryMatches, detail?.glossaryMatches, semanticContext.glossaryMatches]);
-  const glossarySuggestions = useMemo(
-    () =>
-      activeGlossaryMatches.map((entry) => ({
-        ...entry,
-        isLocked: entry.isLocked !== false,
-      })),
-    [activeGlossaryMatches]
-  );
-  const reviewGlossaryEntries = useMemo<ReviewGlossaryEntry[]>(
-    () => activeGlossaryMatches.map((entry) => ({ ...entry, isLocked: entry.isLocked !== false })),
-    [activeGlossaryMatches]
-  );
-  const approvedReviewAudit = useMemo(
-    () =>
-      detail && (detail.vietnameseText ?? '').trim().length > 0
-        ? buildTranslationReviewAudit({
-            sourceText: detail.sourceText ?? detail.englishText ?? '',
-            targetText: detail.vietnameseText ?? '',
-            glossaryEntries: reviewGlossaryEntries,
-            dismissedLintCodes: dismissedLintCodesFor(detail, detail.vietnameseText ?? ''),
-          })
-        : null,
-    [detail, reviewGlossaryEntries]
-  );
-  const suggestionReviewAudits = useMemo(() => {
-    const audits = new Map<string, TranslationReviewAudit>();
-    if (!detail) return audits;
-    const sourceText = detail.sourceText ?? detail.englishText ?? '';
-    for (const suggestion of displaySuggestions) {
-      audits.set(
-        getWorkspaceOptionKey(suggestion),
-        buildTranslationReviewAudit({
-          sourceText,
-          targetText: suggestion.suggestedText ?? '',
-          glossaryEntries: reviewGlossaryEntries,
-          dismissedLintCodes: dismissedLintCodesFor(detail, suggestion.suggestedText ?? ''),
-        })
-      );
-    }
-    return audits;
-  }, [detail, displaySuggestions, reviewGlossaryEntries]);
-  const reviewIssueSummary = useMemo(() => {
-    const audits = [...suggestionReviewAudits.values()];
-    const formatIssues = audits.filter((audit) => audit.protectedSyntax.status === 'mismatch').length;
-    const glossaryIssues = audits.filter((audit) => audit.glossaryAudit.lockedMissing.length > 0).length;
-    const ragWarnings = displaySuggestions.filter((suggestion) => {
-      const splitWarnings = splitSuggestionEvidenceWarnings(suggestion);
-      return Boolean(suggestion.ragEvidenceSummary) || splitWarnings.qualityWarnings.length > 0 || splitWarnings.operationalWarnings.length > 0;
-    }).length;
-    const safeRecommended = displaySuggestions.filter(isSafeRecommendedWorkspaceOption).length;
-    return { formatIssues, glossaryIssues, ragWarnings, safeRecommended };
-  }, [displaySuggestions, suggestionReviewAudits]);
+  const {
+    activeGlossaryMatches,
+    glossarySuggestions,
+    reviewGlossaryEntries,
+  } = useGlossaryMatches({
+    selectedProjectId,
+    detail,
+    selectedPreview,
+    semanticContext,
+  });
   const glossarySuggestionsError = semanticContextError;
   const vectorContext = semanticContext.vectorContext;
   const translationMemory = semanticContext.translationMemory;
@@ -630,45 +503,6 @@ function WorkspacePageContent() {
     totalItems > selectableVisibleItemIds.length;
   const visibleStart = totalItems === 0 ? 0 : (workspacePage - 1) * workspacePageSize + 1;
   const visibleEnd = totalItems === 0 ? 0 : Math.min(totalItems, visibleStart + items.length - 1);
-  const replaceScopeRows = useMemo(() => {
-    const selectedVisibleRows = items.filter((item) => selectedIdSet.has(item.id));
-    return selectedVisibleRows.length > 0
-      ? { kind: 'selected' as const, rows: selectedVisibleRows }
-      : { kind: 'loaded' as const, rows: items };
-  }, [items, selectedIdSet]);
-  const replaceScopeLabel =
-    replaceScopeRows.kind === 'selected' ? 'dòng đã chọn' : 'dòng đã tải';
-  const replacePreview = useMemo(() => {
-    const needle = replaceFindWhat;
-    if (!needle) {
-      return { matches: 0, rows: 0, skippedProtected: 0 };
-    }
-
-    return replaceScopeRows.rows.reduce(
-      (preview, item) => {
-        const result = replaceWorkspaceText({
-          text: item.vietnameseText,
-          findWhat: needle,
-          replaceWith: replaceWithValue,
-          matchCase: replaceMatchCase,
-          includeProtectedSyntax: replaceIncludeProtectedSyntax,
-        });
-        if (result.replacementCount > 0) {
-          preview.rows += 1;
-          preview.matches += result.replacementCount;
-        }
-        preview.skippedProtected += result.skippedProtectedCount;
-        return preview;
-      },
-      { matches: 0, rows: 0, skippedProtected: 0 }
-    );
-  }, [
-    replaceFindWhat,
-    replaceIncludeProtectedSyntax,
-    replaceMatchCase,
-    replaceScopeRows,
-    replaceWithValue,
-  ]);
   useEffect(() => {
     allWorkspaceSelectedRef.current = allWorkspaceSelected;
   }, [allWorkspaceSelected]);
@@ -739,18 +573,17 @@ function WorkspacePageContent() {
     setErrorMessage,
     setSuccessMessage,
   });
-  const draftReviewAudit = useMemo(
-    () =>
-      detail && draftText.trim().length > 0
-        ? buildTranslationReviewAudit({
-            sourceText: detail.sourceText ?? detail.englishText ?? '',
-            targetText: draftText,
-            glossaryEntries: reviewGlossaryEntries,
-            dismissedLintCodes: dismissedLintCodesFor(detail, draftText),
-          })
-        : null,
-    [detail, draftText, reviewGlossaryEntries]
-  );
+  const {
+    approvedReviewAudit,
+    suggestionReviewAudits,
+    reviewIssueSummary,
+    draftReviewAudit,
+  } = useReviewAudits({
+    detail,
+    draftText,
+    displaySuggestions,
+    reviewGlossaryEntries,
+  });
   const nextMissingTag = useMemo(
     () => (detail ? getNextMissingTag(detail.sourceText ?? detail.englishText ?? '', draftText) : null),
     [detail, draftText]
@@ -1145,80 +978,33 @@ function WorkspacePageContent() {
     setSuccessMessage(`Đã chọn tất cả ${formatNumber(totalItems)} chuỗi trong phạm vi Không gian dịch hiện tại.`);
   };
 
-  const openFindReplaceModal = useCallback(() => {
-    if (listLoadingRef.current) {
-      return;
-    }
-    setErrorMessage(null);
-    setReplaceModalOpen(true);
-  }, []);
-
-  const closeFindReplaceModal = useCallback(() => {
-    if (replacingAll) {
-      return;
-    }
-    setReplaceModalOpen(false);
-  }, [replacingAll]);
-
-  const handleReplaceAll = () => {
-    const needle = replaceFindWhat;
-    if (!needle) {
-      setErrorMessage('Nhập nội dung vào ô "Tìm gì" trước khi thay thế.');
-      return;
-    }
-
-    const changes: WorkspaceTextChange[] = [];
-    let skippedProtectedMatches = 0;
-
-    for (const item of replaceScopeRows.rows) {
-      const currentText = item.vietnameseText;
-      const result = replaceWorkspaceText({
-        text: currentText,
-        findWhat: needle,
-        replaceWith: replaceWithValue,
-        matchCase: replaceMatchCase,
-        includeProtectedSyntax: replaceIncludeProtectedSyntax,
-      });
-      skippedProtectedMatches += result.skippedProtectedCount;
-      if (result.text !== currentText) {
-        changes.push({
-          id: item.id,
-          previous: currentText,
-          next: result.text,
-        });
-      }
-    }
-
-    if (changes.length === 0) {
-      setErrorMessage(
-        skippedProtectedMatches > 0
-          ? 'Chỉ tìm thấy kết quả nằm trong cú pháp được bảo vệ. Chỉ bật "Gồm cả cú pháp được bảo vệ" khi bạn thật sự cần sửa placeholder, thẻ, URL hoặc ký tự §.'
-          : `Không tìm thấy kết quả nào trong ${replaceScopeLabel}.`
-      );
-      return;
-    }
-
-    setReplacingAll(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const operation: WorkspaceEditOperation = {
-        label: 'bulk_replace',
-        changes,
-      };
-      pushEditOperation(operation);
-      applyTextChanges(operation.changes, 'redo');
-      setSaveState('idle');
-      setSuccessMessage(
-        `Đã thay ${replacePreview.matches} kết quả trong ${changes.length} ${replaceScopeLabel}.` +
-          (skippedProtectedMatches > 0 ? ` Bỏ qua ${skippedProtectedMatches} kết quả trong cú pháp được bảo vệ.` : '')
-      );
-      setReplaceModalOpen(false);
-    } finally {
-      setReplacingAll(false);
-    }
-  };
+  const {
+    replaceModalOpen,
+    setReplaceModalOpen,
+    replaceFindWhat,
+    setReplaceFindWhat,
+    replaceWithValue,
+    setReplaceWithValue,
+    replaceMatchCase,
+    setReplaceMatchCase,
+    replaceIncludeProtectedSyntax,
+    setReplaceIncludeProtectedSyntax,
+    replacingAll,
+    replaceScopeLabel,
+    replacePreview,
+    openFindReplaceModal,
+    closeFindReplaceModal,
+    handleReplaceAll,
+  } = useFindReplace({
+    items,
+    selectedIdSet,
+    listLoadingRef,
+    setErrorMessage,
+    setSuccessMessage,
+    setSaveState,
+    applyTextChanges,
+    pushEditOperation,
+  });
 
   const { handleConfirmDialog } = useConfirmDialog({
     confirmDialog,
@@ -1256,30 +1042,6 @@ function WorkspacePageContent() {
     queueEvaluationFilterScope,
   });
 
-  const handleApproveSuggestionRef = useRef(handleApproveSuggestion);
-  const handleBulkApproveRef = useRef(handleBulkApprove);
-  handleApproveSuggestionRef.current = handleApproveSuggestion;
-  handleBulkApproveRef.current = handleBulkApprove;
-
-  const handleApproveRecommendedAndAdvance = useCallback(async () => {
-    // Options from the previous row stay in state until the new row's fetch succeeds.
-    if (suggestionsLoadedFor !== selectedId) return;
-    const safeSuggestions = suggestionsRef.current;
-    const recommended = safeSuggestions.find(isSafeRecommendedWorkspaceOption);
-    if (!recommended) {
-      setErrorMessage('Chưa có phương án đề xuất/tốt nhất an toàn cho Ctrl+Enter. Hãy chạy Chấm điểm hoặc xử lý các cảnh báo chặn trước.');
-      return;
-    }
-
-    const approved = await handleApproveSuggestionRef.current(recommended, { advance: true });
-    if (approved) {
-      selectNextWorkspaceRow();
-    }
-  }, [selectNextWorkspaceRow, selectedId, suggestionsLoadedFor]);
-
-  const handleApproveRecommendedAndAdvanceRef = useRef(handleApproveRecommendedAndAdvance);
-  handleApproveRecommendedAndAdvanceRef.current = handleApproveRecommendedAndAdvance;
-
   const handleCopyInstanceId = useCallback(async (instanceId: string) => {
     try {
       await navigator.clipboard.writeText(instanceId);
@@ -1298,177 +1060,40 @@ function WorkspacePageContent() {
     }
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      // The dialogs are modal <dialog> elements; their keys must not reach the list behind them. The panels open their
-      // own, so the state of this page alone does not tell.
-      if (confirmDialog !== null || warningApproval !== null || document.querySelector('dialog[open]')) return;
-      // Escape closes an open menu first; the ticked rows stay. The filter menus mark the key as handled.
-      if (event.key === 'Escape' && (event.defaultPrevented || document.querySelector(':popover-open'))) return;
-      const isMod = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
-      const target = event.target as HTMLElement | null;
-      const isEditableTarget =
-        !!target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-      const inDraftTextarea = target === draftTextareaRef.current;
-
-      // Focus stays on a checkbox after a tick; Escape there unticks as well.
-      const isCheckbox = target instanceof HTMLInputElement && target.type === 'checkbox';
-      if (key === 'escape' && (!isEditableTarget || isCheckbox)) {
-        if (selectedIds.length > 0) {
-          // The open row stays open, so an unsaved draft in it stays too.
-          event.preventDefault();
-          setAllWorkspaceSelected(false);
-          setSelectedIds([]);
-          return;
-        }
-      }
-
-      const goToRow = (nextItem: WorkspaceListItem) => {
-        event.preventDefault();
-        if (pageJumpRef.current) return;
-        if (!draftBlocksMoveRef.current()) setSelectedId(nextItem.id);
-      };
-      const rowKeyAction = getWorkspaceRowKeyAction(event, {
-        modalOpen: replaceModalOpen,
-        focus: getWorkspaceKeyFocus(target),
-      });
-      if (rowKeyAction === 'next-row' || rowKeyAction === 'previous-row') {
-        const safeItems = itemsRef.current;
-        const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
-        const nextItem = safeItems[currentIndex + (rowKeyAction === 'next-row' ? 1 : -1)];
-        if (nextItem) goToRow(nextItem);
-        return;
-      }
-
-      if (rowKeyAction === 'approve') {
-        if (selectedIds.length > 0) {
-          event.preventDefault();
-          void handleBulkApproveRef.current();
-          return;
-        } else if (selectedId) {
-          // No bulk selection, just one item selected
-          event.preventDefault();
-          // Options from the previous row stay in state until the new row's fetch succeeds.
-          if (suggestionsLoadedFor !== selectedId) return;
-
-          const safeSuggestions = suggestionsRef.current;
-          if (safeSuggestions && safeSuggestions.length > 0) {
-              const topSuggestion =
-                safeSuggestions.find(
-                  (suggestion) =>
-                    !suggestion.isScoreStale &&
-                    (suggestion.autoApproveEligible === true ||
-                      (suggestion.isRecommended === true && !hasBlockingEvaluationRisk(suggestion)))
-                ) ?? safeSuggestions[0];
-              if (topSuggestion && topSuggestion.id) {
-                  if (hasBlockingEvaluationRisk(topSuggestion)) return;
-                  void handleApproveSuggestionRef.current(topSuggestion);
-              }
-          }
-        }
-      }
-
-      const shortcut = getWorkspaceShortcutAction(event, {
-        modalOpen: replaceModalOpen,
-        inOtherEditable: isEditableTarget && !inDraftTextarea && !isCheckbox,
-      });
-      if (shortcut) {
-        event.preventDefault();
-        if (shortcut.type === 'jump-unapproved') {
-          if (pageJumpRef.current) return;
-          const safeItems = itemsRef.current;
-          const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
-          const nextIndex = findNextUnapprovedIndex(safeItems, currentIndex, shortcut.direction);
-          if (nextIndex !== null) goToRow(safeItems[nextIndex]);
-          else if (!draftBlocksMoveRef.current()) startPageJumpRef.current(shortcut.direction, true);
-        } else if (!selectedId) {
-          return;
-        } else if (shortcut.type === 'copy-source') {
-          handleCopySourceToDraft();
-        } else if (shortcut.type === 'insert-missing-tag') {
-          if (nextMissingTag && !savingSuggestion) insertIntoDraft(nextMissingTag);
-        } else if (!suggestionsLoading && suggestionsLoadedFor === selectedId) {
-          const suggestion = displaySuggestions[shortcut.index];
-          if (suggestion) handleEditSuggestion(suggestion);
-        }
-        return;
-      }
-
-      if (!isMod) {
-        return;
-      }
-
-      if (key === 'enter') {
-        if (replaceModalOpen) return;
-        event.preventDefault();
-        void handleApproveRecommendedAndAdvanceRef.current();
-        return;
-      }
-
-      if (key === 'h' || key === 'f') {
-        event.preventDefault();
-        openFindReplaceModal();
-        return;
-      }
-
-      if (isEditableTarget) {
-        if (inDraftTextarea && key === 'z' && !event.shiftKey) {
-          event.preventDefault();
-          handleDraftUndo();
-          return;
-        }
-        if (inDraftTextarea && (key === 'y' || (key === 'z' && event.shiftKey))) {
-          event.preventDefault();
-          handleDraftRedo();
-        }
-        return;
-      }
-
-      if (key === 'z' && !event.shiftKey) {
-        event.preventDefault();
-        handleUndo();
-        return;
-      }
-
-      if (key === 'y' || (key === 'z' && event.shiftKey)) {
-        event.preventDefault();
-        handleRedo();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [
+  useWorkspaceShortcuts({
     confirmDialog,
-    displaySuggestions,
-    draftBlocksMoveRef,
-    draftText,
-    draftTextareaRef,
-    handleCopySourceToDraft,
-    handleDraftRedo,
-    handleDraftUndo,
-    handleEditSuggestion,
-    handleRedo,
-    handleUndo,
-    insertIntoDraft,
-    nextMissingTag,
-    openFindReplaceModal,
-    pageJumpRef,
+    warningApproval,
     replaceModalOpen,
-    savingSuggestion,
     selectedId,
-    selectedIds.length,
+    selectedIds,
+    draftText,
+    nextMissingTag,
+    savingSuggestion,
+    displaySuggestions,
+    suggestionsLoading,
+    suggestionsLoadedFor,
+    itemsRef,
+    suggestionsRef,
+    pageJumpRef,
+    startPageJumpRef,
+    draftBlocksMoveRef,
+    draftTextareaRef,
     setSelectedId,
     setSelectedIds,
-    startPageJumpRef,
-    suggestionsLoadedFor,
-    suggestionsLoading,
-    warningApproval,
-  ]);
+    setAllWorkspaceSelected,
+    setErrorMessage,
+    selectNextWorkspaceRow,
+    handleApproveSuggestion,
+    handleBulkApprove,
+    handleEditSuggestion,
+    handleCopySourceToDraft,
+    insertIntoDraft,
+    handleDraftUndo,
+    handleDraftRedo,
+    handleUndo,
+    handleRedo,
+    openFindReplaceModal,
+  });
 
   const editingOption = editingSuggestionId === null
     ? null

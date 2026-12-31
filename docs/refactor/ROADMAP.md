@@ -3602,9 +3602,16 @@ W9-08 and D6 wait for them.
   change. `deleting` stays with the delete action; its setter goes from the hook to `useConfirmDialog`.
 
 ### W9-04g Workspace page hooks (verbatim): keyboard shortcuts, find and replace, glossary and review-audit memos
-- Type: pure-move; Size: block moves plus wiring; Deps: W9-04f; Parallel: as W9-04a; OWNER-NOTIFY: no
-- Goal: the keyboard shortcuts, find and replace, and the glossary and review-audit memos.
+- Type: pure-move; Size: ~430 moved plus ~280 wiring; Deps: W9-04f; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: `useGlossaryMatches` holds the accepted terms of the project and the terms of the open row; `useReviewAudits` holds the
+  audits of the saved text, the options and the draft; `useFindReplace` holds the fields, the preview and the replacement;
+  `useWorkspaceShortcuts` holds the key handler of the page with "approve the recommended option and go on".
+- Files: `app/workspace/page.tsx`, `hooks/workspace/{useGlossaryMatches,useReviewAudits,useFindReplace,useWorkspaceShortcuts}.ts`
+  (new).
 - Verify / Rollback: as W9-04a.
+- Note on order: the two effects (load of the accepted terms, key handler) stay at their place, so the effect order does not
+  change. The audit memos move down to the draft audit, and the find and replace state and memos move down to its handlers;
+  nothing in between reads them. `nextMissingTag` stays in the page: the editor pane and the shortcuts both use it.
 
 ### W9-04h Workspace page markup into components
 - Type: pure-move; Size: block moves plus wiring; Deps: W9-04g; Parallel: as W9-04a; OWNER-NOTIFY: no

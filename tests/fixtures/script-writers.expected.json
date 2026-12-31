@@ -192,9 +192,9 @@
             "score": 0,
             "reasoning": "Lý do A1",
             "scoreStatus": "not_scored",
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "llmFallbackReason": "timeout",
-            "autoApproveEligible": false
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           },
           {
             "text": "A2",
@@ -206,10 +206,10 @@
             "score": 0.1,
             "reasoning": "Lý do A3",
             "scoreStatus": "not_scored",
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "llmFallbackReason": "timeout",
             "autoApproveEligible": false,
-            "qualityFallbackReason": "bad JSON"
+            "qualityFallbackReason": "bad JSON",
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           }
         ],
         "confidenceScore": 8,
@@ -223,9 +223,9 @@
             "score": 0,
             "reasoning": "Lý do B1",
             "scoreStatus": "not_scored",
-            "blockedReason": "Kept reason",
             "llmFallbackReason": "timeout",
-            "autoApproveEligible": false
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Kept reason"
           }
         ],
         "confidenceScore": null,
@@ -241,9 +241,9 @@
             "scoreStatus": "not_scored",
             "scorePercent": 90,
             "absoluteScore": 1,
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "autoApproveEligible": false,
-            "qualityFallbackReason": "timeout"
+            "qualityFallbackReason": "timeout",
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           }
         ],
         "confidenceScore": null,
@@ -339,9 +339,9 @@
             "score": 0,
             "reasoning": "Lý do A1",
             "scoreStatus": "not_scored",
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "llmFallbackReason": "timeout",
-            "autoApproveEligible": false
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           },
           {
             "text": "A2",
@@ -353,10 +353,10 @@
             "score": 0.1,
             "reasoning": "Lý do A3",
             "scoreStatus": "not_scored",
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "llmFallbackReason": "timeout",
             "autoApproveEligible": false,
-            "qualityFallbackReason": "bad JSON"
+            "qualityFallbackReason": "bad JSON",
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           }
         ],
         "confidenceScore": 8,
@@ -370,9 +370,9 @@
             "score": 0,
             "reasoning": "Lý do B1",
             "scoreStatus": "not_scored",
-            "blockedReason": "Kept reason",
             "llmFallbackReason": "timeout",
-            "autoApproveEligible": false
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Kept reason"
           }
         ],
         "confidenceScore": null,
@@ -726,9 +726,9 @@
             "score": 0,
             "reasoning": "Lý do A1",
             "scoreStatus": "not_scored",
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "llmFallbackReason": "timeout",
-            "autoApproveEligible": false
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           },
           {
             "text": "A2",
@@ -740,10 +740,10 @@
             "score": 0.1,
             "reasoning": "Lý do A3",
             "scoreStatus": "not_scored",
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "llmFallbackReason": "timeout",
             "autoApproveEligible": false,
-            "qualityFallbackReason": "bad JSON"
+            "qualityFallbackReason": "bad JSON",
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           }
         ],
         "confidenceScore": 8,
@@ -757,9 +757,9 @@
             "score": 0,
             "reasoning": "Lý do B1",
             "scoreStatus": "not_scored",
-            "blockedReason": "Kept reason",
             "llmFallbackReason": "timeout",
-            "autoApproveEligible": false
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Kept reason"
           }
         ],
         "confidenceScore": null,
@@ -775,9 +775,9 @@
             "scoreStatus": "not_scored",
             "scorePercent": 90,
             "absoluteScore": 1,
-            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
             "autoApproveEligible": false,
-            "qualityFallbackReason": "timeout"
+            "qualityFallbackReason": "timeout",
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval."
           }
         ],
         "confidenceScore": null,

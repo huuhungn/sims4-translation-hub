@@ -97,7 +97,7 @@ const candidate = (text: string, score: number, extra: Json = {}) => ({ text, sc
 async function seedScoredRows(bestScore = 8) {
   const rows: Array<[string, unknown[]]> = [
     ['approved', [candidate('A1', 0, { llmFallbackReason: 'timeout' }), candidate('A2', bestScore), candidate('A3', 0.1, { qualityFallbackReason: 'bad JSON', llmFallbackReason: 'timeout' })]],
-    ['pending', [candidate('B1', 0, { llmFallbackReason: 'timeout', blockedReason: 'Kept reason', autoApproveEligible: true })]],
+    ['pending', [candidate('B1', 0, { llmFallbackReason: 'timeout', autoApproveBlockedReason: 'Kept reason', autoApproveEligible: true })]],
     // `absoluteScore` wins over the two other scores; an entry without a text is dropped when the row is written.
     ['human_edited', [candidate('C1', 9, { absoluteScore: 1, scorePercent: 90, qualityFallbackReason: 'timeout' }), { note: 'no text' }]],
     // The four below are not touched: already marked, a usable score, no failure reason, nothing stored.

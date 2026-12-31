@@ -58,7 +58,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
       // Another open dialog may hold typed text: leave it alone.
-      if (!document.querySelector('dialog[open]')) setPaletteOpen(true);
+      if (document.querySelector('dialog[open]')) return;
+      setMobileNavOpen(false);
+      setPaletteOpen(true);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

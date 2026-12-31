@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { FileText, LoaderCircle, Search } from 'lucide-react';
 import { ModalDialog } from '@/components/admin/ModalDialog';
 import { navItems } from '@/components/nav-items';
 import type { WorkspaceListItemOf } from '@/contracts/workspace';
-import { matchesQuery, moveHighlight } from '@/lib/command-palette';
+import { BEFORE_PALETTE_OPEN_EVENT, matchesQuery, moveHighlight } from '@/lib/command-palette';
 import { cn } from '@/lib/utils';
 import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
 
@@ -23,6 +23,7 @@ type SearchState = { text: string; rows: StringRow[]; failed: boolean };
 /** Ctrl+K: go to a page, or find a string and open it in the workspace. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
   const id = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const [query, setQuery] = useState('');
@@ -39,6 +40,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams({ search: text, limit: String(MAX_ROWS), deferCounts: '1' });
+        // In the workspace, search the project that is open there; elsewhere the hub searches the game's strings.
+        const scope = new URLSearchParams(pathname === '/workspace' ? window.location.search : '');
+        for (const key of ['projectId', 'fileId']) {
+          const value = scope.get(key);
+          if (value) params.set(key, value);
+        }
         const response = await fetch(`/api/workspace/strings?${params}`, { signal: controller.signal });
         const body = (await response.json()) as { success: boolean; data?: StringRow[] };
         setFound({ text, rows: body.data ?? [], failed: !response.ok || !body.success });
@@ -50,25 +57,26 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, searchable]);
+  }, [text, searchable, pathname]);
 
   const options = [
     ...navItems
       .filter((item) => matchesQuery(item.name, text))
-      .map((item) => ({ key: item.href, href: item.href, icon: item.icon, title: item.name, detail: '' })),
+      .map((item) => ({ key: item.href, href: item.href, icon: item.icon, title: item.name, detail: '', pack: '' })),
     ...(searchable && !searching ? found.rows : []).map((row) => ({
       key: row.id,
-      href: buildWorkspaceFocusHref(row),
+      href: `${buildWorkspaceFocusHref(row)}&focusSource=quick_search`,
       icon: FileText,
       title: row.sourceText,
       detail: row.vietnameseText,
+      pack: row.sourceScopeKey,
     })),
   ];
   const active = Math.min(highlight, Math.max(0, options.length - 1));
 
   const open = (href: string) => {
     onClose();
-    router.push(href);
+    if (window.dispatchEvent(new Event(BEFORE_PALETTE_OPEN_EVENT, { cancelable: true }))) router.push(href);
   };
 
   const highlightRow = (index: number) => {
@@ -119,8 +127,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
               event.preventDefault();
               highlightRow(moveHighlight(active, event.key === 'ArrowDown' ? 1 : -1, options.length));
-            } else if (event.key === 'Enter' && options[active]) {
+            } else if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && options[active]) {
               event.preventDefault();
+              // The dialog is gone before this key reaches the page's own shortcuts.
+              event.stopPropagation();
               open(options[active].href);
             }
           }}
@@ -146,6 +156,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
               <span className="block truncate font-semibold">{option.title}</span>
               {option.detail ? <span className="block truncate text-muted-foreground">{option.detail}</span> : null}
             </span>
+            {option.pack ? <span className="shrink-0 text-xs text-muted-foreground">{option.pack}</span> : null}
           </li>
         ))}
       </ul>

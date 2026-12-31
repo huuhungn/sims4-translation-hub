@@ -53,6 +53,9 @@ function getWorkspaceFocusSourceLabel(source: string | null): string {
   if (source === 'glossary_review') {
     return 'Soát bảng thuật ngữ';
   }
+  if (source === 'quick_search') {
+    return 'Tìm nhanh';
+  }
   return 'Tác vụ AI';
 }
 
@@ -99,9 +102,9 @@ export function useWorkspaceFocusRequest({
   const router = useRouter();
   const pathname = usePathname();
   const [highlightedExternalRowId, setHighlightedExternalRowId] = useState<string | null>(null);
-  const focusRequestKeyRef = useRef<string | null>(null);
   const focusScopeResetKeyRef = useRef<string | null>(null);
   const skipNextFocusScopeResetRef = useRef(false);
+  const pageResetPendingRef = useRef(false);
 
   const workspaceFocusRequest = useMemo(() => {
     const params = new URLSearchParams(searchParamsKey);
@@ -118,19 +121,7 @@ export function useWorkspaceFocusRequest({
       return null;
     }
 
-    const key = [
-      focusTranslationId ?? '',
-      focusInstanceId ?? '',
-      focusPack ?? '',
-      focusSourceScopeKind ?? '',
-      focusSourceScopeKey ?? '',
-      focusProjectId ?? '',
-      focusFileId ?? '',
-      focusSource ?? '',
-    ].join('|');
-
     return {
-      key,
       focusTranslationId,
       focusInstanceId,
       focusPack,
@@ -144,8 +135,6 @@ export function useWorkspaceFocusRequest({
 
   useEffect(() => {
     if (!workspaceFocusRequest) return;
-    if (focusRequestKeyRef.current === workspaceFocusRequest.key) return;
-    focusRequestKeyRef.current = workspaceFocusRequest.key;
 
     const controller = new AbortController();
     let cancelled = false;
@@ -245,8 +234,13 @@ export function useWorkspaceFocusRequest({
       focusScopeResetKeyRef.current = resetKey;
       if (skipNextFocusScopeResetRef.current) {
         skipNextFocusScopeResetRef.current = false;
+        // The new scope also sends the list back to page 1, as a second change.
+        pageResetPendingRef.current = workspacePage !== 1;
         return;
       }
+      const isPageReset = pageResetPendingRef.current && workspacePage === 1;
+      pageResetPendingRef.current = false;
+      if (isPageReset) return;
       setFocusedExternalItem(null);
     }
   }, [

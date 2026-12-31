@@ -10,6 +10,7 @@ import type { useRowNavigation } from '@/hooks/workspace/useRowNavigation';
 import type { useSuggestionActions } from '@/hooks/workspace/useSuggestionActions';
 import type { useWorkspaceBulkActions } from '@/hooks/workspace/useWorkspaceBulkActions';
 import type { useWorkspaceEditHistory } from '@/hooks/workspace/useWorkspaceEditHistory';
+import { BEFORE_PALETTE_OPEN_EVENT } from '@/lib/command-palette';
 import {
   findNextUnapprovedIndex,
   getWorkspaceKeyFocus,
@@ -108,6 +109,15 @@ export function useWorkspaceShortcuts({
   const handleApproveRecommendedAndAdvanceRef = useRef(handleApproveRecommendedAndAdvance);
   // eslint-disable-next-line react-hooks/refs -- moved as is; read only in event handlers.
   handleApproveRecommendedAndAdvanceRef.current = handleApproveRecommendedAndAdvance;
+
+  // The palette can replace the open row or leave the page: an unsaved draft stops it, like the row keys below.
+  useEffect(() => {
+    const onBeforePaletteOpen = (event: Event) => {
+      if (draftBlocksMoveRef.current()) event.preventDefault();
+    };
+    window.addEventListener(BEFORE_PALETTE_OPEN_EVENT, onBeforePaletteOpen);
+    return () => window.removeEventListener(BEFORE_PALETTE_OPEN_EVENT, onBeforePaletteOpen);
+  }, [draftBlocksMoveRef]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

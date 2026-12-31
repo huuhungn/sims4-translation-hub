@@ -1,3 +1,6 @@
+/** Sent on `window` before the palette leaves the page; a page with unsaved text cancels it. */
+export const BEFORE_PALETTE_OPEN_EVENT = 'hub:before-palette-open';
+
 /** Lower case without Vietnamese marks, so "thuat ngu" finds "Bảng thuật ngữ". */
 export function foldText(text: string): string {
   return text

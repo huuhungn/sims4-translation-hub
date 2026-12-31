@@ -5,7 +5,7 @@ import {
   projectSourceStrings,
   projectFiles,
 } from '@/db/schema';
-import { and, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { containsPattern } from '@/lib/like-pattern';
 import type { ResolvedWorkspaceScope, TranslationStatus } from '@/types';
 import type { WorkspaceDisplayStatus } from '@/contracts/workspace';
@@ -378,7 +378,53 @@ export async function getPresentSourceLangs(executor: Pick<typeof db, 'execute'>
   return langs.length > 0 ? langs : [DEFAULT_LOCALE_NAME];
 }
 
-export function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: string[]; sourceLangs: string[] }) {
+/** Above this many hits the full condition fills a page sooner than a list of ids does. */
+const SEARCH_ID_LIMIT = 10_000;
+
+/**
+ * The source ids a text search can match, or null when only the full search condition can tell. That condition ORs columns
+ * of two joined tables, so on its own Postgres reads the whole dictionary (3.4 million rows) for it; here each table is
+ * asked alone, through its trigram indexes. The ids only narrow what is read and the full condition still decides, so
+ * every column it names has to be covered here. `candidates` has no such index: reading `translations` once is cheap.
+ */
+export async function findSearchSourceIds(
+  search: string | undefined,
+  executor: Pick<typeof db, 'execute'> = db,
+  limit = SEARCH_ID_LIMIT
+): Promise<string[] | null> {
+  const text = search?.trim().normalize('NFC') ?? '';
+  // pg_trgm needs three letters or digits in a row. A search of hex digits alone may match `instance_id_short`, which has
+  // no trigram index.
+  if (!/[\p{L}\p{N}]{3}/u.test(text) || /^[0-9a-fx]+$/i.test(text)) return null;
+
+  const wildcard = containsPattern(text);
+  const cap = sql.raw(String(limit + 1));
+  // Cheapest first: a common word fills the cap from the source table, and `translations` is not read at all.
+  const rows = await executor.execute<{ id: string | null }>(sql`
+    (select s."id" from ${lot51StringSources} s where s."value" ilike ${wildcard} limit ${cap})
+    union all
+    (select s."id" from ${lot51StringSources} s where s."instance_id" ilike ${wildcard} limit ${cap})
+    union all
+    (select t."source_id" from ${translations} t
+      where t."string_key" ilike ${wildcard} or t."english_text" ilike ${wildcard}
+        or t."vietnamese_text" ilike ${wildcard} or t."ai_suggestion" ilike ${wildcard} limit ${cap})
+    union all
+    (select t."source_id" from ${translations} t
+      where t."instance_id" ilike ${wildcard} or t."candidates"::text ilike ${wildcard} limit ${cap})
+    limit ${cap}
+  `);
+  if (rows.length > limit) return null;
+  return [...new Set(rows.flatMap((row) => row.id ?? []))];
+}
+
+/** One array parameter instead of thousands of placeholders. */
+export function sourceIdIn(column: SQLWrapper, ids: string[]): SQL {
+  return sql`${column} = any(${`{${ids.join(',')}}`}::uuid[])`;
+}
+
+export function buildVanillaSourceWhereClause(
+  scope: WorkspaceFilterScope & { packs?: string[]; sourceLangs: string[]; searchSourceIds?: string[] | null }
+) {
   const [onlyLang, ...otherLangs] = scope.sourceLangs;
   const whereClauses = [
     otherLangs.length === 0 ? eq(lot51StringSources.lang, onlyLang) : inArray(lot51StringSources.lang, scope.sourceLangs),
@@ -419,6 +465,7 @@ export function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { pa
   if (trimmedSearch) {
     const searchWhere = buildVanillaSourceSearchWhere(trimmedSearch);
     if (searchWhere) whereClauses.push(searchWhere);
+    if (scope.searchSourceIds) whereClauses.push(sourceIdIn(lot51StringSources.id, scope.searchSourceIds));
   }
 
   return and(...whereClauses);

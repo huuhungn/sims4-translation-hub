@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { translations, lot51StringSources, projectSourceStrings, projectFiles, gameStringContexts } from '@/db/schema';
 import type { PgSelect } from 'drizzle-orm/pg-core';
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { DatabaseError } from '@/lib/errors';
 import type { ResolvedWorkspaceScope, WorkspaceEmptyReason } from '@/types';
 import { WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
@@ -21,6 +21,8 @@ import {
   buildWorkspaceWhereClause,
   decodeWorkspaceSourceCursor,
   encodeWorkspaceSourceCursor,
+  findSearchSourceIds,
+  sourceIdIn,
   vanillaCountHasVisibleFilter,
   vanillaCountNeedsTargetJoin,
   type WorkspaceAiScoreFilter,
@@ -30,6 +32,9 @@ import {
 } from '@/services/workspace/filters-sql';
 import { toWorkspaceListItem, type WorkspaceListItem } from '@/services/workspace/list-item';
 import { getPage, getPageSize } from '@/services/workspace/row-id';
+
+/** A page without counts reads sources in list order and stops when it is full: with this many hits that is fast already. */
+const PAGE_ONLY_SEARCH_ID_LIMIT = 2_000;
 
 export interface WorkspaceBulkFilterInput {
   projectId?: string;
@@ -88,6 +93,11 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         options.status === 'approved' &&
         !options.sourceState &&
         (!options.content || options.content === 'all' || options.content === 'has_content');
+      const searchSourceIds = await findSearchSourceIds(
+        options.search,
+        db,
+        deferCounts && !approvedTargetFirst ? PAGE_ONLY_SEARCH_ID_LIMIT : undefined
+      );
 
       if (approvedTargetFirst) {
         const packs = [...new Set((options.packs ?? []).map((pack) => pack.trim()).filter(Boolean))];
@@ -115,6 +125,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         if (trimmedSearch) {
           const searchWhere = buildWorkspaceApprovedSearchWhere(trimmedSearch);
           if (searchWhere) whereClauses.push(searchWhere);
+          // A translation without a source has no id to find it by.
+          const bySource = searchSourceIds && or(sourceIdIn(translations.sourceId, searchSourceIds), isNull(translations.sourceId));
+          if (bySource) whereClauses.push(bySource);
         }
 
         const approvedWhere = and(...whereClauses);
@@ -221,6 +234,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         aiScore: options.aiScore,
         content: options.content,
         search: options.search,
+        searchSourceIds,
       });
       const decodedCursor = decodeWorkspaceSourceCursor(options.cursor);
       const cursorWhere = buildWorkspaceSourceCursorWhere(decodedCursor);
@@ -533,6 +547,7 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
           aiScore: options.aiScore,
           content: options.content,
           search: options.search,
+          searchSourceIds: await findSearchSourceIds(options.search, tx),
         });
         const useTargetJoin = vanillaCountNeedsTargetJoin(options);
         const hasVisibleFilter = vanillaCountHasVisibleFilter(options);

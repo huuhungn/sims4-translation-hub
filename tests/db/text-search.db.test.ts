@@ -3,10 +3,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { db } from '@/db';
-import { lot51StringSources, semanticTranslationMemory } from '@/db/schema';
+import { and, asc, eq } from 'drizzle-orm';
+import { lot51StringSources, projectFiles, semanticTranslationMemory, translations } from '@/db/schema';
 import { searchDictionary } from '@/services/dictionary.service';
 import { listSemanticMemoryRecords } from '@/services/semantic-memory.service';
-import { listWorkspaceStrings } from '@/services/workspace.service';
+import { countWorkspaceStrings, listWorkspaceStrings } from '@/services/workspace.service';
+import { resolveWorkspaceAssignment } from '@/services/workspace/assignment';
+import {
+  buildVanillaSourceFileJoin,
+  buildVanillaSourceWhereClause,
+  buildVanillaTargetJoinForSource,
+  buildWorkspaceApprovedSearchWhere,
+  findSearchSourceIds,
+} from '@/services/workspace/filters-sql';
 import { registerTestDatabaseHooks } from './harness';
 import { seedProject, seedProjectFile, seedTranslations } from './seed';
 
@@ -81,6 +90,71 @@ test('workspace search: literal wildcards and decomposed Vietnamese', async () =
   assert.deepEqual(await search('100%'), ['Give 100%']);
   assert.deepEqual(await search('gia đình'.normalize('NFD')), ['Give 100%']);
   assert.deepEqual(await search('_'), []);
+});
+
+test('vanilla workspace search: the id lookup keeps the rows of the full condition, whichever column matches', async () => {
+  const project = await seedProject();
+  const file = await seedProjectFile(project.id, { sourceScopeKey: 'BASE_GAME' });
+  // One row per searched column: a column missing from the lookup drops its row.
+  const plain = { status: 'approved' as const, englishText: 'Plain', vietnameseText: 'Thường' };
+  const cases = [
+    { value: 'Moonstone ring' },
+    { target: { ...plain, stringKey: 'key_moonstone' } },
+    { target: { ...plain, englishText: 'Old MOONSTONE text' } },
+    { target: { ...plain, vietnameseText: 'Đá moonstone' } },
+    { target: { ...plain, aiSuggestion: 'moonstone gợi ý' } },
+    { target: { ...plain, candidates: ['Một', 'moonstone'] } },
+    { instanceId: '0xMOONSTONE' },
+    // Never listed: no match, another language, and a match only in a translation to another locale.
+    { value: 'Sunstone' },
+    { value: 'Moonstone Ring', lang: 'French' },
+    { target: { ...plain, targetLocale: 'Thai', vietnameseText: 'moonstone' } },
+    // The approved list also searches the translation's own instance id.
+    { target: { ...plain, instanceId: '0xMOONSTONE2' } },
+  ];
+  const sources = await db.insert(lot51StringSources).values(cases.map((item, index) => ({
+    instanceId: item.instanceId ?? `0x0000C00${index}`, instanceIdShort: `0000C00${index}`, pack: 'BASE_GAME',
+    lang: item.lang ?? 'English', value: item.value ?? 'Plain', contentHash: `c${index}`, sourceHash: `s${index}`,
+  }))).returning();
+  const inFile = { projectId: project.id, fileId: file.id };
+  await seedTranslations([
+    ...cases.flatMap(({ target }, index) => (target ? [{ ...inFile, sourceId: sources[index].id, instanceId: sources[index].instanceId, ...target }] : [])),
+    // Approved rows are listed from the translation side, also without a source.
+    { ...inFile, ...plain, instanceId: '0x0000C0AA', vietnameseText: 'moonstone không nguồn' },
+  ]);
+
+  const resolvedScope = await resolveWorkspaceAssignment({ fileId: file.id });
+  const ids = (rows: Array<{ sourceId: string | null }>) => rows.map((row) => row.sourceId);
+  const expectedHits: Record<string, [number, number]> = {
+    moonstone: [7, 7], MoonStone: [7, 7], 'đá moon': [1, 1], stone: [8, 7], 'nguồn': [0, 1], nothing: [0, 0],
+    // No lookup for these: too short, and hex digits only.
+    mo: [7, 7], c00: [10, 5],
+  };
+  for (const [search, [all, approved]] of Object.entries(expectedHits)) {
+    const full = await db.select({ sourceId: lot51StringSources.id }).from(lot51StringSources)
+      .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+      .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+      .where(buildVanillaSourceWhereClause({ resolvedScope, sourceLangs: ['English'], search }))
+      .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id));
+    const listed = await listWorkspaceStrings({ fileId: file.id, limit: 50, search });
+    assert.deepEqual(ids(listed.data), ids(full), search);
+    assert.deepEqual(ids((await listWorkspaceStrings({ fileId: file.id, limit: 50, search, deferCounts: true })).data), ids(full), search);
+    assert.deepEqual([full.length, listed.filteredTotal], [all, all], search);
+    assert.equal((await countWorkspaceStrings({ fileId: file.id, search })).filteredTotal, all, search);
+
+    const fullApproved = await db.select({ sourceId: translations.sourceId }).from(translations)
+      .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+      .where(and(eq(translations.targetLocale, 'Vietnamese'), buildWorkspaceApprovedSearchWhere(search)))
+      .orderBy(asc(translations.sourceScopeKey), asc(translations.instanceId), asc(translations.id));
+    const listedApproved = await listWorkspaceStrings({ fileId: file.id, limit: 50, status: 'approved', search });
+    assert.deepEqual(ids(listedApproved.data), ids(fullApproved), search);
+    assert.deepEqual([fullApproved.length, listedApproved.filteredTotal], [approved, approved], search);
+  }
+
+  assert.deepEqual(await findSearchSourceIds('nothing'), []);
+  assert.equal(await findSearchSourceIds('mo'), null);
+  assert.equal(await findSearchSourceIds('c00'), null);
+  assert.equal(await findSearchSourceIds('moonstone', db, 3), null);
 });
 
 test('translation memory search: literal wildcards and decomposed Vietnamese', async () => {

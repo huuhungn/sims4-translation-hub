@@ -88,6 +88,7 @@ const OPENING = {
   single: 'You are evaluating a Vietnamese translation for a single Sims 4 source string.',
   tieBreak: 'You are a native Vietnamese Sims 4 player acting as a tie-breaker judge.',
   pronoun: 'You are a Vietnamese localization specialist for The Sims 4.',
+  refine: 'You are improving one Vietnamese translation of a Sims 4 source string.',
 } as const;
 
 export async function captureChatPrompts(opening: keyof typeof OPENING, run: () => Promise<unknown>): Promise<string[]> {
@@ -117,9 +118,11 @@ function assertFixture(name: string, actual: string) {
   assert.equal(actual, expected, `${name} differs from the rendered text`);
 }
 
-export function assertPrompt(name: string, prompt: string | undefined, formatFixture: string) {
+/** `formatFixture` is null only for a site that asks for plain text, so its prompt has no format block. */
+export function assertPrompt(name: string, prompt: string | undefined, formatFixture: string | null) {
   assert.ok(prompt, `${name}: no /api/chat request was recorded`);
   assertFixture(`${name}.prompt.txt`, prompt);
+  if (formatFixture === null) return assert.ok(!prompt.includes(FORMAT_INSTRUCTIONS_START), `${name}: no format block`);
   // Every template ends with `{format_instructions}` and a newline, so the instructions are the prompt's tail.
   const start = prompt.indexOf(FORMAT_INSTRUCTIONS_START);
   assert.ok(start >= 0 && start === prompt.lastIndexOf(FORMAT_INSTRUCTIONS_START), `${name}: one format block`);

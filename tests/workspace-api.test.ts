@@ -65,6 +65,8 @@ const cases: Case[] = [
     '/api/workspace/strings/source%3Aa%2Fb/suggestions?projectId=p&fileId=f', send('POST', EDITOR_JSON, { suggestedText: 't', source: 'human', targetLocale: 'Vietnamese' }), 'Không tạo được gợi ý'],
   ['generate an AI suggestion', () => api.generateAiSuggestion('target:1', { projectId: null, fileId: null }),
     '/api/workspace/strings/target%3A1/generate-ai-suggestion', send('POST', EDITOR_JSON, {}), 'Không tạo được gợi ý AI'],
+  ['refine a suggestion', () => api.refineSuggestion('target:1', 5),
+    '/api/workspace/strings/target%3A1/refine-suggestion', send('POST', EDITOR_JSON, { suggestionId: 5 }), 'Không viết lại được phương án theo lỗi AI nêu'],
   ['approve a suggestion', () => api.approveSuggestion(5),
     '/api/workspace/suggestions/5/approve', { method: 'POST', headers: EDITOR, body: undefined }, 'Không duyệt được gợi ý'],
   ['approve a suggestion despite warnings', () => api.approveSuggestion(5, 'why'),

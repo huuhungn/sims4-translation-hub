@@ -2,6 +2,7 @@ import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { env } from '@/lib/env';
 import type { EvaluationMode } from '@/lib/evaluation-mode';
+import type { MqmError } from '@/types';
 
 export const EVALUATION_QUEUE_NAME = 'translation-evaluator';
 export const SEMANTIC_INDEX_QUEUE_NAME = 'semantic-index';
@@ -86,6 +87,8 @@ export interface WorkspaceAiGenerationJobData {
   suggestionId: number;
   editorId: string;
   draftModelName?: string | null;
+  /** Rewrite this scored suggestion with the judge's error list instead of translating the source again. */
+  refine?: { suggestionId: number; text: string; errors: MqmError[] };
 }
 
 export interface DictionaryReferenceIndexJobData {

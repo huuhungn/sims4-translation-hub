@@ -123,6 +123,8 @@ type WorkspaceEditorPaneProps = {
   suggestionReviewAudits: Map<string, TranslationReviewAudit>;
   handleEditSuggestion: (suggestion: WorkspaceSuggestion) => void;
   handleEvaluateSingleSuggestion: (suggestionId: number, textToEvaluate: string) => Promise<void>;
+  handleRefineSuggestion: (suggestionId: number) => Promise<void>;
+  refiningSuggestionId: number | null;
   handleDeleteSuggestion: (suggestionId: number) => Promise<void>;
 };
 
@@ -202,6 +204,8 @@ export function WorkspaceEditorPane({
   suggestionReviewAudits,
   handleEditSuggestion,
   handleEvaluateSingleSuggestion,
+  handleRefineSuggestion,
+  refiningSuggestionId,
   handleDeleteSuggestion,
 }: WorkspaceEditorPaneProps) {
   return (
@@ -820,6 +824,8 @@ export function WorkspaceEditorPane({
               handleEditSuggestion={handleEditSuggestion}
               editingSuggestionId={editingSuggestionId}
               handleEvaluateSingleSuggestion={handleEvaluateSingleSuggestion}
+              handleRefineSuggestion={handleRefineSuggestion}
+              refiningSuggestionId={refiningSuggestionId}
               detailEvaluationBusy={detailEvaluationBusy}
               handleEvaluateActiveOptions={handleEvaluateActiveOptions}
               handleUnapprove={handleUnapprove}

@@ -94,6 +94,7 @@ export function useSuggestionActions({
   const [deletingSuggestionId, setDeletingSuggestionId] = useState<number | null>(null);
   const [evaluatingSuggestionId, setEvaluatingSuggestionId] = useState<number | null>(null);
   const [clearingEvaluationKey, setClearingEvaluationKey] = useState<string | null>(null);
+  const [refiningSuggestionId, setRefiningSuggestionId] = useState<number | null>(null);
   // Approving an option whose audit has warnings waits here for the reviewer's reason.
   const [warningApproval, setWarningApproval] = useState<{
     option: WorkspaceSuggestion;
@@ -503,6 +504,40 @@ export function useSuggestionActions({
     }
   };
 
+  // The rewrite arrives as a new option of the row; the row's own text and status do not change.
+  const handleRefineSuggestion = async (suggestionId: number) => {
+    if (!detail?.translationId || !selectedId || refiningSuggestionId !== null || detailMutationLocked) return;
+
+    const { translationId } = detail;
+    setRefiningSuggestionId(suggestionId);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const data = await workspaceApi.refineSuggestion(`target:${translationId}`, suggestionId);
+      const queuedSuggestion = normalizeWorkspaceOption(data.suggestion);
+      const queuePatch = { aiProcessing: true, aiProcessingSuggestionId: queuedSuggestion.id };
+      const withQueued = (options: WorkspaceSuggestion[]) => [
+        queuedSuggestion,
+        ...options.filter((option) => option.optionKey !== queuedSuggestion.optionKey),
+      ];
+
+      updateSelectedItem(selectedId, queuePatch);
+      markProcessing([`target:${translationId}`]);
+      if (selectedIdRef.current === selectedId) {
+        setSuggestions(withQueued);
+        setDetail((current) => (current ? { ...current, ...queuePatch, options: withQueued(current.options ?? []) } : current));
+      }
+      trackTranslationIds([translationId]);
+      resumeQueuePolling();
+      setSuccessMessage('Đã xếp hàng viết lại phương án theo lỗi AI nêu. Kết quả sẽ là một phương án mới.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Không viết lại được phương án theo lỗi AI nêu');
+    } finally {
+      setRefiningSuggestionId(null);
+    }
+  };
+
   const handleApplyTranslationMemory = async (text: string, sourceLabel: string) => {
     if (!detail || detailMutationLocked) return;
 
@@ -578,6 +613,7 @@ export function useSuggestionActions({
     setDeletingSuggestionId,
     evaluatingSuggestionId,
     clearingEvaluationKey,
+    refiningSuggestionId,
     warningApproval,
     setWarningApproval,
     warningReason,
@@ -589,6 +625,7 @@ export function useSuggestionActions({
     handleApproveSuggestion,
     handleDeleteSuggestion,
     handleRunSingleAiEvaluation,
+    handleRefineSuggestion,
     handleApplyTranslationMemory,
     handleApproveExactMemoryMatch,
   };

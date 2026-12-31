@@ -428,6 +428,8 @@ export async function completeProcessingAiSuggestion(input: {
   suggestedText: string;
   evaluationReason: string;
   completedBy: string;
+  /** Set for a refine: the `translations` row is not written at all, and the audit entry keeps the reason. */
+  refinedFromSuggestionId?: number;
 }): Promise<TranslationSuggestionDto> {
   const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
@@ -492,21 +494,23 @@ export async function completeProcessingAiSuggestion(input: {
         throw new ValidationError('AI suggestion is not owned by this worker or is no longer processing.');
       }
 
-      await tx
-        .update(translations)
-        .set({
-          aiSuggestion: suggestedText,
-          aiSuggestedAt: now,
-          status: sql`case
-            when ${protectedStatusSql(translations.status)}
-              then ${translations.status}
-            else 'ai_translated'
-          end`,
-          evaluationReason: input.evaluationReason,
-          evaluatedAt: null,
-          updatedAt: now,
-        })
-        .where(eq(translations.id, suggestion.translationId));
+      if (input.refinedFromSuggestionId === undefined) {
+        await tx
+          .update(translations)
+          .set({
+            aiSuggestion: suggestedText,
+            aiSuggestedAt: now,
+            status: sql`case
+              when ${protectedStatusSql(translations.status)}
+                then ${translations.status}
+              else 'ai_translated'
+            end`,
+            evaluationReason: input.evaluationReason,
+            evaluatedAt: null,
+            updatedAt: now,
+          })
+          .where(eq(translations.id, suggestion.translationId));
+      }
 
       await tx.insert(auditLog).values({
         action: 'translation.ai_generation_completed',
@@ -514,6 +518,9 @@ export async function completeProcessingAiSuggestion(input: {
         entityId: suggestion.id,
         details: {
           translationId: suggestion.translationId,
+          ...(input.refinedFromSuggestionId === undefined
+            ? {}
+            : { refinedFromSuggestionId: input.refinedFromSuggestionId, evaluationReason: input.evaluationReason }),
         },
         performedBy: input.completedBy,
         createdAt: now,

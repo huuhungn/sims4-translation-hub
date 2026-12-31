@@ -752,6 +752,8 @@ function WorkspacePageContent() {
     setWarningReason,
     handleSaveSuggestion,
     handleEvaluateSingleSuggestion,
+    handleRefineSuggestion,
+    refiningSuggestionId,
     handleClearEvaluationScores,
     handleEvaluateActiveOptions,
     handleApproveSuggestion,
@@ -1377,6 +1379,8 @@ function WorkspacePageContent() {
             suggestionReviewAudits={suggestionReviewAudits}
             handleEditSuggestion={handleEditSuggestion}
             handleEvaluateSingleSuggestion={handleEvaluateSingleSuggestion}
+            handleRefineSuggestion={handleRefineSuggestion}
+            refiningSuggestionId={refiningSuggestionId}
             handleDeleteSuggestion={handleDeleteSuggestion}
           />
         </div>

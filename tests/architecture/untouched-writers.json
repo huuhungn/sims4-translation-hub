@@ -132,6 +132,7 @@
   { "file": "app/api/workspace/queue-status/route.ts", "symbol": "POST", "calls": ["buildQueueStatusResponse"], "characterizedBy": "tests/db/ai-workspace-routes.db.test.ts" },
   { "file": "app/api/workspace/strings/[id]/approve/route.ts", "symbol": "POST", "calls": ["approveWorkspaceString"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "app/api/workspace/strings/[id]/generate-ai-suggestion/route.ts", "symbol": "POST", "calls": ["createProcessingAiSuggestion", "ensureWorkspaceTargetForRowId", "failProcessingAiSuggestion"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
+  { "file": "app/api/workspace/strings/[id]/refine-suggestion/route.ts", "symbol": "POST", "calls": ["createProcessingAiSuggestion", "failProcessingAiSuggestion"], "characterizedBy": "tests/db/refine-suggestion.db.test.ts" },
   { "file": "app/api/workspace/strings/[id]/route.ts", "symbol": "DELETE", "calls": ["deleteWorkspaceString"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "app/api/workspace/strings/[id]/route.ts", "symbol": "PATCH", "calls": ["autosaveWorkspaceString"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "app/api/workspace/strings/[id]/suggestions/route.ts", "symbol": "POST", "calls": ["createTranslationSuggestion", "ensureWorkspaceTargetForRowId"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },

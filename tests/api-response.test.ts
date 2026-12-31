@@ -10,8 +10,9 @@ test('a JSON body is returned whatever the status', async () => {
 });
 
 test('an HTML answer names the status instead of the parse error', async () => {
-  await assert.rejects(readJson(new Response('<html>502 Bad Gateway</html>', { status: 502 })), (error: Error) => {
+  await assert.rejects(readJson(new Response('<html>502 Bad Gateway</html>', { status: 502 })), (error: Error & { status?: number }) => {
     assert.match(error.message, /HTTP 502/);
+    assert.equal(error.status, 502);
     assert.doesNotMatch(error.message, /Unexpected token/);
     return true;
   });

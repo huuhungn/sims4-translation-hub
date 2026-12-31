@@ -300,6 +300,7 @@ export default function DictionaryExplorerPage() {
         setTotalCapped(false);
         setTotalPages(1);
         setHasMore(false);
+        setLoadFailed(false);
         setLoading(false);
         return;
       }

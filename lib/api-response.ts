@@ -6,7 +6,8 @@ export async function readJson<T>(response: Response): Promise<T> {
     return (await response.json()) as T;
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error; // an abort or a dropped connection while reading the body
-    throw new Error(`Máy chủ trả về dữ liệu không đọc được (HTTP ${response.status}).`);
+    // Callers retry a 502 by its status, as they do when the body is JSON.
+    throw Object.assign(new Error(`Máy chủ trả về dữ liệu không đọc được (HTTP ${response.status}).`), { status: response.status });
   }
 }
 

@@ -57,8 +57,10 @@ import {
   type WorkspaceSort,
 } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
+import { useApprovedAudit } from '@/hooks/workspace/useApprovedAudit';
 import { useConfirmDialog } from '@/hooks/workspace/useConfirmDialog';
 import { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
+import { useQueueFollowUp } from '@/hooks/workspace/useQueueFollowUp';
 import { useSuggestionActions } from '@/hooks/workspace/useSuggestionActions';
 import { useVanillaWorkspaceSync } from '@/hooks/workspace/useVanillaWorkspaceSync';
 import { useWorkspaceBulkActions } from '@/hooks/workspace/useWorkspaceBulkActions';
@@ -86,21 +88,16 @@ import {
   normalizeDisplayStatus,
   type WorkspaceListItem,
   type WorkspaceDetail,
-  type ApprovedQualityAuditResponse,
 } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import type {
   InsightTab,
-  ProgressToastState,
-  QueueCompletionTask,
   WorkspaceConfirmDialogState,
   WorkspaceTextChange,
   WorkspaceEditOperation,
 } from '@/app/workspace/_lib/types';
 import {
   EDITOR_ID,
-  APPROVED_WARNING_EVALUATION_CHUNK_SIZE,
-  APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS,
   compactActionButtonBase,
   actionButtonVariants,
 } from '@/app/workspace/_lib/constants';
@@ -119,17 +116,13 @@ import {
   getWorkspaceOptionKey,
   withWorkspaceOptionOriginLabels,
   normalizeWorkspaceOption,
-  upsertWorkspaceOption,
   isWorkspaceOptionApproved,
 } from '@/app/workspace/_lib/suggestion-options';
 import {
-  getQueueCompletionRefreshKey,
-  shouldRefreshOptionsForQueueTask,
   isQueueItemBusy,
   isEvaluationQueueItemBusy,
   isGenerationQueueItemBusy,
   getQueueStatusLabel,
-  normalizeQueueSuggestionId,
   getWorkspaceRowQueueState,
 } from '@/app/workspace/_lib/queue-status';
 import {
@@ -536,16 +529,9 @@ function WorkspacePageContent() {
   const [unapproving, setUnapproving] = useState(false);
   const [lintDismissing, setLintDismissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [approvedAuditLoading, setApprovedAuditLoading] = useState(false);
-  const [approvedAuditEvaluating, setApprovedAuditEvaluating] = useState(false);
-  const [approvedAudit, setApprovedAudit] = useState<ApprovedQualityAuditResponse['data'] | null>(null);
-  const [approvedAuditError, setApprovedAuditError] = useState<string | null>(null);
-  const [approvedAuditReason, setApprovedAuditReason] = useState<string | null>(null);
-  const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
   const [editingSuggestionId, setEditingSuggestionId] = useState<number | null>(null);
   const [deletingMemoryId, setDeletingMemoryId] = useState<number | null>(null);
-  const [cancellingQueue, setCancellingQueue] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -561,9 +547,7 @@ function WorkspacePageContent() {
     };
   }, []);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
-  const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
   const [exportingFormat, setExportingFormat] = useState<'package' | 'stbl' | 'test' | null>(null);
-  const progressToastRef = useRef<ProgressToastState | null>(null);
   const allWorkspaceSelectedRef = useRef(false);
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
@@ -571,9 +555,6 @@ function WorkspacePageContent() {
   const focusRequestKeyRef = useRef<string | null>(null);
   const focusScopeResetKeyRef = useRef<string | null>(null);
   const skipNextFocusScopeResetRef = useRef(false);
-  const detailRef = useRef<WorkspaceDetail | null>(null);
-  const handledQueueCompletionRef = useRef<Set<string>>(new Set());
-  const detailQueueLifecycleRef = useRef<QueueCompletionTask | null>(null);
   const listLoadingRef = useRef(false);
   const processingIdSetRef = useRef<Set<string>>(new Set());
   const refreshList = useCallback(() => {
@@ -837,49 +818,6 @@ function WorkspacePageContent() {
   const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem);
   const detailMutationLocked = detailAiBusy || pageJumping;
   const selectedCount = allWorkspaceSelected ? totalItems : selectedIds.length;
-  const approvedWarningIds = useMemo(
-    () =>
-      approvedAudit?.findings
-        .filter((finding) => finding.severity === 'warning')
-        .map((finding) => finding.translationId) ?? [],
-    [approvedAudit]
-  );
-  const approvedWarningQueueProgress = useMemo(() => {
-    const progress = {
-      total: approvedWarningIds.length,
-      completed: 0,
-      running: 0,
-      queued: 0,
-      failed: 0,
-      known: 0,
-    };
-
-    for (const translationId of approvedWarningIds) {
-      const item = queueItemsByTranslationId.get(translationId);
-      if (!item || item.taskKind !== 'evaluation') continue;
-      progress.known += 1;
-      if (item.state === 'completed') progress.completed += 1;
-      if (item.state === 'generating') progress.running += 1;
-      if (item.state === 'queued') progress.queued += 1;
-      if (item.state === 'failed') progress.failed += 1;
-    }
-
-    return progress;
-  }, [approvedWarningIds, queueItemsByTranslationId]);
-  const approvedWarningProgressText =
-    approvedWarningQueueProgress.total > 0 && approvedWarningQueueProgress.known > 0
-      ? `Chấm lại: ${approvedWarningQueueProgress.completed}/${approvedWarningQueueProgress.total} xong${
-          approvedWarningQueueProgress.running > 0 ? `, ${approvedWarningQueueProgress.running} đang chạy` : ''
-        }${approvedWarningQueueProgress.queued > 0 ? `, ${approvedWarningQueueProgress.queued} đang chờ` : ''}${
-          approvedWarningQueueProgress.failed > 0 ? `, ${approvedWarningQueueProgress.failed} thất bại` : ''
-        }`
-      : approvedAudit?.warningCount
-        ? 'Chấm lại: chưa xếp hàng'
-        : 'Chấm lại: không có việc';
-  useEffect(() => {
-    if (statusFilter !== 'approved' || approvedWarningIds.length === 0) return;
-    trackTranslationIds(approvedWarningIds);
-  }, [approvedWarningIds, statusFilter, trackTranslationIds]);
   const canSelectAcrossWorkspace =
     countsExact &&
     sourceFilter === 'all' &&
@@ -1076,10 +1014,6 @@ function WorkspacePageContent() {
     setSelectedId((current) => current && rename(current));
   }, [draftSyncStateRef, setPendingTextOverrides, setSelectedId, setSelectedIds]);
 
-  useEffect(() => {
-    detailRef.current = detail as WorkspaceDetail | null;
-  }, [detail]);
-
   // A move to the next unapproved row that waits for another page. `from` and `fromState` are what the list showed at
   // the start. Until it ends the draft, the ticks and the open row are locked: the landing would drop a change to them.
   const pageJumpRef = useRef<(PageJump & { from: { page: number }; fromState: typeof listState }) | null>(null);
@@ -1164,10 +1098,6 @@ function WorkspacePageContent() {
     processingIdSetRef.current = processingIdSet;
   }, [processingIdSet]);
 
-  useEffect(() => {
-    progressToastRef.current = progressToast;
-  }, [progressToast]);
-
   const {
     syncingWorkspaceFromDictionary,
     lastWorkspaceSyncSummary,
@@ -1184,225 +1114,29 @@ function WorkspacePageContent() {
     setSuccessMessage,
   });
 
-  useEffect(() => {
-    if (!allWorkspaceSelectedRef.current) {
-      setSelectedIds((current) => current.filter((id) => !processingIdSet.has(id)));
-    }
-
-    const currentToast = progressToastRef.current;
-    if (!currentToast?.visible) {
-      return;
-    }
-
-    const inFlight = queueSnapshot.processingCount + queueSnapshot.queuedCount;
-    const trackedRowIds = new Set(currentToast.trackedIds);
-    const remainingTracked = currentToast.trackedIds.filter((id) => processingIdSet.has(id)).length;
-    const failed = queueSnapshot.items.filter((item) => {
-      const rowId = item.rowId || `target:${item.translationId}`;
-      return item.state === 'failed' && trackedRowIds.has(rowId);
-    }).length;
-    const completed = Math.max(0, currentToast.total - remainingTracked - failed);
-    const hasSeenQueue = currentToast.hasSeenQueue || inFlight > 0;
-
-    if (hasSeenQueue && inFlight === 0) {
-      setProgressToast(null);
-      setSelectedIds([]);
-      setAllWorkspaceSelected(false);
-      if (failed > 0) {
-        setSuccessMessage(
-          `AI xử lý xong: ${completed}/${currentToast.total} hoàn tất, ${failed} thất bại.`
-        );
-      } else {
-        setSuccessMessage(`AI xử lý xong: ${currentToast.total}/${currentToast.total} hoàn tất.`);
-      }
-      return;
-    }
-
-    setProgressToast({
-      ...currentToast,
-      completed,
-      active: queueSnapshot.processingCount,
-      pending: queueSnapshot.queuedCount,
-      failed,
-      hasSeenQueue,
-    });
-  }, [processingIdSet, queueSnapshot, setSelectedIds]);
-
-  useEffect(() => {
-    let shouldRefreshActiveOptions = false;
-    const activeTranslationId = detailRef.current?.translationId ?? null;
-
-    for (const item of queueSnapshot.items) {
-      const rowId = item.rowId || `target:${item.translationId}`;
-      const isBusy = item.state === 'queued' || item.state === 'generating';
-      const isTerminal = item.state === 'completed' || item.state === 'failed';
-      const queueSuggestionId = normalizeQueueSuggestionId(item.suggestionId);
-      const queuePatch: Partial<WorkspaceListItem> = {
-        aiProcessing: isBusy,
-        aiProcessingSuggestionId: queueSuggestionId,
-      };
-
-      if (item.taskKind === 'generation' && queueSuggestionId) {
-        queuePatch.hasSuggestions = true;
-        if (item.state !== 'failed') {
-          queuePatch.displayStatus = 'ai_suggested';
-        }
-      }
-
-      replaceItem(rowId, queuePatch);
-      if (isTerminal) {
-        clearProcessing([rowId]);
-      }
-
-      if (item.suggestion) {
-        const option = normalizeWorkspaceOption({
-          id: item.suggestion.id,
-          rawId: item.suggestion.rawId ?? item.suggestion.id,
-          optionKey: item.suggestion.optionKey ?? `suggestion:${item.suggestion.id}`,
-          kind: item.suggestion.kind ?? 'suggestion',
-          translationId: item.suggestion.translationId,
-          suggestedText: item.suggestion.suggestedText,
-          text: item.suggestion.text ?? item.suggestion.suggestedText,
-          source: item.suggestion.source,
-          sourceLabel: item.suggestion.sourceLabel ?? 'AI Suggestion',
-          status: item.suggestion.status,
-          errorMessage: item.suggestion.errorMessage,
-          completedAt: item.suggestion.completedAt,
-          createdBy: item.suggestion.createdBy,
-          createdAt: item.suggestion.createdAt,
-          updatedAt: item.suggestion.updatedAt,
-          score: item.suggestion.score,
-          scorePercent: item.suggestion.scorePercent,
-          scoreReasoning: item.suggestion.scoreReasoning,
-          scoreRank: item.suggestion.scoreRank,
-          isRecommended: item.suggestion.isRecommended,
-          rubric: item.suggestion.rubric,
-          riskFlags: item.suggestion.riskFlags,
-          languageStatus: item.suggestion.languageStatus,
-          formatStatus: item.suggestion.formatStatus,
-          autoApproveEligible: item.suggestion.autoApproveEligible,
-          autoApproveBlockedReason: item.suggestion.autoApproveBlockedReason,
-          evaluationVersion: item.suggestion.evaluationVersion,
-          promptHash: item.suggestion.promptHash,
-          modelName: item.suggestion.modelName,
-          contextPackHash: item.suggestion.contextPackHash,
-          evaluatedAt: item.suggestion.evaluatedAt,
-          isScoreStale: item.suggestion.isScoreStale,
-        });
-
-        setSuggestions((current) => {
-          if (activeTranslationId !== item.translationId) return current;
-          return upsertWorkspaceOption(current, option);
-        });
-        setDetail((current) => {
-          if (current?.translationId !== item.translationId) return current;
-
-          const nextDisplayStatus =
-            current.displayStatus === 'approved' || item.state === 'failed'
-              ? current.displayStatus
-              : 'ai_suggested';
-          const nextOptions = upsertWorkspaceOption(current.options ?? [], option);
-          const hasStateChange =
-            current.aiProcessing !== isBusy ||
-            current.aiProcessingSuggestionId !== queueSuggestionId ||
-            current.hasSuggestions !== true ||
-            current.displayStatus !== nextDisplayStatus ||
-            nextOptions !== current.options;
-
-          return hasStateChange
-            ? {
-                ...current,
-                aiProcessing: isBusy,
-                aiProcessingSuggestionId: queueSuggestionId,
-                hasSuggestions: true,
-                displayStatus: nextDisplayStatus,
-                options: nextOptions,
-              }
-            : current;
-        });
-      } else {
-        setDetail((current) => {
-          if (current?.translationId !== item.translationId) return current;
-          if (current.aiProcessing === isBusy && current.aiProcessingSuggestionId === queueSuggestionId) {
-            return current;
-          }
-
-          return {
-            ...current,
-            aiProcessing: isBusy,
-            aiProcessingSuggestionId: queueSuggestionId,
-          };
-        });
-      }
-
-      const completionTask: QueueCompletionTask = {
-        translationId: item.translationId,
-        taskKind: item.taskKind ?? 'unknown',
-        state: item.state,
-        suggestionId: queueSuggestionId,
-        jobId: item.jobId,
-      };
-      const completionKey = getQueueCompletionRefreshKey(completionTask);
-      if (
-        activeTranslationId === item.translationId &&
-        shouldRefreshOptionsForQueueTask(completionTask.taskKind) &&
-        isTerminal &&
-        !handledQueueCompletionRef.current.has(completionKey)
-      ) {
-        handledQueueCompletionRef.current.add(completionKey);
-        shouldRefreshActiveOptions = true;
-      }
-    }
-
-    if (shouldRefreshActiveOptions) {
-      refreshSuggestions();
-      refreshDetail();
-    }
-  }, [clearProcessing, queueSnapshot.items, refreshDetail, refreshSuggestions, replaceItem, setDetail, setSuggestions]);
-
-  useEffect(() => {
-    const activeTranslationId = detail?.translationId ?? null;
-    const currentTask = detailQueueItem
-      ? {
-          translationId: detailQueueItem.translationId,
-          taskKind: (detailQueueItem.taskKind ?? 'unknown') as
-            | 'generation'
-            | 'evaluation'
-            | 'batch_translate'
-            | 'unknown',
-          state: detailQueueItem.state,
-          suggestionId: normalizeQueueSuggestionId(detailQueueItem.suggestionId),
-          jobId: detailQueueItem.jobId,
-        }
-      : null;
-    const previousTask = detailQueueLifecycleRef.current;
-
-    if (currentTask && (currentTask.state === 'queued' || currentTask.state === 'generating')) {
-      handledQueueCompletionRef.current.delete(getQueueCompletionRefreshKey(currentTask));
-    }
-
-    if (
-      previousTask &&
-      activeTranslationId === previousTask.translationId &&
-      (previousTask.state === 'queued' || previousTask.state === 'generating') &&
-      shouldRefreshOptionsForQueueTask(previousTask.taskKind)
-    ) {
-      const currentStillBusy =
-        currentTask?.translationId === previousTask.translationId &&
-        (currentTask.state === 'queued' || currentTask.state === 'generating');
-
-      if (!currentStillBusy) {
-        const completionKey = getQueueCompletionRefreshKey(previousTask);
-        if (!handledQueueCompletionRef.current.has(completionKey)) {
-          handledQueueCompletionRef.current.add(completionKey);
-          refreshSuggestions();
-          refreshDetail();
-        }
-      }
-    }
-
-    detailQueueLifecycleRef.current = currentTask;
-  }, [detail?.translationId, detailQueueItem, refreshDetail, refreshSuggestions]);
+  const {
+    cancellingQueue,
+    setCancellingQueue,
+    setProgressToast,
+    handleCancelRemaining,
+  } = useQueueFollowUp({
+    detail,
+    detailQueueItem,
+    queueSnapshot,
+    processingIdSet,
+    allWorkspaceSelectedRef,
+    setDetail,
+    setSuggestions,
+    setSelectedIds,
+    setAllWorkspaceSelected,
+    setConfirmDialog,
+    setSuccessMessage,
+    replaceItem,
+    clearProcessing,
+    refreshDetail,
+    refreshSuggestions,
+    resumeQueuePolling,
+  });
 
   const updateSelectedItem = (id: string, patch: Partial<WorkspaceListItem>) => {
     replaceItem(id, patch);
@@ -1676,54 +1410,26 @@ function WorkspacePageContent() {
     refreshWorkspaceData,
   });
 
-  const loadApprovedQualityAudit = async () => {
-    setApprovedAuditLoading(true);
-    setApprovedAuditError(null);
-    try {
-      setApprovedAudit(await workspaceApi.fetchApprovedQualityAudit());
-    } catch (error) {
-      setApprovedAuditError(error instanceof Error ? error.message : 'Không tải được kết quả kiểm tra chất lượng dòng đã duyệt');
-    } finally {
-      setApprovedAuditLoading(false);
-    }
-  };
-
-  const handleEvaluateApprovedWarnings = async () => {
-    if (!approvedAudit || approvedAuditEvaluating) return;
-    // Only the rows whose warning a new score can clear: the others would be queued again after every scan.
-    const warningIds = approvedAudit.findings
-      .filter((finding) => finding.severity === 'warning'
-        && finding.reasons.some((reason) => reason === 'missing_candidate_score' || reason === 'stale_candidate_score'))
-      .map((finding) => finding.translationId);
-
-    if (warningIds.length === 0) {
-      setSuccessMessage('Không có dòng đã duyệt nào có cảnh báo cần chấm điểm.');
-      return;
-    }
-
-    setApprovedAuditEvaluating(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
-      const result = await queueEvaluationJobs(warningIds, {
-        autoApprove: false,
-        forceApprove: false,
-        evaluationMode: 'quality',
-        chunkSize: APPROVED_WARNING_EVALUATION_CHUNK_SIZE,
-        rowTimeoutMs: APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS,
-        runCircuitKey: `approved-warning-review-${Date.now()}`,
-      });
-      setSuccessMessage(
-        result.queuedCount > 0
-          ? `Đã xếp hàng chấm điểm chất lượng (chỉ chấm, không duyệt) cho ${formatNumber(result.queuedCount)} dòng đã duyệt có cảnh báo, mỗi dòng một tác vụ. Hãy soát điểm trước khi duyệt lại.`
-          : 'Không có dòng đã duyệt có cảnh báo nào được xếp hàng chấm điểm.'
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được việc chấm điểm các dòng đã duyệt có cảnh báo');
-    } finally {
-      setApprovedAuditEvaluating(false);
-    }
-  };
+  const {
+    approvedAudit,
+    approvedAuditLoading,
+    approvedAuditEvaluating,
+    approvedAuditError,
+    approvedAuditReason,
+    setApprovedAuditReason,
+    approvedQualityActionsOpen,
+    setApprovedQualityActionsOpen,
+    approvedWarningProgressText,
+    loadApprovedQualityAudit,
+    handleEvaluateApprovedWarnings,
+  } = useApprovedAudit({
+    statusFilter,
+    queueItemsByTranslationId,
+    trackTranslationIds,
+    queueEvaluationJobs,
+    setErrorMessage,
+    setSuccessMessage,
+  });
 
   const {
     singleEvaluating,
@@ -1988,28 +1694,6 @@ function WorkspacePageContent() {
     } finally {
       setReplacingAll(false);
     }
-  };
-
-  const handleCancelRemaining = async () => {
-    if (cancellingQueue) return;
-
-    if (queueSnapshot.queuedCount <= 0) {
-      setSuccessMessage(
-        queueSnapshot.processingCount > 0
-          ? `${queueSnapshot.processingCount} tác vụ AI đang chạy. Chỉ dừng được tác vụ đang chờ.`
-          : 'Không có tác vụ AI nào đang chờ.'
-      );
-      resumeQueuePolling();
-      return;
-    }
-
-    setConfirmDialog({
-      action: 'cancel-remaining',
-      title: 'Dừng các tác vụ AI đang chờ?',
-      description: 'Chỉ gỡ các tác vụ AI đang chờ hoặc bị hoãn. Tác vụ đang chạy vẫn giữ nguyên.',
-      confirmLabel: 'Dừng tác vụ đang chờ',
-      tone: 'warning',
-    });
   };
 
   const handleDeleteSemanticMemory = async (memoryId: number) => {

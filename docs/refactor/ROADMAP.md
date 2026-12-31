@@ -203,6 +203,12 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-04a | Workspace page hooks (verbatim): draft editor, edit history, confirm dialog | pure-move | todo | - |
 | W9-04b | Workspace page hooks (verbatim): vanilla sync, bulk actions, suggestion actions | pure-move | todo | - |
 | W9-04c | Confirm dialog: switch to a handler map | refactor | todo | - |
+| W9-04d | Workspace page hooks (verbatim): queue follow-up, audit of approved rows | pure-move | todo | - |
+| W9-04e | Workspace page hooks (verbatim): page jump, row navigation, focus request, opening an audit row | pure-move | todo | - |
+| W9-04f | Workspace page hooks (verbatim): actions on the open row | pure-move | todo | - |
+| W9-04g | Workspace page hooks (verbatim): keyboard shortcuts, find and replace, glossary and review-audit memos | pure-move | todo | - |
+| W9-04h | Workspace page markup into components | pure-move | todo | - |
+| W9-04i | Workspace page: the remaining blocks, only if the page is still at 1,500 lines or more | pure-move | todo | - |
 | W9-05 | Prompts page split | pure-move | todo | - |
 | W9-06 | AI tasks page split | pure-move | todo | - |
 | W9-07a | Thin API routes: `ai`, `workspace` | refactor | todo | - |
@@ -3555,6 +3561,48 @@ Roadmap correction (at fb4d180): there is no `switch`, the handler was a chain o
 and does not change. The map type lists every `action` of the dialog state, so a missing handler fails `tsc`. The unit test
 (`tests/workspace-confirm-dialog.test.ts`) pins more than the presence of each action: the order of the side effects,
 recorded on the `if` chain first.
+
+The rows W9-04d to W9-04i follow from the W9-04b rule (page still over 1,500 lines) and the orchestrator ruling of 2026-12-31
+in #98. They run in this order, one at a time because they share the page. Each is a pure move with the rules, `Verify` and
+`Rollback` lines of W9-04a, holds `env:SCRATCH` for its `NET-CHECK` and hand check, and reports `wc -l app/workspace/page.tsx`.
+W9-08 and D6 wait for them.
+
+### W9-04d Workspace page hooks (verbatim): queue follow-up, audit of approved rows
+- Type: pure-move; Size: ~340 moved plus ~150 wiring; Deps: W9-04c; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: `useQueueFollowUp` holds the effects that follow the AI queue (progress message, refresh of processed rows and
+  options) and the "stop the waiting jobs" handler; `useApprovedAudit` holds the audit of approved rows with warnings.
+- Files: `app/workspace/page.tsx`, `hooks/workspace/{useQueueFollowUp,useApprovedAudit}.ts` (new).
+- Verify / Rollback: as W9-04a.
+- Note on effect order: `useQueueFollowUp` is called where its three queue effects were; the two effects that only copy
+  `detail` and the progress message into refs move down to it, and nothing else reads those refs. `useApprovedAudit` needs
+  `queueEvaluationJobs` from the bulk actions, so it is called after them, and its one effect (it tracks the warning rows in
+  the queue state) runs later in the same commit; no effect in between reads or writes the tracked rows.
+
+### W9-04e Workspace page hooks (verbatim): page jump, row navigation, focus request, opening an audit row
+- Type: pure-move; Size: block moves plus wiring; Deps: W9-04d; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: the page jump, the row navigation, the focus request from the URL and opening an audit row.
+- Verify / Rollback: as W9-04a.
+
+### W9-04f Workspace page hooks (verbatim): actions on the open row
+- Type: pure-move; Size: block moves plus wiring; Deps: W9-04e; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: the list mutations after a status change or removal, lint dismissal, unapprove, delete, semantic memory delete.
+- Verify / Rollback: as W9-04a.
+
+### W9-04g Workspace page hooks (verbatim): keyboard shortcuts, find and replace, glossary and review-audit memos
+- Type: pure-move; Size: block moves plus wiring; Deps: W9-04f; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: the keyboard shortcuts, find and replace, and the glossary and review-audit memos.
+- Verify / Rollback: as W9-04a.
+
+### W9-04h Workspace page markup into components
+- Type: pure-move; Size: block moves plus wiring; Deps: W9-04g; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: the toolbar, messages, empty state and dialogs of the page move into `components/workspace/*`.
+- Verify / Rollback: as W9-04a.
+
+### W9-04i Workspace page: the remaining blocks
+- Type: pure-move; Size: from the real count; Deps: W9-04h; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: count the lines of `app/workspace/page.tsx` first. Under 1,500: post `skipped W9-04i` with the count. Otherwise move
+  the remaining blocks until it is under 1,500 (SPEC G6).
+- Verify / Rollback: as W9-04a.
 
 ### W9-05 Prompts page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-04c, W9-06; OWNER-NOTIFY: no

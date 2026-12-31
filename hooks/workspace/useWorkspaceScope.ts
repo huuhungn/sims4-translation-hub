@@ -135,6 +135,7 @@ export function useWorkspaceScope() {
   }));
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
+  const [optionsLoadCount, setOptionsLoadCount] = useState(0);
   const [defaults, setDefaults] = useState<ResolvedWorkspaceScope | null>(null);
   const [projects, setProjects] = useState<WorkspaceOptionProject[]>([]);
   const [filesByProject, setFilesByProject] = useState<Record<string, WorkspaceOptionFile[]>>({});
@@ -176,7 +177,7 @@ export function useWorkspaceScope() {
         const payload = (await response.json()) as WorkspaceOptionsResponse;
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Không tải được các lựa chọn phạm vi.');
+          throw new Error(payload.error?.message || `HTTP ${response.status}`);
         }
 
         if (cancelled) return;
@@ -186,7 +187,11 @@ export function useWorkspaceScope() {
         setFilesByProject(payload.data.filesByProject);
       } catch (error) {
         if (!cancelled) {
-          setOptionsError(error instanceof Error ? error.message : 'Không tải được các lựa chọn phạm vi.');
+          setOptionsError(
+            error instanceof Error
+              ? `Không tải được các lựa chọn phạm vi: ${error.message}`
+              : 'Không tải được các lựa chọn phạm vi.'
+          );
         }
       } finally {
         if (!cancelled) {
@@ -199,7 +204,9 @@ export function useWorkspaceScope() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [optionsLoadCount]);
+
+  const reloadOptions = useCallback(() => setOptionsLoadCount((count) => count + 1), []);
 
   const updateSearchParams = useCallback(
     (mutate: (params: URLSearchParams) => void) => {
@@ -459,6 +466,7 @@ export function useWorkspaceScope() {
   return {
     optionsLoading,
     optionsError,
+    reloadOptions,
     workspaceKind,
     setWorkspaceKind,
     projects: visibleProjects,

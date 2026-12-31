@@ -656,6 +656,27 @@ message, and do not delete other dumps or databases to make room.
    inside this deploy's `FREEZE` window (before step 6 ends with `FREEZE` step 7b), with `DB-ROLLBACK`; after that,
    the fix-forward rule in `DB-ROLLBACK` applies.
 
+### `DEPLOY-CODE` (short window, code only)
+
+Use this in place of `DEPLOY` only when all three hold; if one does not, use `DEPLOY`:
+- `git diff --stat <live sha> <new sha> -- db/schema db/migrations` shows no migration or schema change.
+- The step changes no data and no `.env` key, and `LIVE-COMPOSE config` is the same before and after.
+- The new code writes no new row format that the previous image cannot read (the rollback is the image tag alone).
+
+Why it is safe: the image swap itself writes nothing to Postgres, so the dump protects against a fault of the new code
+after the unfreeze, not against the swap. A dump from just before the window covers that as well as one inside it. The
+dump (about 25 min) and its restore check (about 25 min) are the long part of the window; the freeze below is minutes.
+
+1. `DEPLOY` step 1 (worktree, candidate image, `init-db` record).
+2. With the hub up: post in the tracking issue that apply batches must wait, `SPACE-CHECK`, then the full dump with
+   `-VerifyRestore -Purpose PreDeploy`. The hub stays open for reading. The restore check compares row counts with live,
+   so a writer that adds a text version makes it fail and renames the dump to `.bad`: run it
+   again. It must finish verified less than 2 hours before step 3.
+3. `FREEZE` steps 1-5, the 15 minutes notice included; SPEC step 3 baseline.
+4. `DEPLOY` steps 3-6 (tag, swap, read-backs against the step-3 baseline), then `FREEZE` step 7b.
+5. Rollback is `DEPLOY` step 7, app part only. `DB-ROLLBACK` is not available here: rows written between the dump and
+   the freeze are not in the dump. A data fault is fixed forward.
+
 ### `DB-ROLLBACK` (SPEC step 8 without editing tracked compose)
 
 **Time limit.** `DB-ROLLBACK` runs only inside the `FREEZE` window of the live step that failed, before that window's

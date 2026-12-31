@@ -71,6 +71,11 @@ test('every non-auth app/api folder answers 401 without a session', async () => 
   }
 });
 
+test('only the exact health path is open without a session', async () => {
+  assert.ok(passesThrough(await proxy(request('/api/health'))));
+  assert.equal((await proxy(request('/api/healthy'))).status, 401);
+});
+
 test('a forged or unsigned session cookie does not pass', async () => {
   const response = await proxy(request('/api/workspace/strings', `${ADMIN_SESSION_COOKIE_NAME}=forged.token`));
   assert.equal(response.status, 401);

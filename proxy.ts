@@ -13,7 +13,7 @@ const PUBLIC_API_PREFIXES = ['/api/auth/'];
 const PUBLIC_PAGE_PREFIXES = ['/login'];
 
 function isPublicApiPath(pathname: string): boolean {
-  return PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  return pathname === '/api/health' || PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 function isPublicPagePath(pathname: string): boolean {

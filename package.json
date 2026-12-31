@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "hub": "node --env-file=.env mcp/sims4-hub-mcp-server/dist/cli.js",
     "worker": "tsx run-worker.ts",
     "dev:all": "concurrently \"npm run dev\" \"npm run worker\"",
     "db:init": "tsx db/init-extension.ts",

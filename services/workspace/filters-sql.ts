@@ -399,17 +399,18 @@ export async function findSearchSourceIds(
 
   const wildcard = containsPattern(text);
   const cap = sql.raw(String(limit + 1));
+  // Cheapest first: a common word fills the cap from the source table, and `translations` is not read at all.
   const rows = await executor.execute<{ id: string | null }>(sql`
-    (select t."source_id" as "id" from ${translations} t
+    (select s."id" from ${lot51StringSources} s where s."value" ilike ${wildcard} limit ${cap})
+    union all
+    (select s."id" from ${lot51StringSources} s where s."instance_id" ilike ${wildcard} limit ${cap})
+    union all
+    (select t."source_id" from ${translations} t
       where t."string_key" ilike ${wildcard} or t."english_text" ilike ${wildcard}
         or t."vietnamese_text" ilike ${wildcard} or t."ai_suggestion" ilike ${wildcard} limit ${cap})
     union all
-    (select s."id" from ${lot51StringSources} s where s."value" ilike ${wildcard} limit ${cap})
-    union all
     (select t."source_id" from ${translations} t
       where t."instance_id" ilike ${wildcard} or t."candidates"::text ilike ${wildcard} limit ${cap})
-    union all
-    (select s."id" from ${lot51StringSources} s where s."instance_id" ilike ${wildcard} limit ${cap})
     limit ${cap}
   `);
   if (rows.length > limit) return null;

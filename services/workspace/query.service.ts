@@ -33,6 +33,9 @@ import {
 import { toWorkspaceListItem, type WorkspaceListItem } from '@/services/workspace/list-item';
 import { getPage, getPageSize } from '@/services/workspace/row-id';
 
+/** A page without counts reads sources in list order and stops when it is full: with this many hits that is fast already. */
+const PAGE_ONLY_SEARCH_ID_LIMIT = 2_000;
+
 export interface WorkspaceBulkFilterInput {
   projectId?: string;
   fileId?: string;
@@ -86,11 +89,15 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 
     if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
       const deferCounts = options.deferCounts === true;
-      const searchSourceIds = await findSearchSourceIds(options.search);
       const approvedTargetFirst =
         options.status === 'approved' &&
         !options.sourceState &&
         (!options.content || options.content === 'all' || options.content === 'has_content');
+      const searchSourceIds = await findSearchSourceIds(
+        options.search,
+        db,
+        deferCounts && !approvedTargetFirst ? PAGE_ONLY_SEARCH_ID_LIMIT : undefined
+      );
 
       if (approvedTargetFirst) {
         const packs = [...new Set((options.packs ?? []).map((pack) => pack.trim()).filter(Boolean))];

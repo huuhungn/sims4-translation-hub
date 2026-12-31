@@ -138,6 +138,7 @@ test('vanilla workspace search: the id lookup keeps the rows of the full conditi
       .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id));
     const listed = await listWorkspaceStrings({ fileId: file.id, limit: 50, search });
     assert.deepEqual(ids(listed.data), ids(full), search);
+    assert.deepEqual(ids((await listWorkspaceStrings({ fileId: file.id, limit: 50, search, deferCounts: true })).data), ids(full), search);
     assert.deepEqual([full.length, listed.filteredTotal], [all, all], search);
     assert.equal((await countWorkspaceStrings({ fileId: file.id, search })).filteredTotal, all, search);
 

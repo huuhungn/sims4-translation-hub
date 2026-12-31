@@ -42,6 +42,10 @@ async function runWithRedis(redisUrl: string | undefined, ...argv: string[]): Pr
   });
 }
 
+function readReport(output: Output) {
+  return JSON.parse(readFileSync(path.join(DIR, output.reportPath), 'utf8')) as { selected: Array<Record<string, unknown>>; result?: Output['result'] };
+}
+
 function writeBackup(name: string, { ageMinutes = 0, sha256 }: { ageMinutes?: number; sha256?: string } = {}): string {
   const file = path.join(DIR, name);
   writeFileSync(file, 'dump');
@@ -154,8 +158,7 @@ test('a dry run is the default: it reports the row below the threshold and write
     assert.equal(output?.mode, 'dry-run');
     assert.deepEqual(output.counts, COUNTS);
     assert.deepEqual(output.selectedIds, [ids.below]);
-    const report = JSON.parse(readFileSync(path.join(DIR, output.reportPath), 'utf8')) as { selected: Array<Record<string, unknown>> };
-    assert.deepEqual(report.selected.map(({ id, version, score }) => ({ id, version, score })), [{ id: ids.below, version: 2, score: 96 }]);
+    assert.deepEqual(readReport(output).selected.map(({ id, version, score }) => ({ id, version, score })), [{ id: ids.below, version: 2, score: 96 }]);
   }
   assert.deepEqual(await protectedTables(), before);
   assert.deepEqual(await recordQueuedJobs(), []);
@@ -260,17 +263,17 @@ test('--apply stops when Redis goes away, reports what it did, and the next run 
   }
   const lost = await child!;
   assert.equal(lost.code, 1, lost.stderr);
-  assert.match(lost.stderr, /Redis did not answer/);
+  assert.ok(/Redis did not answer/.test(lost.stderr), lost.stderr);
   const partial = { demoted: [id], changedMeanwhile: [], removalRetried: [], semanticRemovalFailed: [id] };
   assert.deepEqual(lost.output?.result, partial);
-  assert.deepEqual((JSON.parse(readFileSync(path.join(DIR, lost.output.reportPath), 'utf8')) as Output).result, partial);
+  assert.deepEqual(readReport(lost.output).result, partial);
   assert.deepEqual(await recordQueuedJobs(), []);
 
   // The proxy is gone: the ping fails before the first write.
   const before = await protectedTables();
   const down = await runWithRedis(proxied.href, ...argv);
   assert.equal(down.code, 1, down.stderr);
-  assert.match(down.stderr, /Redis did not answer/);
+  assert.ok(/Redis did not answer/.test(down.stderr), down.stderr);
   assert.deepEqual(await protectedTables(), before);
 
   const retried = await run(...argv);

@@ -1,4 +1,5 @@
-// Text-assert ratchet (SPEC constraint 8): the number of regex asserts on production source may only fall.
+// Text-assert ratchet (SPEC constraint 8): the number of regex asserts on production source may only fall. The baseline is
+// the exact count, so a removed assert lowers it in the same PR; CI refuses a PR that raises its total.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -70,16 +71,16 @@ const SCOPE = [
   ]),
 ].filter((f) => f !== HELPER && f !== SELF);
 
-test('no file has more text asserts than tests/text-assert-baseline.json allows', () => {
+test('tests/text-assert-baseline.json states exactly the text asserts of each file', () => {
   const baseline = JSON.parse(read(BASELINE_FILE)) as Record<string, number>;
-  const over: string[] = [];
+  const actual: Record<string, number> = {};
   for (const file of SCOPE) {
     const text = read(file);
     if (!(file in baseline) && !text.includes('readModuleSource(') && productionReads(text).length === 0) continue;
     const count = countTextAsserts(text);
-    if (count > (baseline[file] ?? 0)) over.push(`${file}: ${count} > ${baseline[file] ?? 0}`);
+    if (count > 0) actual[file] = count;
   }
-  assert.deepEqual(over, [], 'text asserts may only fall; replace a new one with a behavioural test');
+  assert.deepEqual(actual, baseline, 'replace a new text assert with a behavioural test; lower the entry of a removed one');
 });
 
 test('no production-file read outside tests/_lib/module-source.ts', () => {

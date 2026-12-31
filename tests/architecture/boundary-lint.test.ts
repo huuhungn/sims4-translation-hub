@@ -1,17 +1,16 @@
 // The layer boundary rules of eslint.config.mjs (dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md, W6-04):
-// boundary-allowlist.json must state exactly today's violations, and each rule must refuse a new one.
+// the repo has no violation, and each rule must refuse a new one.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { ESLint, type Linter } from 'eslint';
 
 const ROOT = path.join(__dirname, '..', '..');
-const ALLOWLIST: Record<string, number> = JSON.parse(readFileSync(path.join(__dirname, 'boundary-allowlist.json'), 'utf8'));
 const BOUNDARY_RULES = ['no-restricted-imports', 'no-restricted-syntax'];
 
 // Only the boundary rules run, so the test stays fast; CI's `npx eslint .` runs all of them.
-// Comments are ignored, so an eslint-disable comment cannot hide a violation from the count below.
+// Comments are ignored, so an eslint-disable comment cannot hide a violation.
 const eslint = new ESLint({
   cwd: ROOT,
   ruleFilter: ({ ruleId }) => BOUNDARY_RULES.includes(ruleId),
@@ -26,16 +25,10 @@ async function severities(file: string, code: string): Promise<number[]> {
   return result.messages.filter(isBoundary).map((message) => message.severity);
 }
 
-test('the allowlist states exactly the violations in the repo, as warnings', async () => {
-  const actual: Record<string, number> = {};
-  for (const result of await eslint.lintFiles('.')) {
-    const file = path.relative(ROOT, result.filePath).split(path.sep).join('/');
-    const found = result.messages.filter(isBoundary);
-    if (found.length === 0) continue;
-    assert.ok(found.every((message) => message.severity === 1), `${file}: a new violation, or a listed file that gets an error`);
-    actual[file] = found.length;
-  }
-  assert.deepEqual(actual, ALLOWLIST, 'Lower or remove the entry of a file you cleaned; never raise or add one.');
+test('no file in the repo breaks a boundary rule', async () => {
+  const found = (await eslint.lintFiles('.')).flatMap((result) =>
+    result.messages.filter(isBoundary).map((message) => `${path.relative(ROOT, result.filePath)}:${message.line} ${message.message}`));
+  assert.deepEqual(found, []);
 });
 
 const REFUSED: [string, string][] = [

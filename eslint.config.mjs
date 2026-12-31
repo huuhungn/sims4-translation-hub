@@ -3,14 +3,8 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { readdirSync, readFileSync } from "node:fs";
 
-// Layer boundaries: dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md.
-// tests/architecture/boundary-allowlist.json maps each file that breaks a rule today to its number of violations. Those
-// files get a warning, every other file an error. CI passes the sum to `--max-warnings` and fails a PR that raises it;
-// tests/architecture/boundary-lint.test.ts compares each number with the real count. The total is compared, not each
-// file, so that a wave can move a listed file.
-const allowlisted = Object.keys(
-  JSON.parse(readFileSync(new URL("./tests/architecture/boundary-allowlist.json", import.meta.url), "utf8")),
-).map((file) => file.replace(/[[\]]/g, "\\$&")); // `[id]` route folders are not glob character classes
+// Layer boundaries: dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md, errors in every file.
+// tests/architecture/boundary-lint.test.ts also refuses a violation that an eslint-disable comment hides.
 
 const code = (folder) => `${folder}/**/*.{ts,tsx,js,mjs}`;
 const RELATIVE_UP = "(?:\\./)?(?:\\.\\./)+";
@@ -55,14 +49,14 @@ const serverPages = readdirSync(new URL("./app/", import.meta.url), { recursive:
   .map((file) => `app/${file.replaceAll("\\", "/")}`)
   .filter((file) => file.endsWith("/page.tsx"))
   .filter((file) => !/^\s*["']use client["']/m.test(readFileSync(new URL(`./${file}`, import.meta.url), "utf8")))
-  .map((file) => file.replace(/[[\]]/g, "\\$&"));
+  .map((file) => file.replace(/[[\]]/g, "\\$&")); // `[id]` route folders are not glob character classes
 
 // `import()` is matched by the same patterns, because no-restricted-imports does not look at it.
 function boundary(files, patterns, ignores = []) {
-  const rules = (severity) => ({
-    "no-restricted-imports": [severity, { patterns }],
+  const rules = {
+    "no-restricted-imports": ["error", { patterns }],
     "no-restricted-syntax": [
-      severity,
+      "error",
       ...patterns.map(({ regex, message }) => {
         const re = `/${regex.replaceAll("/", "\\x2F")}/`;
         return {
@@ -73,55 +67,50 @@ function boundary(files, patterns, ignores = []) {
         };
       }),
     ],
-  });
-  const tests = ["**/*.test.{ts,tsx}", ...ignores];
-  const known = files.flatMap((glob) => allowlisted.map((file) => [glob, file]));
-  return [
-    { files, ignores: [...tests, ...allowlisted], rules: rules("error") },
-    ...(known.length ? [{ files: known, ignores: tests, rules: rules("warn") }] : []),
-  ];
+  };
+  return { files, ignores: ["**/*.test.{ts,tsx}", ...ignores], rules };
 }
 
 // For one file the last matching entry wins, so each entry repeats noScripts.
 const boundaries = [
-  ...boundary(["**/*.{ts,tsx,js,mjs}"], [noScripts], ["scripts/**", "tests/**"]),
-  ...boundary([code("domain")], domainLayer()),
+  boundary(["**/*.{ts,tsx,js,mjs}"], [noScripts], ["scripts/**", "tests/**"]),
+  boundary([code("domain")], domainLayer()),
   // The one parser package allowed in domain/ (ruling in issue #98, W5-02): pure and without I/O.
-  ...boundary(["domain/stbl/xml-codec.ts"], domainLayer("fast-xml-parser")),
-  ...boundary([code("contracts")], pureLayer("contracts", {
+  boundary(["domain/stbl/xml-codec.ts"], domainLayer("fast-xml-parser")),
+  boundary([code("contracts")], pureLayer("contracts", {
     packages: ["zod(?:/.*)?"],
     types: ["domain", "types"],
     message: "contracts/ imports only zod, and types from domain/ and types/ (rule 2).",
   })),
-  ...boundary([code("lib"), code("db")], [
+  boundary([code("lib"), code("db")], [
     {
       regex: `${inside("app", "components", "hooks", "services", "workers")}|${NEXT}`,
       message: "lib/ and db/ never import services/, workers/, UI code or next (rule 3).",
     },
     noScripts,
   ]),
-  ...boundary([code("services")], [
+  boundary([code("services")], [
     {
       regex: `${inside("app", "components", "hooks", "workers")}|${NEXT}`,
       message: "services/ never imports workers/, UI code or next (rule 4).",
     },
     noScripts,
   ]),
-  ...boundary([code("workers")], [
+  boundary([code("workers")], [
     {
       regex: `${inside("app", "components", "hooks")}|${NEXT}`,
       message: "workers/ never imports UI code or next (SPEC G5).",
     },
     noScripts,
   ]),
-  ...boundary([code("app/api")], [
+  boundary([code("app/api")], [
     {
       regex: `${inside("db")}|^drizzle-orm(?:/|$)`,
       message: "An API route calls a service instead of the DB (rule 5).",
     },
     noScripts,
   ]),
-  ...boundary([code("app"), code("components"), code("hooks")], [
+  boundary([code("app"), code("components"), code("hooks")], [
     {
       regex:
         `${ROUTES}|${inside("services", "db", `lib/(?:${SERVER_ONLY_LIB.join("|")})`)}|^drizzle-orm(?:/|$)`,
@@ -130,7 +119,7 @@ const boundaries = [
     },
     noScripts,
   ], [code("app/api")]),
-  ...boundary(serverPages, [
+  boundary(serverPages, [
     {
       regex: `${inside("db")}|^drizzle-orm(?:/|$)`,
       allowTypeImports: true,

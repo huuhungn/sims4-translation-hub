@@ -3757,6 +3757,16 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
 - Files: `eslint.config.mjs`, `tests/architecture/*`, `tests/text-assert-baseline.json`.
 - Verify: `STD`; madge 0; the boundary allowlist is empty (for `app/api` and everywhere else).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-31, at execution): (1) W9-07d had already emptied the boundary allowlist, but an entry in it
+  still turned the errors of a file into warnings. This wave deletes the allowlist file and that branch of the config, so
+  every violation is an error; CI runs `eslint . --max-warnings 0`. (2) The approved-literal test names three exact files,
+  which is stricter than the patterns above. The third is `services/workspace/bulk-mutations.service.ts`, which
+  `mutations*` does not match (ruling of 2026-12-31 in #98); the test needs no edit. (3) The text-assert floor is 1,582
+  asserts in 17 files, already the exact count, so `tests/text-assert-baseline.json` does not change. The freeze is in
+  the checks: the test now also fails when an entry is higher than the real count, and CI refuses a PR that raises the
+  total. (4) `docs/refactor/typecheck-baseline.md` stays: it still lists two `refactor-baseline` entries, and each needs a
+  behaviour change. (5) `Files` also needs `tests/text-assert-ratchet.test.ts` and `.github/workflows/ci.yml` (it read the
+  allowlist).
 
 ### W9-09 MCP password only from the passed env
 - Type: security-fix; Size: ~60; Deps: D5 (W8-09 inside); Parallel: yes; OWNER-NOTIFY: no

@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 type WorkspaceMessagesProps = {
   errorMessage: string | null;
   optionsError: string | null;
+  reloadOptions: () => void;
   listErrorForDisplay: string | null;
   refreshList: () => void;
   successMessage: string | null;
@@ -17,6 +18,7 @@ type WorkspaceMessagesProps = {
 export function WorkspaceMessages({
   errorMessage,
   optionsError,
+  reloadOptions,
   listErrorForDisplay,
   refreshList,
   successMessage,
@@ -28,7 +30,7 @@ export function WorkspaceMessages({
   return (
     <>
       <AnimatePresence>
-        {errorMessage ?? optionsError ? (
+        {errorMessage ? (
           <motion.div
             key="error-message"
             initial={{ opacity: 0, y: -10 }}
@@ -37,7 +39,25 @@ export function WorkspaceMessages({
             role="alert"
             className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
           >
-            {errorMessage ?? optionsError}
+            {errorMessage}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {optionsError ? (
+          <motion.div
+            key="options-error"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
+          >
+            {optionsError}
+            <button type="button" onClick={reloadOptions} className={cn(compactActionButtonBase, actionButtonVariants.outline, 'normal-case tracking-normal')}>
+              Tải lại lựa chọn
+            </button>
           </motion.div>
         ) : null}
       </AnimatePresence>

@@ -35,6 +35,7 @@ import type { ProjectKind } from '@/types';
 type WorkspaceToolbarProps = {
   workspaceHeadingRef: RefObject<HTMLHeadingElement | null>;
   workspaceKindOptions: WorkspaceScopeOption[];
+  optionsError: string | null;
   vanillaPackOptions: WorkspacePackMultiSelectOption[];
   modProjectOptions: WorkspaceScopeOption[];
   modFileOptions: WorkspaceScopeOption[];
@@ -87,6 +88,7 @@ export function WorkspaceToolbar({
   selectedPackKeys,
   vanillaPackOptions,
   optionsLoading,
+  optionsError,
   changePackSelection,
   refreshApprovedCounts,
   selectedProjectId,
@@ -137,6 +139,8 @@ export function WorkspaceToolbar({
             options={workspaceKindOptions}
             placeholder="Chọn loại Không gian dịch"
             leadingIcon={<BookOpen className="h-4 w-4" />}
+            // Without the options a change of kind would drop the project, file and packs from the URL.
+            disabled={optionsLoading || Boolean(optionsError)}
             className="min-w-[190px]"
             onChange={(nextValue) => {
               if (!nextValue) return;

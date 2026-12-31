@@ -971,7 +971,7 @@ function WorkspacePageContent() {
     : suggestions.find((suggestion) => suggestion.id === editingSuggestionId) ?? null;
   const editingOptionIsApproved = isWorkspaceOptionApproved(detail, editingOption);
   const listErrorForDisplay = focusedExternalItem ? null : listError;
-  const activeErrorMessage = errorMessage ?? optionsError ?? listErrorForDisplay;
+  const activeErrorMessage = optionsError ?? errorMessage ?? listErrorForDisplay;
   const showBulkBar = selectedCount > 0;
   const {
     workspaceScreenState,
@@ -1107,6 +1107,7 @@ function WorkspacePageContent() {
           selectedPackKeys={selectedPackKeys}
           vanillaPackOptions={vanillaPackOptions}
           optionsLoading={optionsLoading}
+          optionsError={optionsError}
           changePackSelection={changePackSelection}
           refreshApprovedCounts={refreshApprovedCounts}
           selectedProjectId={selectedProjectId}
@@ -1185,7 +1186,8 @@ function WorkspacePageContent() {
 
         <WorkspaceMessages
           errorMessage={errorMessage}
-          optionsError={optionsError}
+          optionsError={workspaceScreenState === 'error' ? null : optionsError}
+          reloadOptions={reloadOptions}
           listErrorForDisplay={listErrorForDisplay}
           refreshList={refreshList}
           successMessage={successMessage}

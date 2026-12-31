@@ -18,6 +18,11 @@ test('an HTML answer names the status instead of the parse error', async () => {
   });
 });
 
+test('an expired session is named instead of the English API message', async () => {
+  const response = Response.json({ success: false, error: { message: 'Admin authentication is required for this API route.' } }, { status: 401 });
+  await assert.rejects(readJson(response), (error: Error & { status?: number }) => error.status === 401 && !/Admin authentication/.test(error.message));
+});
+
 test('an abort while the body is read stays an abort', async () => {
   const response = { status: 200, json: () => Promise.reject(new DOMException('aborted', 'AbortError')) } as unknown as Response;
   await assert.rejects(readJson(response), { name: 'AbortError' });

@@ -2,6 +2,10 @@
 
 /** JSON body of an API response. A proxy or a restarting server answers with HTML, whose parse error tells nobody anything. */
 export async function readJson<T>(response: Response): Promise<T> {
+  // Only the session check in proxy.ts answers 401 to a page: pages open since before the session ended land here.
+  if (response.status === 401) {
+    throw Object.assign(new Error('Phiên đăng nhập đã hết hạn. Hãy tải lại trang để đăng nhập lại.'), { status: 401 });
+  }
   try {
     return (await response.json()) as T;
   } catch (error) {

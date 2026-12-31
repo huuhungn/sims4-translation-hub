@@ -209,7 +209,7 @@ export default function ProjectsPage() {
     () => (effectiveSelectedProjectId ? filesByProject[effectiveSelectedProjectId] ?? [] : []),
     [effectiveSelectedProjectId, filesByProject]
   );
-  const confirmProjectFileCount = confirmDialog ? filesByProject[confirmDialog.projectId]?.length ?? 0 : 0;
+  const confirmProjectFileCount = confirmDialog ? filesByProject[confirmDialog.projectId]?.length : undefined;
   const projectWorkflowSteps: AdminWorkflowStep[] = [
     {
       label: 'Chọn',
@@ -259,9 +259,15 @@ export default function ProjectsPage() {
         nextProjects.map(async (project) => {
           const response = await fetch(`/api/projects/${project.id}/files`, { cache: 'no-store' });
           const payload = await readJson<ProjectFilesResponse>(response);
-          nextFiles[project.id] = payload.success && payload.data ? payload.data : [];
+          if (response.ok && payload.success && payload.data) {
+            nextFiles[project.id] = payload.data; // a missing entry means "not known", not "no files"
+          }
         })
       );
+      const unknownCount = nextProjects.filter((project) => !nextFiles[project.id]).length;
+      if (unknownCount > 0) {
+        setMessage({ type: 'error', text: `Không tải được danh sách tệp của ${unknownCount} dự án. Tải lại trang để thử lại.` });
+      }
 
       setFilesByProject(nextFiles);
       setSelectedProjectId((current) => {
@@ -640,7 +646,7 @@ export default function ProjectsPage() {
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
           title="Xóa dự án mod này?"
-          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, mọi chuỗi nguồn và ${(confirmDialog?.translationCount ?? 0).toLocaleString('vi-VN')} bản dịch thuộc dự án, kể cả bản đã duyệt hoặc đã sửa tay. Thuật ngữ riêng của dự án, các đề xuất dịch và các cảnh báo lint đã bỏ qua cũng bị xóa. Không thể hoàn tác.`}
+          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount === undefined ? 'mọi' : confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, mọi chuỗi nguồn và ${(confirmDialog?.translationCount ?? 0).toLocaleString('vi-VN')} bản dịch thuộc dự án, kể cả bản đã duyệt hoặc đã sửa tay. Thuật ngữ riêng của dự án, các đề xuất dịch và các cảnh báo lint đã bỏ qua cũng bị xóa. Không thể hoàn tác.`}
           confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
           error={message?.type === 'error' ? message.text : null}
@@ -767,7 +773,7 @@ export default function ProjectsPage() {
               ) : (
                 <div className="space-y-2">
                   {filteredProjects.map((project) => {
-                    const fileCount = filesByProject[project.id]?.length ?? 0;
+                    const fileCount = filesByProject[project.id]?.length;
                     const isActive = mode === 'browse' && effectiveSelectedProjectId === project.id;
 
                     return (
@@ -809,7 +815,7 @@ export default function ProjectsPage() {
                                 </span>
                               ) : null}
                               <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
-                                {fileCount} tệp nguồn
+                                {fileCount === undefined ? 'Chưa rõ số' : fileCount} tệp nguồn
                               </span>
                             </div>
                           </button>

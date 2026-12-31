@@ -3625,10 +3625,19 @@ W9-08 and D6 wait for them.
   the two panes and `WorkspaceQueueTracker` stay in the page: they are components already, and a wrapper would only repeat their props.
 
 ### W9-04i Workspace page: the remaining blocks
-- Type: pure-move; Size: from the real count; Deps: W9-04h; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Type: pure-move; Size: ~270 moved plus ~290 wiring; Deps: W9-04h; Parallel: as W9-04a; OWNER-NOTIFY: no
 - Goal: count the lines of `app/workspace/page.tsx` first. Under 1,500: post `skipped W9-04i` with the count. Otherwise move
-  the remaining blocks until it is under 1,500 (SPEC G6).
+  the remaining blocks until it is under 1,500 (SPEC G6). The count was 1,651, so five blocks move: `useRowSelectionActions`
+  holds the handlers that open and tick rows; `useWorkspaceScreen` holds which screen shows and the details of an empty scope;
+  `usePackSelection` holds the pack changes with the approved counts; `useScopeOptions` holds the choices of the scope menus;
+  `useWorkspaceExport` holds the export. The page is 1,443 lines after it.
+- Files: `app/workspace/page.tsx`,
+  `hooks/workspace/{useRowSelectionActions,useWorkspaceScreen,usePackSelection,useWorkspaceExport}.ts` and
+  `hooks/workspace/useScopeOptions.tsx` (new).
 - Verify / Rollback: as W9-04a.
+- Note on order: one effect moves. It copies `scopeKey` into the ref that only the quick select of approved packs reads, after a
+  request, and it now runs later in the same commit. The state of the export and of the approved counts and the memos of the menu
+  choices move down to the last calls before the markup; nothing in between reads them.
 
 ### W9-05 Prompts page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-04c, W9-06; OWNER-NOTIFY: no

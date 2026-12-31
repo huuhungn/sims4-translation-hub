@@ -3,8 +3,6 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { VirtuosoHandle } from 'react-virtuoso';
-import { FolderOpen, Gamepad2, Puzzle } from 'lucide-react';
-import { formatNumber } from '@/lib/format-number';
 import { getNextMissingTag } from '@/lib/missing-tag';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { FindReplaceModal } from '@/components/workspace/FindReplaceModal';
@@ -16,8 +14,6 @@ import { WorkspacePageDialogs } from '@/components/workspace/WorkspacePageDialog
 import { WorkspaceProgressOverlay } from '@/components/workspace/WorkspaceProgressOverlay';
 import { WorkspaceScreenStates } from '@/components/workspace/WorkspaceScreenStates';
 import { WorkspaceToolbar } from '@/components/workspace/WorkspaceToolbar';
-import type { WorkspaceScopeOption } from '@/components/workspace/WorkspaceScopeSelect';
-import type { WorkspacePackMultiSelectOption } from '@/components/workspace/WorkspacePackMultiSelect';
 import { WorkspaceQueueTracker } from '@/components/workspace/WorkspaceQueueTracker';
 import { useWorkspaceScope } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
@@ -27,18 +23,22 @@ import { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
 import { useFindReplace } from '@/hooks/workspace/useFindReplace';
 import { useGlossaryMatches } from '@/hooks/workspace/useGlossaryMatches';
 import { useOpenRowActions } from '@/hooks/workspace/useOpenRowActions';
+import { usePackSelection } from '@/hooks/workspace/usePackSelection';
 import { usePageJump } from '@/hooks/workspace/usePageJump';
 import { useQueueFollowUp } from '@/hooks/workspace/useQueueFollowUp';
 import { useReviewAudits } from '@/hooks/workspace/useReviewAudits';
 import { useRowMutations } from '@/hooks/workspace/useRowMutations';
 import { useRowNavigation } from '@/hooks/workspace/useRowNavigation';
+import { useRowSelectionActions } from '@/hooks/workspace/useRowSelectionActions';
+import { useScopeOptions } from '@/hooks/workspace/useScopeOptions';
 import { useSuggestionActions } from '@/hooks/workspace/useSuggestionActions';
 import { useVanillaWorkspaceSync } from '@/hooks/workspace/useVanillaWorkspaceSync';
 import { useWorkspaceBulkActions } from '@/hooks/workspace/useWorkspaceBulkActions';
 import { useWorkspaceEditHistory } from '@/hooks/workspace/useWorkspaceEditHistory';
+import { useWorkspaceExport } from '@/hooks/workspace/useWorkspaceExport';
 import { hasWorkspaceFocusTarget, useWorkspaceFocusRequest } from '@/hooks/workspace/useWorkspaceFocusRequest';
 import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
-import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
+import { useWorkspaceScreen } from '@/hooks/workspace/useWorkspaceScreen';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
 import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceShortcuts } from '@/hooks/workspace/useWorkspaceShortcuts';
@@ -63,9 +63,7 @@ import {
   getQueueStatusLabel,
   getWorkspaceRowQueueState,
 } from '@/app/workspace/_lib/queue-status';
-import { formatPackLabel } from '@/app/workspace/_lib/labels';
 import { buildTextDiff } from '@/app/workspace/_lib/text-diff';
-import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 
 function WorkspacePageContent() {
   const searchParams = useSearchParams();
@@ -312,7 +310,6 @@ function WorkspacePageContent() {
     };
   }, []);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<'package' | 'stbl' | 'test' | null>(null);
   const allWorkspaceSelectedRef = useRef(false);
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
@@ -362,70 +359,6 @@ function WorkspacePageContent() {
     setErrorMessage,
     setSuccessMessage,
   });
-
-  const workspaceKindOptions = useMemo<WorkspaceScopeOption[]>(
-    () => [
-      {
-        id: 'vanilla',
-        label: 'Game gốc',
-        description: 'Chuỗi của game gốc và các pack DLC chính thức, lấy từ Từ điển',
-        icon: <Gamepad2 className="h-4 w-4" />,
-      },
-      {
-        id: 'mod',
-        label: 'Mod tùy chỉnh',
-        description: 'Không gian dịch mod theo từng dự án',
-        icon: <Puzzle className="h-4 w-4" />,
-      },
-    ],
-    []
-  );
-  // Approved counts change as rows are approved; refetched when the pack menu opens or on quick select.
-  const [approvedCountsByFile, setApprovedCountsByFile] = useState<Record<string, number> | null>(null);
-  const [selectingApprovedPacks, setSelectingApprovedPacks] = useState(false);
-  // Latest scope, read after the counts request so a stale quick select never overwrites newer navigation.
-  const latestScopeKeyRef = useRef(scopeKey);
-  useEffect(() => {
-    latestScopeKeyRef.current = scopeKey;
-  }, [scopeKey]);
-  const refreshApprovedCounts = useCallback(async (): Promise<Record<string, number>> => {
-    const counts = await workspaceApi.fetchApprovedCounts();
-    setApprovedCountsByFile(counts);
-    return counts;
-  }, []);
-  const vanillaPackOptions = useMemo<WorkspacePackMultiSelectOption[]>(
-    () =>
-      fileOptions.map((option) => ({
-        id: option.sourceScopeKey,
-        label: formatPackLabel(option.sourceScopeKey),
-        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Chuỗi gốc của game' : option.sourceScopeKey} · ${formatNumber(
-          // The counts route omits files with no approved rows, so a loaded map means 0 when absent.
-          approvedCountsByFile ? (approvedCountsByFile[option.id] ?? 0) : (option.approvedCount ?? 0)
-        )} đã duyệt`,
-        icon: <Gamepad2 className="h-4 w-4" />,
-      })),
-    [approvedCountsByFile, fileOptions]
-  );
-  const modProjectOptions = useMemo<WorkspaceScopeOption[]>(
-    () =>
-      projectOptions.map((option) => ({
-        id: option.id,
-        label: option.name,
-        description: option.kind === 'mod' ? option.key : option.kind,
-        icon: <Puzzle className="h-4 w-4" />,
-      })),
-    [projectOptions]
-  );
-  const modFileOptions = useMemo<WorkspaceScopeOption[]>(
-    () =>
-      fileOptions.map((option) => ({
-        id: option.id,
-        label: option.title,
-        description: option.slug,
-        icon: <FolderOpen className="h-4 w-4" />,
-      })),
-    [fileOptions]
-  );
 
   const pinnedFocusedItem = useMemo(
     () => (focusedExternalItem && !items.some((item) => item.id === focusedExternalItem.id) ? focusedExternalItem : null),
@@ -898,48 +831,22 @@ function WorkspacePageContent() {
     applySingleStatusChange,
   });
 
-  const handleInteraction = useCallback((
-    event: React.MouseEvent<HTMLElement>,
-    id: string,
-    index: number,
-    isCheckboxClick = false
-  ) => {
-    if (pageJumpRef.current) return;
-    if (isCheckboxClick) {
-      setAllWorkspaceSelected(false);
-    }
-    selectionHandleInteraction(event, id, index, isCheckboxClick);
-  }, [pageJumpRef, selectionHandleInteraction]);
-
-  const handleCheckboxInteraction = useCallback((id: string, index: number) => {
-    if (pageJumpRef.current) return;
-    setAllWorkspaceSelected(false);
-    selectionHandleCheckboxInteraction(id, index);
-  }, [pageJumpRef, selectionHandleCheckboxInteraction]);
-
-  const toggleSelectAllVisible = useCallback(() => {
-    if (pageJumpRef.current) return;
-    setAllWorkspaceSelected(false);
-
-    if (allVisibleSelected) {
-      const selectableSet = new Set(selectableVisibleItemIds);
-      setSelectedIds((current) => current.filter((id) => !selectableSet.has(id)));
-      return;
-    }
-
-    setSelectedIds((current) => [...new Set([...current, ...selectableVisibleItemIds])]);
-  }, [allVisibleSelected, pageJumpRef, selectableVisibleItemIds, setSelectedIds]);
-
-  const selectAllAcrossWorkspace = () => {
-    if (pageJumpRef.current) return;
-    if (totalItems <= 0) {
-      return;
-    }
-
-    setAllWorkspaceSelected(true);
-    setSelectedIds(selectableVisibleItemIds);
-    setSuccessMessage(`Đã chọn tất cả ${formatNumber(totalItems)} chuỗi trong phạm vi Không gian dịch hiện tại.`);
-  };
+  const {
+    handleInteraction,
+    handleCheckboxInteraction,
+    toggleSelectAllVisible,
+    selectAllAcrossWorkspace,
+  } = useRowSelectionActions({
+    pageJumpRef,
+    allVisibleSelected,
+    selectableVisibleItemIds,
+    totalItems,
+    selectionHandleInteraction,
+    selectionHandleCheckboxInteraction,
+    setAllWorkspaceSelected,
+    setSelectedIds,
+    setSuccessMessage,
+  });
 
   const {
     replaceModalOpen,
@@ -1065,85 +972,33 @@ function WorkspacePageContent() {
   const listErrorForDisplay = focusedExternalItem ? null : listError;
   const activeErrorMessage = errorMessage ?? optionsError ?? listErrorForDisplay;
   const showBulkBar = selectedCount > 0;
-  const baseWorkspaceScreenState = useWorkspaceScreenState({
+  const {
+    workspaceScreenState,
+    showWorkspaceEmpty,
+    isVanillaWithNoSelectedPacks,
+    workspaceScopeDebug,
+  } = useWorkspaceScreen({
     optionsLoading,
     optionsError,
-    listError: listErrorForDisplay,
+    listErrorForDisplay,
     isEmptyModScope,
+    workspaceKind,
+    projectOptions,
+    fileOptions,
     selectedProjectId,
     selectedFileId,
-    syncingWorkspace: syncingWorkspaceFromDictionary,
+    selectedPackKeys,
+    scopeKey,
+    focusedExternalItem,
+    syncingWorkspaceFromDictionary,
+    lastWorkspaceSyncSummary,
     listState,
     emptyReason,
-    hasLoadedWorkspace: hasLoadedList,
-  });
-  const workspaceScreenState =
-    focusedExternalItem &&
-    (baseWorkspaceScreenState === 'empty_filtered' ||
-      baseWorkspaceScreenState === 'empty_unsynced' ||
-      baseWorkspaceScreenState === 'empty_truly_empty' ||
-      baseWorkspaceScreenState === 'error' ||
-      baseWorkspaceScreenState === 'loading' ||
-      baseWorkspaceScreenState === 'scope_unresolved')
-      ? 'ready'
-      : baseWorkspaceScreenState;
-  const showWorkspaceEmpty =
-    workspaceScreenState === 'empty_filtered' ||
-    workspaceScreenState === 'empty_unsynced' ||
-    workspaceScreenState === 'empty_truly_empty';
-  const isVanillaWithNoSelectedPacks = workspaceKind === 'vanilla' && selectedPackKeys.length === 0;
-  const workspaceScopeDebug = useMemo(() => {
-    if (!showWorkspaceEmpty) {
-      return null;
-    }
-
-    const projectName =
-      projectOptions.find((option) => option.id === selectedProjectId)?.name ?? selectedProjectId ?? 'Không rõ';
-    const fileTitle =
-      fileOptions.find((option) => option.id === selectedFileId)?.title ?? selectedFileId ?? 'Không rõ';
-    const scopedSyncSummary =
-      lastWorkspaceSyncSummary && lastWorkspaceSyncSummary.scopeKey === scopeKey
-        ? lastWorkspaceSyncSummary.data
-        : null;
-    const sourceRows = scopedSyncSummary?.syncedCount ?? scopeTotal;
-    const projectedRows = scopedSyncSummary?.scopeTotalAfterSync ?? scopeTotal;
-
-    const headline =
-      isVanillaWithNoSelectedPacks
-        ? 'Chưa chọn pack nào. Dùng Chọn tất cả hoặc chọn ít nhất một pack để truy vấn các dòng bản tiếng Anh trong Từ điển.'
-        : workspaceScreenState === 'empty_filtered'
-        ? 'Phạm vi Không gian dịch này có dòng, nhưng bộ lọc hoặc từ khóa tìm kiếm hiện tại đang ẩn chúng.'
-        : workspaceScreenState === 'empty_unsynced'
-          ? sourceRows === 0
-            ? 'Pack đã chọn chưa có dòng bản tiếng Anh nào trong Từ điển. Hãy tải lên CSV Từ điển trước.'
-            : projectedRows === 0
-              ? 'Đã tìm thấy chuỗi bản tiếng Anh, nhưng không có bản dịch nào khớp bộ lọc đã chọn.'
-              : null
-          : 'Phạm vi Không gian dịch đã chọn chưa có dòng bản tiếng Anh nào trong Từ điển.';
-
-    return {
-      headline,
-      projectName,
-      fileTitle,
-      sourceRows,
-      projectedRows,
-      filteredRows: totalItems,
-      resolvedScope,
-    };
-  }, [
-    fileOptions,
-    isVanillaWithNoSelectedPacks,
-    lastWorkspaceSyncSummary,
-    projectOptions,
-    resolvedScope,
-    selectedFileId,
-    selectedProjectId,
-    showWorkspaceEmpty,
-    scopeKey,
+    hasLoadedList,
     scopeTotal,
     totalItems,
-    workspaceScreenState,
-  ]);
+    resolvedScope,
+  });
   const computeWorkspaceItemKey = useCallback((_: number, item: WorkspaceListItem) => item.id, []);
   const renderWorkspaceListItem = useCallback(
     (index: number, item: WorkspaceListItem) => {
@@ -1196,106 +1051,43 @@ function WorkspacePageContent() {
   }, [detail]);
   const sourceMissing = detail?.sourceLifecycle === 'missing' || Boolean(detail?.sourceChangeSummary?.missing);
 
-  const changePackSelection = (nextValues: string[]) => {
-    clearSelection();
-    setHistoryStack([]);
-    setFutureStack([]);
-    setPendingTextOverrides({});
-    setReplaceModalOpen(false);
-    setSelectedPackKeys(nextValues);
-  };
-  const approvedPackCount = fileOptions.filter(
-    (option) => (approvedCountsByFile ? (approvedCountsByFile[option.id] ?? 0) : (option.approvedCount ?? 0)) > 0
-  ).length;
-  const selectApprovedPacks = async () => {
-    const startedFor = scopeKey;
-    setSelectingApprovedPacks(true);
-    try {
-      const counts = await refreshApprovedCounts();
-      if (latestScopeKeyRef.current !== startedFor) return;
-      const keys = fileOptions.filter((option) => (counts[option.id] ?? 0) > 0).map((option) => option.sourceScopeKey);
-      if (keys.length === 0) {
-        setErrorMessage('Chưa có pack nào có bản dịch đã duyệt.');
-        return;
-      }
-      changePackSelection(keys);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không tải được số chuỗi đã duyệt.');
-    } finally {
-      setSelectingApprovedPacks(false);
-    }
-  };
-  // Several selected packs export together as one .package (STBL stays one file per pack).
-  const bundleFileIds =
-    workspaceKind === 'vanilla' && selectedPackKeys.length > 1
-      ? selectedPackKeys.flatMap((key) => fileOptions.find((option) => option.sourceScopeKey === key)?.id ?? [])
-      : [];
-  // A mod ships as an override of its own string tables, which only the mod's .package names, so ask for that file.
-  const modOverrideExport = workspaceKind === 'mod';
-  const pickModPackageForExport = (test: boolean) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.package';
-    input.onchange = () => {
-      const modPackage = input.files?.[0];
-      if (modPackage) void downloadWorkspaceExport('package', test, modPackage);
-    };
-    input.click();
-  };
-  const downloadWorkspaceExport = async (format: 'package' | 'stbl', test = false, modPackage?: File) => {
-    const bundle = format === 'package' && bundleFileIds.length > 1;
-    if ((!exportFileId && !bundle) || exportingFormat) return;
-
-    setExportingFormat(test ? 'test' : format);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const target = bundle
-        ? `file_ids=${bundleFileIds.map(encodeURIComponent).join(',')}`
-        : `file_id=${encodeURIComponent(exportFileId ?? '')}`;
-      const response = await workspaceApi.requestExport(
-        target,
-        format,
-        test,
-        modPackage ? { fileId: exportFileId ?? '', modPackage } : null
-      );
-
-      const blob = await response.blob();
-      const filename =
-        /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ??
-        `translated_strings.${format}`;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-
-      const warningCount = Number(response.headers.get('x-export-warning-count') ?? 0);
-      const packCount = response.headers.get('x-export-pack-count');
-      const skippedPacks = response.headers.get('x-export-skipped-packs')?.split(',').filter(Boolean) ?? [];
-      // The slug list header is capped, so the count header is authoritative for the total.
-      const skippedCount = Number(response.headers.get('x-export-skipped-count') ?? skippedPacks.length);
-      setSuccessMessage(
-        `Đã xuất ${response.headers.get('x-export-record-count') ?? '0'} bản ghi` +
-          (packCount ? ` từ ${packCount} pack` : '') +
-          ` vào ${filename}.` +
-          (warningCount > 0 ? ` ${warningCount} cảnh báo kiểm tra trước khi xuất.` : '') +
-          (skippedCount > 5
-            ? ` Bỏ qua ${skippedCount} pack không có chuỗi đã duyệt.`
-            : skippedPacks.length > 0
-              ? ` Bỏ qua (không có chuỗi đã duyệt): ${skippedPacks.join(', ')}.`
-              : '')
-      );
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Xuất thất bại.');
-    } finally {
-      setExportingFormat(null);
-    }
-  };
+  const {
+    approvedCountsByFile,
+    selectingApprovedPacks,
+    refreshApprovedCounts,
+    changePackSelection,
+    approvedPackCount,
+    selectApprovedPacks,
+  } = usePackSelection({
+    fileOptions,
+    scopeKey,
+    setSelectedPackKeys,
+    setHistoryStack,
+    setFutureStack,
+    setPendingTextOverrides,
+    setReplaceModalOpen,
+    setErrorMessage,
+    clearSelection,
+  });
+  const { workspaceKindOptions, vanillaPackOptions, modProjectOptions, modFileOptions } = useScopeOptions({
+    projectOptions,
+    fileOptions,
+    approvedCountsByFile,
+  });
+  const {
+    exportingFormat,
+    bundleFileIds,
+    modOverrideExport,
+    pickModPackageForExport,
+    downloadWorkspaceExport,
+  } = useWorkspaceExport({
+    workspaceKind,
+    selectedPackKeys,
+    fileOptions,
+    exportFileId,
+    setErrorMessage,
+    setSuccessMessage,
+  });
 
   return (
     <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">

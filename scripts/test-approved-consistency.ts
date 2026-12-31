@@ -8,6 +8,7 @@ import {
   approvedConsistencyDismissalId,
   approvedConsistencyFingerprint,
   buildApprovedConsistencyGroups,
+  buildApprovedReusedGroups,
   listWithDismissalReset,
   parseDismissalIds,
   partitionDismissedGroups,
@@ -142,6 +143,60 @@ const visibleCapped = bigSplit.visible.slice(0, APPROVED_CONSISTENCY_MAX_GROUPS)
 assert.equal(visibleCapped.length, APPROVED_CONSISTENCY_MAX_GROUPS);
 assert.equal(visibleCapped.at(-1)?.key, bigGroups[total - 1].key); // the 201st is now reachable
 assert.equal(bigSplit.dismissed.length, 1);
+
+// Reused check: the swapped rows carry the Vietnamese text as key and the English source as variant.
+const reusedRow = (target: string, source: string, translationIds: number[], packs = ['BASE_GAME']) => ({
+  key: target,
+  englishText: target,
+  vietnameseText: source,
+  translationIds,
+  packs,
+});
+const doorRows = [
+  reusedRow('Cánh cửa đang mở', 'The door is open.', [1, 2]),
+  reusedRow('Cánh cửa đang mở', 'The gate is open.', [3], ['EP01']),
+];
+const [door] = buildApprovedReusedGroups(doorRows);
+assert.deepEqual(door, {
+  key: 'Cánh cửa đang mở',
+  englishText: 'Cánh cửa đang mở',
+  totalCount: 3,
+  variants: [
+    { vietnameseText: 'The door is open.', normalizedText: 'the door is open.', count: 2, translationIds: [1, 2], packs: ['BASE_GAME'] },
+    { vietnameseText: 'The gate is open.', normalizedText: 'the gate is open.', count: 1, translationIds: [3], packs: ['EP01'] },
+  ],
+});
+// Case and spacing variants of one source are one source: alone they form no group, beside another they merge.
+const spellings = [
+  reusedRow('Cánh cửa đang mở', 'the  door is\nopen. ', [4]),
+  reusedRow('Cánh cửa đang mở', 'THE DOOR IS OPEN.', [5]),
+];
+assert.deepEqual(buildApprovedReusedGroups([doorRows[0], ...spellings]), []);
+const [mergedDoor] = buildApprovedReusedGroups([...doorRows, ...spellings]);
+assert.deepEqual(mergedDoor.variants.map((variant) => variant.count), [4, 1]);
+assert.deepEqual(buildApprovedReusedGroups([...spellings, ...doorRows].reverse()), [mergedDoor]); // row order does not matter
+// A line break stored as the characters backslash and n is spacing too, in the sources and in the word count.
+assert.deepEqual(buildApprovedReusedGroups([doorRows[0], reusedRow('Cánh cửa đang mở', 'The door\\n is\\r\\nopen.', [6])]), []);
+assert.equal(buildApprovedReusedGroups([reusedRow('Mở\\ncửa\\nra', 'Open up', [6]), reusedRow('Mở\\ncửa\\nra', 'Open the door', [7])]).length, 1);
+// Fewer than 3 words is skipped, and tags or variables are not words.
+for (const target of ['Mở cửa', 'Mở <b>cửa</b> {0.String}']) {
+  assert.deepEqual(buildApprovedReusedGroups([reusedRow(target, 'Open door', [6]), reusedRow(target, 'Open the gate', [7])]), []);
+}
+// Same caps as the first check.
+const manyReused = Array.from({ length: APPROVED_CONSISTENCY_MAX_GROUPS + 1 }, (_, index) => [
+  reusedRow(`Bản dịch số ${index}`, 'One', manyIds),
+  reusedRow(`Bản dịch số ${index}`, 'Two', [999]),
+]).flat();
+assert.equal(buildApprovedReusedGroups(manyReused).length, APPROVED_CONSISTENCY_MAX_GROUPS);
+assert.equal(buildApprovedReusedGroups(manyReused, Infinity).length, APPROVED_CONSISTENCY_MAX_GROUPS + 1);
+assert.equal(buildApprovedReusedGroups(manyReused)[0].variants[0].translationIds.length, APPROVED_CONSISTENCY_MAX_IDS);
+// A dismissed group stays away while its sources are the same, in any spelling, and comes back with a new one.
+const dismissedDoor = [approvedConsistencyDismissalId(door)];
+const doorAgain = buildApprovedReusedGroups([...doorRows, reusedRow('Cánh cửa đang mở', 'The door is open.', [8], ['GP02'])]);
+assert.equal(partitionDismissedGroups(doorAgain, dismissedDoor).dismissed.length, 1);
+assert.equal(partitionDismissedGroups([mergedDoor], dismissedDoor).dismissed.length, 1);
+const doorChanged = buildApprovedReusedGroups([...doorRows, reusedRow('Cánh cửa đang mở', 'The window is open.', [9])]);
+assert.equal(partitionDismissedGroups(doorChanged, dismissedDoor).visible.length, 1);
 
 // A 400 on stored dismissals resets them once and lists again; nothing else retries.
 async function checkDismissalReset() {

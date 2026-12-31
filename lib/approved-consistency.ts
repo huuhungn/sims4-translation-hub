@@ -1,9 +1,14 @@
 // Cross-pack consistency check for approved translations: the same English text (normalised in SQL by the
 // service) approved with 2+ different Vietnamese texts. The idea mirrors Weblate's "Inconsistent" check;
-// this is an independent implementation.
+// this is an independent implementation. The "reused" check below is its reverse.
+
+import { stripProtectedSyntax } from '@/domain/text/protected-syntax';
 
 export const APPROVED_CONSISTENCY_MAX_GROUPS = 200;
 export const APPROVED_CONSISTENCY_MAX_IDS = 50;
+export const APPROVED_REUSED_MIN_WORDS = 3;
+
+export type ApprovedConsistencyCheck = 'inconsistent' | 'reused';
 
 /** One (normalised English key, Vietnamese text) bucket as returned by the grouping query. */
 export type ApprovedConsistencyVariantRow = {
@@ -16,6 +21,8 @@ export type ApprovedConsistencyVariantRow = {
 
 export type ApprovedConsistencyVariant = {
   vietnameseText: string;
+  /** Reused check only: the text without case and spacing differences, which identifies the variant in a dismissal. */
+  normalizedText?: string;
   count: number;
   translationIds: number[];
   packs: string[];
@@ -73,9 +80,39 @@ export function buildApprovedConsistencyGroups(
     .slice(0, maxGroups);
 }
 
+// Stored strings also hold line breaks as the two characters backslash and n.
+const spaceLineBreaks = (text: string) => text.replace(/\\r\\n|\\n|\\r/g, ' ');
+const normalizeSource = (text: string) => spaceLineBreaks(text).replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * The reverse check: one approved Vietnamese text used for 2+ different English sources. It reuses the group shape with
+ * the two languages swapped: `key` and `englishText` hold the Vietnamese text, `variants[].vietnameseText` the English
+ * sources. Sources that differ only in case or spacing are one variant, and a target under 3 words never forms a group,
+ * because a short label may rightly serve several sources.
+ */
+export function buildApprovedReusedGroups(
+  rows: ApprovedConsistencyVariantRow[],
+  maxGroups: number = APPROVED_CONSISTENCY_MAX_GROUPS
+): ApprovedConsistencyGroup[] {
+  const spellings = new Map<string, string>();
+  const merged = rows
+    .filter((row) => spaceLineBreaks(stripProtectedSyntax(row.key)).split(/\s+/).filter(Boolean).length >= APPROVED_REUSED_MIN_WORDS)
+    // Sorted, so the spelling that stands for a source does not depend on row order.
+    .sort((a, b) => Number(a.vietnameseText > b.vietnameseText) - Number(a.vietnameseText < b.vietnameseText))
+    .map((row) => {
+      const source = JSON.stringify([row.key, normalizeSource(row.vietnameseText)]);
+      if (!spellings.has(source)) spellings.set(source, row.vietnameseText);
+      return { ...row, vietnameseText: spellings.get(source)! };
+    });
+  return buildApprovedConsistencyGroups(merged, maxGroups).map((group) => ({
+    ...group,
+    variants: group.variants.map((variant) => ({ ...variant, normalizedText: normalizeSource(variant.vietnameseText) })),
+  }));
+}
+
 /** Identity of a group's current set of distinct Vietnamese variants; order and counts do not matter. */
 export function approvedConsistencyFingerprint(group: ApprovedConsistencyGroup): string {
-  return JSON.stringify(group.variants.map((variant) => variant.vietnameseText).sort());
+  return JSON.stringify(group.variants.map((variant) => variant.normalizedText ?? variant.vietnameseText).sort());
 }
 
 export const APPROVED_CONSISTENCY_MAX_DISMISSALS = 5000;

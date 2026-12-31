@@ -112,7 +112,7 @@ function formatSourceMeta(translation: AiContextTranslationInput, gameString: Ga
   ].filter(Boolean).join('\n'));
 }
 
-function formatRulesForSource(englishText: string): string {
+export function formatRulesForSource(englishText: string): string {
   const tags = extractProtectedHtmlTags(englishText);
   const tokens = extractProtectedTokens(englishText);
   const hasUiHighlightTags = tags.some((t) =>

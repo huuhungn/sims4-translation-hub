@@ -10,7 +10,11 @@ import {
   invokeConfiguredChatTextWithSlotResult,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
-import { generateFallbackTranslationWithMetadata } from './generation.service';
+import {
+  buildModelSource,
+  generateFallbackTranslationWithMetadata,
+  isProtectedSyntaxMaskEnabled,
+} from './generation.service';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import { finalizeCandidateEvaluation } from './evaluation.service';
 import {
@@ -19,6 +23,7 @@ import {
   type RagSourceCircuitBreaker,
 } from './rag-retrieval.service';
 import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
+import { replaceMarkers, unmaskProtectedSyntax } from '@/domain/text/placeholder-mask';
 import {
   getTranslationDraftModelName,
   getTranslationDraftProfile,
@@ -43,6 +48,8 @@ export interface BatchTranslationResultItem {
   validation: BatchGeneratedSuggestionValidation | null;
   modelName: string;
   draftProfile: TranslationDraftProfile;
+  /** The masked output lost a marker, so this text comes from a second, unmasked generation. */
+  restoreFallback?: true;
 }
 
 export interface BatchGeneratedSuggestionValidation {
@@ -89,6 +96,8 @@ export type BatchTranslationRuntimeHooks = {
 
 export type BatchTranslationOptions = {
   draftModelName?: string | null;
+  /** Overrides TRANSLATION_MASK_PROTECTED_SYNTAX. */
+  maskProtectedSyntax?: boolean;
 };
 
 async function mapWithConcurrency<T, R>(
@@ -176,7 +185,7 @@ function getBatchBlockedReason(result: ReturnType<typeof finalizeCandidateEvalua
 }
 
 function buildTranslateGemmaPrompt(
-  translation: TranslationForBatchTranslation,
+  source: ReturnType<typeof buildModelSource>,
   contextPack: AiContextPack
 ): string {
   return `
@@ -197,7 +206,7 @@ Source metadata:
 ${contextPack.sourceMeta}
 
 Protected format rules:
-${contextPack.formatRules}
+${source.formatRules}
 
 Locked glossary and terminology:
 ${contextPack.glossaryText}
@@ -226,7 +235,7 @@ ${contextPack.gameKnowledgeContext}
 Please translate the following English text into Vietnamese:
 
 
-${translation.englishText}
+${source.englishText}
 `.trim();
 }
 
@@ -295,9 +304,10 @@ export async function generateBatchTranslations(
   const draftProfile = getTranslationDraftProfile(draftModelName);
   let runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
   const sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker();
+  const maskProtected = options.maskProtectedSyntax ?? isProtectedSyntaxMaskEnabled();
 
   if (draftProfile === 'translategemma') {
-    return await generateTranslateGemmaTranslations(translations, runtime, draftModelName, draftProfile, sourceCircuitBreaker);
+    return await generateTranslateGemmaTranslations(translations, runtime, draftModelName, draftProfile, maskProtected, sourceCircuitBreaker);
   }
 
   console.log(
@@ -317,13 +327,15 @@ export async function generateBatchTranslations(
       completedContexts += 1;
       await runtime.onContextRowComplete?.(completedContexts, translations.length, translation.id);
 
+      const source = buildModelSource(translation.englishText, contextPack.formatRules, maskProtected);
       return {
         translationId: translation.id,
         instanceId: translation.instanceId,
         dlcTag: translation.dlcTag,
-        englishText: translation.englishText,
+        englishText: source.englishText,
+        masked: source.masked,
         sourceMeta: contextPack.sourceMeta,
-        formatRules: contextPack.formatRules,
+        formatRules: source.formatRules,
         glossaryText: contextPack.glossaryText,
         approvedMemory: contextPack.approvedMemory,
         crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
@@ -428,13 +440,28 @@ ${item.gameKnowledgeContext}
     );
   }
 
-  return parsed.items.map((item, index): BatchTranslationResultItem | null => {
+  const results = await mapWithConcurrency(parsed.items, getBatchTranslateFallbackConcurrency(), async (item, index): Promise<BatchTranslationResultItem | null> => {
     const translation = translations[index];
     if (!translation) return null;
+    const masked = items[index]?.masked;
+    const text = masked ? unmaskProtectedSyntax(masked, item.text) : item.text;
+    if (text === null) {
+      console.warn(`[BatchTranslate] restore_fallback: translation ${translation.id} lost a marker, generating it unmasked.`);
+      const [retried] = await generateBatchTranslations(
+        [translation],
+        {
+          onLlmQueueWaitStart: runtime.onLlmQueueWaitStart,
+          onLlmStart: runtime.onLlmStart,
+          onLlmHeartbeat: runtime.onLlmHeartbeat,
+        },
+        { ...options, maskProtectedSyntax: false }
+      );
+      return { ...retried, restoreFallback: true };
+    }
     const validated = validateBatchTranslationResult(
       translation,
-      item.text.trim(),
-      item.reasoning.trim(),
+      text.trim(),
+      (masked ? replaceMarkers(masked, item.reasoning) : item.reasoning).trim(),
       { glossaryMatches: items[index]?.glossaryMatches, modelName: runtimeModelName }
     );
     return {
@@ -445,7 +472,8 @@ ${item.gameKnowledgeContext}
       modelName: runtimeModelName,
       draftProfile,
     };
-  }).filter((item): item is BatchTranslationResultItem => Boolean(item));
+  });
+  return results.filter((item): item is BatchTranslationResultItem => Boolean(item));
 }
 
 async function generateTranslateGemmaTranslations(
@@ -453,6 +481,7 @@ async function generateTranslateGemmaTranslations(
   runtime: BatchTranslationRuntimeHooks,
   requestedModelName: string,
   draftProfile: TranslationDraftProfile,
+  maskProtected: boolean,
   sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker()
 ): Promise<BatchTranslationResultItem[]> {
   const configuredRuntimeModelName = getConfiguredChatRuntimeModelName(requestedModelName);
@@ -473,10 +502,9 @@ async function generateTranslateGemmaTranslations(
       completedContexts += 1;
       await runtime.onContextRowComplete?.(completedContexts, translations.length, translation.id);
 
-      const prompt = buildTranslateGemmaPrompt(translation, contextPack);
-      const chatResult = await invokeConfiguredChatTextWithSlotResult(
+      const generate = (source: ReturnType<typeof buildModelSource>) => invokeConfiguredChatTextWithSlotResult(
         {
-          prompt,
+          prompt: buildTranslateGemmaPrompt(source, contextPack),
           modelName: requestedModelName,
           timeoutMs: getBatchTranslateFallbackRowTimeoutMs(),
           useFallbackBaseUrls: true,
@@ -489,9 +517,17 @@ async function generateTranslateGemmaTranslations(
         }
       );
 
+      const source = buildModelSource(translation.englishText, contextPack.formatRules, maskProtected);
+      let chatResult = await generate(source);
+      const unmasked = source.masked ? unmaskProtectedSyntax(source.masked, chatResult.text) : chatResult.text;
+      if (unmasked === null) {
+        console.warn(`[BatchTranslate] restore_fallback: translation ${translation.id} lost a marker, generating it unmasked.`);
+        chatResult = await generate(buildModelSource(translation.englishText, contextPack.formatRules, false));
+      }
+
       const validated = validateBatchTranslationResult(
         translation,
-        chatResult.text,
+        unmasked ?? chatResult.text,
         `Generated by ${chatResult.modelName} using the ${draftProfile} draft profile with RAG context.`,
         { glossaryMatches: contextPack.glossaryMatches, modelName: chatResult.modelName }
       );
@@ -505,6 +541,7 @@ async function generateTranslateGemmaTranslations(
         validation: validated.validation,
         modelName: chatResult.modelName,
         draftProfile,
+        ...(unmasked === null ? { restoreFallback: true as const } : {}),
       };
     }
   );

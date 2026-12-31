@@ -7,8 +7,15 @@ import {
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { renderFallbackPromptTemplate } from '@/lib/prompt-defaults';
-import { aiContextPackToPromptValues, buildAiContextPack } from './ai-context-pack.service';
+import { aiContextPackToPromptValues, buildAiContextPack, formatRulesForSource } from './ai-context-pack.service';
+import { env } from '@/lib/env';
 import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
+import {
+  formatMarkerRules,
+  maskProtectedSyntax,
+  unmaskProtectedSyntax,
+  type MaskedSource,
+} from '@/domain/text/placeholder-mask';
 import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
 import type { TranslationForEvaluation } from './translation.service';
 
@@ -26,6 +33,25 @@ export interface GeneratedTranslationResult {
   modelName: string;
   draftProfile: ReturnType<typeof getTranslationDraftProfile>;
   requestedModelName: string;
+}
+
+export function isProtectedSyntaxMaskEnabled(): boolean {
+  return env.TRANSLATION_MASK_PROTECTED_SYNTAX === '1';
+}
+
+/** What the model is shown of one row: the source as it is, or its masked form with format rules that match it. */
+export function buildModelSource(
+  englishText: string,
+  formatRules: string,
+  maskProtected: boolean
+): { englishText: string; formatRules: string; masked: MaskedSource | null } {
+  const masked = maskProtected ? maskProtectedSyntax(englishText) : null;
+  if (!masked) return { englishText, formatRules, masked };
+  return {
+    englishText: masked.text,
+    formatRules: `${formatMarkerRules(masked)}\n${formatRulesForSource(masked.text)}`,
+    masked,
+  };
 }
 
 export async function generateFallbackTranslation(
@@ -63,11 +89,15 @@ export async function generateFallbackTranslationWithMetadata(
   }
 
   const prompts = await getActivePrompts();
-  const renderedPrompt = renderFallbackPromptTemplate(prompts.fallbackPrompt, {
-    ...aiContextPackToPromptValues(translation, contextPack),
-  });
+  const generate = async (maskProtected: boolean) => {
+    const source = buildModelSource(translation.englishText, contextPack.formatRules, maskProtected);
+    const renderedPrompt = renderFallbackPromptTemplate(prompts.fallbackPrompt, {
+      ...aiContextPackToPromptValues(translation, contextPack),
+      englishText: source.englishText,
+      formatRules: source.formatRules,
+    });
 
-  const guardedPrompt = `${renderedPrompt}
+    const guardedPrompt = `${renderedPrompt}
 
 Context usage rule:
 - Only use Context Matches if highly relevant.
@@ -75,29 +105,38 @@ Context usage rule:
 - Before returning, verify every protected syntax item from the source appears exactly in the translation.
 - Never replace the Sims § symbol with ?, S, $, or another symbol.`.trim();
 
-  const chatResult = await invokeConfiguredChatTextWithSlotResult(
-    {
-      prompt: draftProfile === 'translategemma'
-        ? buildTranslateGemmaPrompt(translation.englishText, guardedPrompt)
-        : guardedPrompt,
-      modelName: draftModelName,
-      timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
-      useFallbackBaseUrls: true,
-    },
-    {
-      label: `Fallback generation for translation ${translation.id}`,
-      queueTimeoutMs: runtime.ollamaChatQueueTimeoutMs ?? getAiJobOllamaChatQueueTimeoutMs(),
-      onQueueWaitStart: runtime.onLlmQueueWaitStart,
-      onAcquired: runtime.onLlmStart,
-    }
-  );
+    const chatResult = await invokeConfiguredChatTextWithSlotResult(
+      {
+        prompt: draftProfile === 'translategemma'
+          ? buildTranslateGemmaPrompt(source.englishText, guardedPrompt)
+          : guardedPrompt,
+        modelName: draftModelName,
+        timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
+        useFallbackBaseUrls: true,
+      },
+      {
+        label: `Fallback generation for translation ${translation.id}`,
+        queueTimeoutMs: runtime.ollamaChatQueueTimeoutMs ?? getAiJobOllamaChatQueueTimeoutMs(),
+        onQueueWaitStart: runtime.onLlmQueueWaitStart,
+        onAcquired: runtime.onLlmStart,
+      }
+    );
 
-  if (!chatResult.text) {
-    throw new Error(`Fallback generation returned an empty response for translation ${translation.id}.`);
+    if (!chatResult.text) {
+      throw new Error(`Fallback generation returned an empty response for translation ${translation.id}.`);
+    }
+
+    return { chatResult, text: source.masked ? unmaskProtectedSyntax(source.masked, chatResult.text) : chatResult.text };
+  };
+
+  let { chatResult, text } = await generate(isProtectedSyntaxMaskEnabled());
+  if (text === null) {
+    console.warn(`[GenerationService] restore_fallback: translation ${translation.id} lost a marker, generating it unmasked.`);
+    ({ chatResult, text } = await generate(false));
   }
 
   return {
-    text: enforceGeneratedProtectedSyntax(translation.englishText, chatResult.text, translation.id),
+    text: enforceGeneratedProtectedSyntax(translation.englishText, text ?? chatResult.text, translation.id),
     provider: chatResult.provider,
     modelName: chatResult.modelName || getConfiguredChatRuntimeModelName(draftModelName),
     draftProfile,

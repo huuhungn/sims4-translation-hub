@@ -218,7 +218,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | merged | #343 |
 | W9-09 | MCP password only from the passed env | security-fix | merged | #335 |
 | D6 | Deploy gate 6 (Phase 9) | ops | deployed 8f79aa82a4b329a3d39a77653f71d42a683d41a6 | - |
-| W10-01 | Final verification | ops | todo | - |
+| W10-01 | Final verification | ops | blocked: only the in-game smoke (step 5) is open, it waits for the owner; steps 1-4 and 6 are done, see [`FINAL-REPORT.md`](FINAL-REPORT.md) | #PRNUM |
 | W11-01 | Approved "reused target" consistency check | feature | todo | - |
 | W11-02 | Candidate score goes stale when the English source changes | behavior-change | todo | - |
 | W11-03 | Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML | feature | todo | - |
@@ -3842,6 +3842,17 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
 - Acceptance: all of the program Done definition below holds.
 - Rollback: not applicable (live is only dumped and queried read-only); any failure reopens the responsible wave as a
   fix wave.
+- **Roadmap correction** (at execution, 2026-12-31; scope and data safety unchanged):
+  - "A and B must be byte-identical" cannot hold as written: #239, a recorded change from outside the program, rewrites
+    pronoun tokens at export time. The check is now: B equals A after only `writePronounsAsBranches` is applied to A.
+    It does, byte for byte, for all 114 tables, the bundle and the override.
+  - `RAG-QUALITY` ran on the restored `FinalVerify` dump of run C, not on a restore of its own in step 1. That dump is
+    the newest full-series one, so it is the same check with one 9.7 GB restore less.
+  - B, `MCP-CHECK` and `NET-CHECK` used template copies of the pinned restore (ruling 8055842014 in #98), A its own
+    `restore -NoMigrate`. The images were built with `docker build` under their own tags, then tagged `:scratch`.
+  - Step 3 names `translation_versions` and `audit_log` as the places to trace a difference. One string of C is missing
+    because its source row was set to `missing` by hand (#284), which neither table records; the report names it.
+  - Step 5 is not run: home PC work starts only with the owner's word. This row changes to `merged` when it is done.
 
 ## Phase 11: improvements harvested from related projects
 

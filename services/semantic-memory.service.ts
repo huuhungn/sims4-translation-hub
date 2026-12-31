@@ -299,7 +299,6 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
       .set(currentSourceReviewSnapshotSql())
       .where(eq(translations.id, translationId))
       .returning({ sourceText: translations.sourceTextAtLastReview });
-    // `englishText` is the text at import time. The approved Vietnamese belongs to the current source text.
     const trimmedEnglish = snapshot?.sourceText?.trim() || translation.englishText.trim();
 
     const sourceHash = buildSourceHash({

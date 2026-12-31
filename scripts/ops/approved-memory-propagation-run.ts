@@ -147,6 +147,7 @@ async function listExactApprovedMemoryRows(args: RunArgs): Promise<ExactApproved
         updated_at as approved_peer_updated_at
       from translations
       where status = 'approved'
+        and source_text_at_last_review = english_text
       order by english_text, vietnamese_text, updated_at desc, id desc
     )
     select
@@ -178,8 +179,11 @@ async function listSourceApprovedMemoryRows(args: RunArgs): Promise<SourceApprov
       from translations
       where status = 'approved'
         and coalesce(vietnamese_text, '') <> ''
+        and english_text in (select english_text from translations where status <> 'approved')
       group by english_text
       having count(distinct vietnamese_text) = 1
+        -- A source change moves english_text on; its translation is no evidence until somebody reviews it.
+        and bool_and(source_text_at_last_review = english_text)
     ),
     approved_source as (
       select distinct on (approved_variants.english_text)

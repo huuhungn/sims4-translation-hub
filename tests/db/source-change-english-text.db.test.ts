@@ -1,5 +1,9 @@
 // A changed source updates `english_text`, so drafts and scores are made for the current text (#370).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
@@ -7,7 +11,7 @@ import { ingestSourceDictionaryPayload } from '@/services/dictionary.service';
 import { importProjectSourceStrings } from '@/services/project-source.service';
 import { listTranslationsForBatchTranslation } from '@/services/translation.service';
 import { registerTestDatabaseHooks } from './harness';
-import { seedProject, seedProjectFile } from './seed';
+import { seedProject, seedProjectFile, seedTranslations } from './seed';
 import { englishText, seedIngestRows } from './seed-dictionary-ingest';
 
 registerTestDatabaseHooks();
@@ -48,4 +52,27 @@ test('mod file source: the draft reads the new text', async () => {
   const [row] = await readRows();
   const [draft] = await listTranslationsForBatchTranslation([row.id]);
   assert.equal(draft.englishText, 'Energy');
+});
+
+test('approved memory propagation takes no translation from a row whose source changed after its review', async () => {
+  const text = (englishText: string, reviewed = englishText) => ({ englishText, sourceTextAtLastReview: reviewed });
+  const [, , sameText, , newText] = await seedTranslations([
+    { ...text('Fun', 'Energy'), vietnameseText: 'Năng Lượng', status: 'approved' },
+    { ...text('Fun'), vietnameseText: 'Năng Lượng', status: 'pending' },
+    { ...text('Hunger'), vietnameseText: 'Độ Đói', status: 'pending' },
+    { ...text('Hunger'), vietnameseText: 'Độ Đói', status: 'approved' },
+    { ...text('Hunger'), vietnameseText: '', status: 'pending' },
+  ]);
+
+  const report = path.join(mkdtempSync(path.join(tmpdir(), 'propagation-')), 'report');
+  const run = spawnSync(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/ops/approved-memory-propagation-run.ts', '--dry-run', '--skip-queue-check',
+      '--report', `${report}.md`, '--json-report', `${report}.json`],
+    { encoding: 'utf8' }
+  );
+  assert.equal(run.status, 0, run.stderr);
+  const { exactRows, sourceMemoryRows } = JSON.parse(readFileSync(`${report}.json`, 'utf8'));
+  const ids = (rows: Array<{ id: number }>) => rows.map((row) => row.id);
+  assert.deepEqual([ids(exactRows), ids(sourceMemoryRows)], [[sameText.id], [newText.id]]);
 });

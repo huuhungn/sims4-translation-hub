@@ -1488,7 +1488,11 @@ async function loadSeedRows(
     sourceScopeKind: translations.sourceScopeKind,
     sourceScopeKey: translations.sourceScopeKey,
   };
-  const baseWhere = eq(translations.status, 'approved');
+  // Unequal texts: the source changed after the last review, so the Vietnamese may belong to the old text.
+  const baseWhere = and(
+    eq(translations.status, 'approved'),
+    eq(translations.sourceTextAtLastReview, translations.englishText)
+  );
   let rows: EvaluationSeedRow[] = [];
 
   if (caseType === 'glossary_heavy') {

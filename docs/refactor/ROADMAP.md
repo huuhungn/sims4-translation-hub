@@ -3656,9 +3656,13 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
 - Steps: first confirm, read-only and without printing values, that every MCP client config on this PC that starts
   `sims4-hub` passes the password through env (key present); if one does not, stop and post a notice instead.
 - Files: `mcp/sims4-hub-mcp-server/src/index.ts`, `mcp/sims4-hub-mcp-server/src/http-client.ts` (delete
-  `readRepoEnvValue` and its call), its tests.
+  `readRepoEnvValue` and its call), its tests, `docs/mcp.md`.
 - Verify: `STD`; `MCP-CHECK`.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-31): the first step is met. The one client config that starts `sims4-hub` starts node with
+  `--env-file=<main checkout>/.env`, so `ADMIN_PASSWORD` is in the process env (ruling of 2026-12-31 in #98, point 3).
+  `docs/mcp.md` joins `Files` because it described the fallback and has to describe this form. `src/index.ts` needs no
+  edit: it never named the fallback.
 
 ### D6 Deploy gate 6
 - Type: ops (live deploy); Deps: every W9-* row merged or skipped; OWNER-NOTIFY: yes

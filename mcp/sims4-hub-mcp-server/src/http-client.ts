@@ -1,7 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 type QueryPrimitive = string | number | boolean | null | undefined;
 export type QueryValue = QueryPrimitive | QueryPrimitive[];
 
@@ -49,8 +45,7 @@ export class Sims4HubClient {
     this.adminPassword =
       options.adminPassword ??
       process.env.SIMS4_MCP_ADMIN_PASSWORD ??
-      process.env.ADMIN_PASSWORD ??
-      readRepoEnvValue('ADMIN_PASSWORD');
+      process.env.ADMIN_PASSWORD;
     this.timeoutMs = options.timeoutMs ?? parsePositiveInt(process.env.SIMS4_MCP_TIMEOUT_MS, 30000);
   }
 
@@ -187,38 +182,4 @@ function serializeUnknown(error: unknown): unknown {
   }
 
   return error;
-}
-
-function readRepoEnvValue(name: string): string | undefined {
-  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    path.resolve(process.cwd(), '.env'),
-    path.resolve(moduleDir, '../../..', '.env'),
-  ];
-
-  for (const filePath of candidates) {
-    try {
-      const text = readFileSync(filePath, 'utf8');
-      const line = text
-        .split(/\r?\n/)
-        .find((entry) => entry.trim().startsWith(`${name}=`));
-      if (!line) continue;
-
-      const value = line
-        .slice(line.indexOf('=') + 1)
-        .trim()
-        .replace(/^['"]|['"]$/g, '');
-      if (value) {
-        // stderr only: stdout carries the MCP protocol.
-        console.error(
-          `[sims4-hub-mcp] ${name} was read from ${filePath}. This fallback is deprecated: pass SIMS4_MCP_ADMIN_PASSWORD in the MCP client env.`
-        );
-      }
-      return value;
-    } catch {
-      // Missing .env files are normal when clients inject env directly.
-    }
-  }
-
-  return undefined;
 }

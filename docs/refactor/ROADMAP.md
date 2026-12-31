@@ -194,30 +194,30 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W8-13 | Harden: server-side actor resolver | security-fix | merged | #292, #293 |
 | W8-14 | Harden: mod-project delete archives and needs a confirmation token | security-fix | merged | #305 |
 | D5 | Deploy gate 5 (Phases 7-8) | ops | deployed 4dc4fc48fed2795e0bb529f265540e367b73b50c | - |
-| W9-01 | Workspace page: pure modules | pure-move | todo | - |
-| W9-01b | Workspace page: hidden duplicate pane removal | refactor | todo | - |
-| W9-02 | Workspace page: typed API client | refactor | todo | - |
-| W9-03a | Workspace page: list pane | pure-move | todo | - |
-| W9-03b | Workspace page: editor pane | pure-move | todo | - |
-| W9-03c | Workspace page: suggestion list, memory matches, export menu | pure-move | todo | - |
-| W9-04a | Workspace page hooks (verbatim): draft editor, edit history, confirm dialog | pure-move | todo | - |
-| W9-04b | Workspace page hooks (verbatim): vanilla sync, bulk actions, suggestion actions | pure-move | todo | - |
-| W9-04c | Confirm dialog: switch to a handler map | refactor | todo | - |
-| W9-04d | Workspace page hooks (verbatim): queue follow-up, audit of approved rows | pure-move | todo | - |
-| W9-04e | Workspace page hooks (verbatim): page jump, row navigation, focus request, opening an audit row | pure-move | todo | - |
-| W9-04f | Workspace page hooks (verbatim): actions on the open row | pure-move | todo | - |
-| W9-04g | Workspace page hooks (verbatim): keyboard shortcuts, find and replace, glossary and review-audit memos | pure-move | todo | - |
-| W9-04h | Workspace page markup into components | pure-move | todo | - |
-| W9-04i | Workspace page: the remaining blocks, only if the page is still at 1,500 lines or more | pure-move | todo | - |
-| W9-05 | Prompts page split | pure-move | todo | - |
-| W9-06 | AI tasks page split | pure-move | todo | - |
-| W9-07a | Thin API routes: `ai`, `workspace` | refactor | todo | - |
-| W9-07b | Thin API routes: `dictionary`, `ingest`, `packs` | refactor | todo | - |
-| W9-07c | Thin API routes: `knowledge`, `prompts`, remainder | refactor | todo | - |
-| W9-07d | Clear the last boundary allowlist entries | refactor | todo | - |
-| W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | todo | - |
-| W9-09 | MCP password only from the passed env | security-fix | todo | - |
-| D6 | Deploy gate 6 (Phase 9) | ops | todo | - |
+| W9-01 | Workspace page: pure modules | pure-move | merged | #314 |
+| W9-01b | Workspace page: hidden duplicate pane removal | refactor | merged | #321 |
+| W9-02 | Workspace page: typed API client | refactor | merged | #325, #326, #327 |
+| W9-03a | Workspace page: list pane | pure-move | merged | #328 |
+| W9-03b | Workspace page: editor pane | pure-move | merged | #329 |
+| W9-03c | Workspace page: suggestion list, memory matches, export menu | pure-move | merged | #330 |
+| W9-04a | Workspace page hooks (verbatim): draft editor, edit history, confirm dialog | pure-move | merged | #331 |
+| W9-04b | Workspace page hooks (verbatim): vanilla sync, bulk actions, suggestion actions | pure-move | merged | #332 |
+| W9-04c | Confirm dialog: switch to a handler map | refactor | merged | #333 |
+| W9-04d | Workspace page hooks (verbatim): queue follow-up, audit of approved rows | pure-move | merged | #337 |
+| W9-04e | Workspace page hooks (verbatim): page jump, row navigation, focus request, opening an audit row | pure-move | merged | #338 |
+| W9-04f | Workspace page hooks (verbatim): actions on the open row | pure-move | merged | #339 |
+| W9-04g | Workspace page hooks (verbatim): keyboard shortcuts, find and replace, glossary and review-audit memos | pure-move | merged | #340 |
+| W9-04h | Workspace page markup into components | pure-move | merged | #341 |
+| W9-04i | Workspace page: the remaining blocks, only if the page is still at 1,500 lines or more | pure-move | merged | #342 |
+| W9-05 | Prompts page split | pure-move | merged | #312, #315, #316 |
+| W9-06 | AI tasks page split | pure-move | merged | #311, #313 |
+| W9-07a | Thin API routes: `ai`, `workspace` | refactor | merged | #317, #318 |
+| W9-07b | Thin API routes: `dictionary`, `ingest`, `packs` | refactor | merged | #319, #323, #324 |
+| W9-07c | Thin API routes: `knowledge`, `prompts`, remainder | refactor | merged | #320, #322 |
+| W9-07d | Clear the last boundary allowlist entries | refactor | merged | #336, #334 |
+| W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | merged | #343 |
+| W9-09 | MCP password only from the passed env | security-fix | merged | #335 |
+| D6 | Deploy gate 6 (Phase 9) | ops | deployed 8f79aa82a4b329a3d39a77653f71d42a683d41a6 | - |
 | W10-01 | Final verification | ops | todo | - |
 | W11-01 | Approved "reused target" consistency check | feature | todo | - |
 | W11-02 | Candidate score goes stale when the English source changes | behavior-change | todo | - |

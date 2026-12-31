@@ -1352,6 +1352,12 @@ async function upsertDictionaryRecords(
       }
     }
 
+    // The workspace reads do not look for new packs, and only English source rows can bring one. Not tied to the rows
+    // that changed, so that repeating an interrupted upload still adds the missing pack file.
+    if (targetRecords.length > 0 || sourceRecords.some((record) => normalizeLocaleName(record.lang) === DEFAULT_LOCALE_NAME)) {
+      await ensureDefaultWorkspaceAssignment();
+    }
+
     staleMarkedCount = await markTranslationsStaleForChangedSources(changedRecords);
 
     if (sourceRecords.length > 0 && shouldMarkMissingSources(options)) {
@@ -1361,7 +1367,6 @@ async function upsertDictionaryRecords(
     }
 
     if (targetRecords.length > 0) {
-      await ensureDefaultWorkspaceAssignment();
       const [vanillaProject] = await db
         .select({ id: projects.id })
         .from(projects)

@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { resolveTranslationContextTags } from './dlc-context.service';
-import { ensureDefaultWorkspaceAssignment } from './project.service';
+import { getDefaultWorkspaceAssignment } from './project.service';
 import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
 import type { SourceScopeKind } from '@/types';
 import type { TranslationForEvaluation } from '@/contracts/translation-input';
@@ -146,7 +146,7 @@ export async function resolveDefaultWorkspaceAssignment(): Promise<{
   fileTitle: string | null;
 }> {
   try {
-    return await ensureDefaultWorkspaceAssignment();
+    return await getDefaultWorkspaceAssignment();
   } catch (error) {
     if (error instanceof DatabaseError) throw error;
     throw new DatabaseError('Failed to resolve default workspace assignment', error);

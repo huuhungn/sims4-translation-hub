@@ -30,7 +30,7 @@ $env:SIMS4_HUB_BASE_URL = "http://127.0.0.1:3000"
 $env:SIMS4_MCP_EDITOR_ID = "sims4-hub-mcp"
 $env:SIMS4_MCP_ENABLE_WRITES = "1"
 $env:SIMS4_MCP_TIMEOUT_MS = "30000"
-npm run start
+node --env-file=$RepoRoot\.env dist\index.js
 ```
 
 Environment:
@@ -40,7 +40,26 @@ Environment:
 - `SIMS4_MCP_ENABLE_WRITES`: defaults to `1` in this project's Codex configs so admin workflow tools can queue/evaluate/approve/cancel through the app API. Set it to `0` for read-only review sessions.
 - `SIMS4_MCP_ENABLE_BULK_DESTRUCTIVE`: gates bulk unapprove, deletes and resets (`sims4_workspace_bulk_unapprove_strings`, `sims4_workspace_delete_suggestion`, `sims4_glossary_delete`, `sims4_dictionary_reference_reset`, `sims4_dictionary_reindex_failures_clear`, `sims4_rag_trace_prune`). Unset, it follows `SIMS4_MCP_ENABLE_WRITES`. Set it to `0` to keep the other write tools and refuse these; `1` has no effect while writes are off.
 - `SIMS4_MCP_TIMEOUT_MS`: HTTP timeout for app API calls. Defaults to `30000`.
-- `SIMS4_MCP_ADMIN_PASSWORD`: optional. If present, the MCP client sends Basic Auth as `admin:<password>` for protected admin API routes. If omitted, the server uses `ADMIN_PASSWORD` from the process env, then falls back to the repo `.env`. The `.env` fallback is deprecated and logs a warning to stderr: pass the password in the MCP client env.
+- `SIMS4_MCP_ADMIN_PASSWORD`: optional. If present, the MCP client sends Basic Auth as `admin:<password>` for protected admin API routes. If omitted, the server uses `ADMIN_PASSWORD` from the process env. The server does not read any `.env` file itself: without either name it sends no Basic Auth, and `sims4_mcp_runtime_info` shows `hasAdminAuth: false`.
+
+Let the MCP client pass the password by starting node with `--env-file`, so the secret stays in the `.env` of the checkout and is not copied into the client config (`.mcp.json` example, absolute paths):
+
+```json
+{
+  "mcpServers": {
+    "sims4-hub": {
+      "command": "node",
+      "args": [
+        "--env-file=C:\\path\\to\\sims4-translation-hub\\.env",
+        "C:\\path\\to\\sims4-translation-hub\\mcp\\sims4-hub-mcp-server\\dist\\index.js"
+      ],
+      "env": { "SIMS4_HUB_BASE_URL": "http://127.0.0.1:3000" }
+    }
+  }
+}
+```
+
+`node` stops with an error if the file does not exist. It loads every name in the file into the server process, not only the password; to limit that, point `--env-file` at a git-ignored file that holds only `ADMIN_PASSWORD`. Names in the client's `env` win over the file. Quote a password that contains `#`, or the rest of the line is read as a comment. Restart the MCP client after a change.
 
 Read-only tools:
 
@@ -143,7 +162,7 @@ Get-Content $RepoRoot\.mcp.json -Raw | ConvertFrom-Json | Out-Null
 Run MCP Inspector from the repo root:
 
 ```powershell
-npx @modelcontextprotocol/inspector node $RepoRoot\mcp\sims4-hub-mcp-server\dist\index.js
+npx @modelcontextprotocol/inspector -- node --env-file=$RepoRoot\.env $RepoRoot\mcp\sims4-hub-mcp-server\dist\index.js
 ```
 
 Minimum tool checks:

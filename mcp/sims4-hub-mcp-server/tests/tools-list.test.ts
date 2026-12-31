@@ -18,7 +18,6 @@ async function listTools(enableWrites: boolean) {
     PATH: process.env.PATH ?? '',
     // Dead hub URL: tools/list must not need the hub, and nothing here may reach a live one.
     SIMS4_HUB_BASE_URL: 'http://127.0.0.1:1',
-    // Set from env so the client never walks up to the repo .env for ADMIN_PASSWORD.
     SIMS4_MCP_ADMIN_PASSWORD: 'tools-list-test',
   };
   if (process.env.SYSTEMROOT) env.SYSTEMROOT = process.env.SYSTEMROOT;

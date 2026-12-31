@@ -522,7 +522,7 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
       });
 
       if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
-        const sourceLangs = await getPresentSourceLangs();
+        const sourceLangs = await getPresentSourceLangs(tx);
         const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, sourceLangs, packs: options.packs });
         const visibleWhere = buildVanillaSourceWhereClause({
           resolvedScope,

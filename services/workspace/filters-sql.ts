@@ -368,9 +368,9 @@ export function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
  * equality and a page reads the (lang, pack, instance_id) index in order; with the whole alias list Postgres reads and
  * sorts every English row for each page.
  */
-export async function getPresentSourceLangs(): Promise<string[]> {
+export async function getPresentSourceLangs(executor: Pick<typeof db, 'execute'> = db): Promise<string[]> {
   const candidates = sql.join(getLocaleQueryValues(DEFAULT_LOCALE_NAME).map((lang) => sql`(${lang}::text)`), sql`, `);
-  const rows = await db.execute<{ lang: string }>(sql`
+  const rows = await executor.execute<{ lang: string }>(sql`
     select candidate.lang from (values ${candidates}) as candidate(lang)
     where exists (select 1 from ${lot51StringSources} where ${lot51StringSources.lang} = candidate.lang)
   `);

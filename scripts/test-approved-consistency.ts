@@ -162,8 +162,8 @@ assert.deepEqual(door, {
   englishText: 'Cánh cửa đang mở',
   totalCount: 3,
   variants: [
-    { vietnameseText: 'The door is open.', count: 2, translationIds: [1, 2], packs: ['BASE_GAME'] },
-    { vietnameseText: 'The gate is open.', count: 1, translationIds: [3], packs: ['EP01'] },
+    { vietnameseText: 'The door is open.', normalizedText: 'the door is open.', count: 2, translationIds: [1, 2], packs: ['BASE_GAME'] },
+    { vietnameseText: 'The gate is open.', normalizedText: 'the gate is open.', count: 1, translationIds: [3], packs: ['EP01'] },
   ],
 });
 // Case and spacing variants of one source are one source: alone they form no group, beside another they merge.
@@ -187,10 +187,11 @@ const manyReused = Array.from({ length: APPROVED_CONSISTENCY_MAX_GROUPS + 1 }, (
 assert.equal(buildApprovedReusedGroups(manyReused).length, APPROVED_CONSISTENCY_MAX_GROUPS);
 assert.equal(buildApprovedReusedGroups(manyReused, Infinity).length, APPROVED_CONSISTENCY_MAX_GROUPS + 1);
 assert.equal(buildApprovedReusedGroups(manyReused)[0].variants[0].translationIds.length, APPROVED_CONSISTENCY_MAX_IDS);
-// A dismissed group stays away while its sources are the same and comes back with a new one.
+// A dismissed group stays away while its sources are the same, in any spelling, and comes back with a new one.
 const dismissedDoor = [approvedConsistencyDismissalId(door)];
 const doorAgain = buildApprovedReusedGroups([...doorRows, reusedRow('Cánh cửa đang mở', 'The door is open.', [8], ['GP02'])]);
 assert.equal(partitionDismissedGroups(doorAgain, dismissedDoor).dismissed.length, 1);
+assert.equal(partitionDismissedGroups([mergedDoor], dismissedDoor).dismissed.length, 1);
 const doorChanged = buildApprovedReusedGroups([...doorRows, reusedRow('Cánh cửa đang mở', 'The window is open.', [9])]);
 assert.equal(partitionDismissedGroups(doorChanged, dismissedDoor).visible.length, 1);
 

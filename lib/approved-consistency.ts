@@ -21,6 +21,8 @@ export type ApprovedConsistencyVariantRow = {
 
 export type ApprovedConsistencyVariant = {
   vietnameseText: string;
+  /** Reused check only: the text without case and spacing differences, which identifies the variant in a dismissal. */
+  normalizedText?: string;
   count: number;
   translationIds: number[];
   packs: string[];
@@ -78,6 +80,8 @@ export function buildApprovedConsistencyGroups(
     .slice(0, maxGroups);
 }
 
+const normalizeSource = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+
 /**
  * The reverse check: one approved Vietnamese text used for 2+ different English sources. It reuses the group shape with
  * the two languages swapped: `key` and `englishText` hold the Vietnamese text, `variants[].vietnameseText` the English
@@ -91,19 +95,22 @@ export function buildApprovedReusedGroups(
   const spellings = new Map<string, string>();
   const merged = rows
     .filter((row) => stripProtectedSyntax(row.key).split(/\s+/).filter(Boolean).length >= APPROVED_REUSED_MIN_WORDS)
-    // Sorted, so the spelling that stands for a source (and with it the dismissal id) does not depend on row order.
+    // Sorted, so the spelling that stands for a source does not depend on row order.
     .sort((a, b) => Number(a.vietnameseText > b.vietnameseText) - Number(a.vietnameseText < b.vietnameseText))
     .map((row) => {
-      const source = JSON.stringify([row.key, row.vietnameseText.replace(/\s+/g, ' ').trim().toLowerCase()]);
+      const source = JSON.stringify([row.key, normalizeSource(row.vietnameseText)]);
       if (!spellings.has(source)) spellings.set(source, row.vietnameseText);
       return { ...row, vietnameseText: spellings.get(source)! };
     });
-  return buildApprovedConsistencyGroups(merged, maxGroups);
+  return buildApprovedConsistencyGroups(merged, maxGroups).map((group) => ({
+    ...group,
+    variants: group.variants.map((variant) => ({ ...variant, normalizedText: normalizeSource(variant.vietnameseText) })),
+  }));
 }
 
 /** Identity of a group's current set of distinct Vietnamese variants; order and counts do not matter. */
 export function approvedConsistencyFingerprint(group: ApprovedConsistencyGroup): string {
-  return JSON.stringify(group.variants.map((variant) => variant.vietnameseText).sort());
+  return JSON.stringify(group.variants.map((variant) => variant.normalizedText ?? variant.vietnameseText).sort());
 }
 
 export const APPROVED_CONSISTENCY_MAX_DISMISSALS = 5000;

@@ -7,7 +7,8 @@ A monolithic Next.js application that orchestrates AI translation, evaluation, a
 - **Vector Data Ingestion:** Generates and stores semantic embeddings using `qwen3-embedding:8b`.
 - **AI Evaluation & Fallback:** Evaluates Vietnamese translation candidates and generates RAG-aware drafts with `gemma4:e4b` by default. `translategemma:12b` can be used as an opt-in draft model for A/B review.
 - **Background Jobs:** Utilizes BullMQ for concurrent background processing.
-- **HITL Dashboard:** A Next.js App Router-based UI for reviewing AI translations and fine-tuning prompts.
+- **HITL Dashboard:** A Next.js App Router-based UI for reviewing AI translations and fine-tuning prompts. `Ctrl+K` opens quick search for pages, strings and glossary terms.
+- **API, MCP and command line:** The same HTTP API serves the web UI, a local MCP server and a read-only terminal command; see [docs/mcp.md](docs/mcp.md).
 
 
 ## Local Setup
@@ -15,7 +16,7 @@ A monolithic Next.js application that orchestrates AI translation, evaluation, a
 ### 1. Prerequisites
 
 - Docker and Docker Compose
-- Node.js 20+
+- Node.js 24 (`engines` in `package.json`)
 - Ollama installed locally with the required models:
 
   ```bash
@@ -104,6 +105,10 @@ Cloudflare tunnel is opt-in: `docker compose --profile tunnel up -d tunnel`.
 - **Setup DB:** `npm run db:setup`
 - **View Web Logs:** `docker logs -f sims4-web`
 - **View Worker Logs:** `docker logs -f sims4-worker`
+- **Check Health:** `curl http://127.0.0.1:3000/api/health` (no login; 503 when the database or Redis does not answer)
+- **Read the Hub from a Terminal:** `npm run hub -- --help` (build the MCP package once first, see [docs/mcp.md](docs/mcp.md))
+- **Run the Tests:** `npm test` (no database), `npm run test:db` (disposable test database)
+- **Back Up the Database:** `scripts/ops/backup-db.ps1`, see [docs/ops/db-backup-restore.md](docs/ops/db-backup-restore.md)
 
 
 ## Dictionary Ingestion (Manual STBL Flow)

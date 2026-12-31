@@ -109,6 +109,8 @@ test('vanilla workspace search: the id lookup keeps the rows of the full conditi
     { value: 'Sunstone' },
     { value: 'Moonstone Ring', lang: 'French' },
     { target: { ...plain, targetLocale: 'Thai', vietnameseText: 'moonstone' } },
+    // The approved list also searches the translation's own instance id.
+    { target: { ...plain, instanceId: '0xMOONSTONE2' } },
   ];
   const sources = await db.insert(lot51StringSources).values(cases.map((item, index) => ({
     instanceId: item.instanceId ?? `0x0000C00${index}`, instanceIdShort: `0000C00${index}`, pack: 'BASE_GAME',
@@ -124,9 +126,9 @@ test('vanilla workspace search: the id lookup keeps the rows of the full conditi
   const resolvedScope = await resolveWorkspaceAssignment({ fileId: file.id });
   const ids = (rows: Array<{ sourceId: string | null }>) => rows.map((row) => row.sourceId);
   const expectedHits: Record<string, [number, number]> = {
-    moonstone: [7, 6], MoonStone: [7, 6], 'đá moon': [1, 1], stone: [8, 6], 'nguồn': [0, 1], nothing: [0, 0],
+    moonstone: [7, 7], MoonStone: [7, 7], 'đá moon': [1, 1], stone: [8, 7], 'nguồn': [0, 1], nothing: [0, 0],
     // No lookup for these: too short, and hex digits only.
-    mo: [7, 6], c00: [9, 0],
+    mo: [7, 7], c00: [10, 5],
   };
   for (const [search, [all, approved]] of Object.entries(expectedHits)) {
     const full = await db.select({ sourceId: lot51StringSources.id }).from(lot51StringSources)

@@ -3,15 +3,19 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
 // File layouts adapted from "The Sims 4 Translator" by voky1
 // (https://github.com/voky1/sims4-translator, MIT License): the .dct dictionary
-// container (storages/dictionaries.py, packer/__init__.py) and the STBLXMLResources
-// export (windows/export_dialog.py).
+// container (storages/dictionaries.py, packer/__init__.py), the STBLXMLResources
+// export (windows/export_dialog.py), and the readers of the Sims 4 Studio JSON and
+// StblData/TextStringDefinitions XML files (storages/packages.py: read_json, read_xml).
 
-export type CommunityTmEntry = {
-  /** Hex string id when the file carries one. */
-  key?: string;
-  source: string;
-  target: string;
-};
+export type CommunityTmEntry =
+  | {
+      /** Hex string id when the file carries one. */
+      key?: string;
+      source: string;
+      target: string;
+    }
+  /** From a file without English text: the importer looks the source up by key. */
+  | { key: string; source?: undefined; target: string };
 
 export type CommunityTmParseResult = {
   entries: CommunityTmEntry[];
@@ -71,10 +75,14 @@ function toHexKey(value: unknown): string | undefined {
   return undefined;
 }
 
-function collect(rows: Array<{ key: unknown; source: unknown; target: unknown }>): CommunityTmParseResult {
-  if (rows.length > COMMUNITY_TM_MAX_ENTRIES) {
-    throw new CommunityTmParseError(`The file has ${rows.length} entries; the maximum is ${COMMUNITY_TM_MAX_ENTRIES}.`);
+function assertEntryCount(count: number): void {
+  if (count > COMMUNITY_TM_MAX_ENTRIES) {
+    throw new CommunityTmParseError(`The file has ${count} entries; the maximum is ${COMMUNITY_TM_MAX_ENTRIES}.`);
   }
+}
+
+function collect(rows: Array<{ key: unknown; source: unknown; target: unknown }>): CommunityTmParseResult {
+  assertEntryCount(rows.length);
   const entries: CommunityTmEntry[] = [];
   let skipped = 0;
   for (const row of rows) {
@@ -85,6 +93,22 @@ function collect(rows: Array<{ key: unknown; source: unknown; target: unknown }>
       continue;
     }
     entries.push({ key: toHexKey(row.key), source, target });
+  }
+  return { entries, skipped };
+}
+
+function collectKeyOnly(rows: Array<{ key: unknown; target: unknown }>): CommunityTmParseResult {
+  assertEntryCount(rows.length);
+  const entries: CommunityTmEntry[] = [];
+  let skipped = 0;
+  for (const row of rows) {
+    const key = toHexKey(row.key);
+    const target = cleanText(row.target);
+    if (!key || !target) {
+      skipped++;
+      continue;
+    }
+    entries.push({ key, target });
   }
   return { entries, skipped };
 }
@@ -110,30 +134,64 @@ function parseDct(data: Uint8Array): CommunityTmParseResult {
   );
 }
 
-function parseXml(data: Uint8Array): CommunityTmParseResult {
+function decodeText(data: Uint8Array, format: string): string {
   if (data.length > COMMUNITY_TM_MAX_DECOMPRESSED_BYTES) {
-    throw new CommunityTmParseError(`The XML file exceeds ${COMMUNITY_TM_MAX_DECOMPRESSED_BYTES / 1024 / 1024} MB.`);
+    throw new CommunityTmParseError(`The ${format} file exceeds ${COMMUNITY_TM_MAX_DECOMPRESSED_BYTES / 1024 / 1024} MB.`);
   }
+  return Buffer.from(data).toString('utf8').replace(/^\uFEFF/, '');
+}
+
+/** Sims 4 Studio JSON: { "Locale": ..., "Entries": [{ "Key": "0x0000000A", "Value": "..." }] }. */
+function parseStudioJson(data: Uint8Array): CommunityTmParseResult {
+  const text = decodeText(data, 'JSON');
+  let content: { Entries?: unknown };
+  try {
+    content = JSON.parse(text);
+  } catch {
+    throw new CommunityTmParseError('The JSON file could not be parsed.');
+  }
+  if (!Array.isArray(content.Entries)) {
+    throw new CommunityTmParseError('Not a Sims 4 Studio JSON export (expected a list in "Entries").');
+  }
+  return collectKeyOnly(content.Entries.map((entry) => ({ key: entry?.Key, target: entry?.Value })));
+}
+
+/** An element without children is parsed as a string. */
+type TextStringDefinitions = Array<{ TextStringDefinition?: Array<Record<string, unknown>> } | string>;
+
+function parseXml(data: Uint8Array): CommunityTmParseResult {
+  const text = decodeText(data, 'XML');
   const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: '@_',
     parseTagValue: false,
     parseAttributeValue: false,
     trimValues: false,
-    isArray: (name) => name === 'Table' || name === 'String',
+    isArray: (name) => ['Table', 'String', 'TextStringDefinitions', 'TextStringDefinition'].includes(name),
+    // TextStringDefinition keeps its text in an attribute, where XML writers store a line break as &#10;.
+    htmlEntities: text.includes('<TextStringDefinitions'),
   });
 
-  const text = Buffer.from(data).toString('utf8').replace(/^﻿/, '');
   if (XMLValidator.validate(text) !== true) throw new CommunityTmParseError('The XML file could not be parsed.');
 
-  let tree: { STBLXMLResources?: { Content?: { Table?: Array<{ String?: Array<Record<string, unknown>> }> } } };
+  let tree: {
+    STBLXMLResources?: { Content?: { Table?: Array<{ String?: Array<Record<string, unknown>> }> } };
+    StblData?: { TextStringDefinitions?: TextStringDefinitions };
+    TextStringDefinitions?: TextStringDefinitions;
+  };
   try {
     tree = parser.parse(text);
   } catch {
     throw new CommunityTmParseError('The XML file could not be parsed.');
   }
+  const definitions = tree.StblData?.TextStringDefinitions ?? tree.TextStringDefinitions;
+  if (definitions !== undefined) {
+    const nodes = definitions.flatMap((block) => (typeof block === 'string' ? [] : (block.TextStringDefinition ?? [])));
+    return collectKeyOnly(nodes.map((node) => ({ key: node['@_InstanceID'], target: node['@_TextString'] })));
+  }
+
   const tables = tree.STBLXMLResources?.Content?.Table;
-  if (!tables) throw new CommunityTmParseError('Not a Sims 4 Translator XML export (expected STBLXMLResources/Content/Table).');
+  if (!tables) throw new CommunityTmParseError('Not a Sims 4 Translator XML export (expected STBLXMLResources/Content/Table or TextStringDefinitions).');
 
   const rows = tables.flatMap((table) =>
     (table?.String ?? []).map((node) => ({ key: node['@_id'], source: node.Source, target: node.Dest }))
@@ -141,9 +199,13 @@ function parseXml(data: Uint8Array): CommunityTmParseResult {
   return collect(rows);
 }
 
-/** Parses a Sims 4 Translator dictionary (.dct, current or legacy) or XML export; the format is detected from the bytes. */
+/**
+ * Parses a Sims 4 Translator dictionary (.dct, current or legacy) or XML export, a Sims 4 Studio JSON export or a
+ * TextStringDefinitions XML; the format is detected from the bytes.
+ */
 export function parseCommunityTmFile(data: Uint8Array): CommunityTmParseResult {
   if (data.length === 0) throw new CommunityTmParseError('The file is empty.');
   const head = Buffer.from(data.subarray(0, 64)).toString('utf8').replace(/^﻿/, '').trimStart();
+  if (head.startsWith('{')) return parseStudioJson(data);
   return head.startsWith('<') ? parseXml(data) : parseDct(data);
 }

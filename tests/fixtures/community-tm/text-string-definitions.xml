@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<StblData>
+  <TextStringDefinitions>
+    <TextStringDefinition InstanceID="0x1A2B3C4D" TextString="Mua nhà"/>
+    <TextStringDefinition InstanceID="0x00000002" TextString="Dòng một\nDòng &quot;hai&quot;"/>
+    <TextStringDefinition InstanceID="0x00000003" TextString=""/>
+    <TextStringDefinition InstanceID="not a key" TextString="Khóa sai"/>
+  </TextStringDefinitions>
+</StblData>

@@ -156,7 +156,8 @@ function parseStudioJson(data: Uint8Array): CommunityTmParseResult {
   return collectKeyOnly(content.Entries.map((entry) => ({ key: entry?.Key, target: entry?.Value })));
 }
 
-type TextStringDefinitions = { TextStringDefinition?: Array<Record<string, unknown>> } | string;
+/** An element without children is parsed as a string. */
+type TextStringDefinitions = Array<{ TextStringDefinition?: Array<Record<string, unknown>> } | string>;
 
 function parseXml(data: Uint8Array): CommunityTmParseResult {
   const text = decodeText(data, 'XML');
@@ -166,7 +167,7 @@ function parseXml(data: Uint8Array): CommunityTmParseResult {
     parseTagValue: false,
     parseAttributeValue: false,
     trimValues: false,
-    isArray: (name) => name === 'Table' || name === 'String' || name === 'TextStringDefinition',
+    isArray: (name) => ['Table', 'String', 'TextStringDefinitions', 'TextStringDefinition'].includes(name),
     // TextStringDefinition keeps its text in an attribute, where XML writers store a line break as &#10;.
     htmlEntities: text.includes('<TextStringDefinitions'),
   });
@@ -185,8 +186,7 @@ function parseXml(data: Uint8Array): CommunityTmParseResult {
   }
   const definitions = tree.StblData?.TextStringDefinitions ?? tree.TextStringDefinitions;
   if (definitions !== undefined) {
-    // An element without children is parsed as a string.
-    const nodes = typeof definitions === 'string' ? [] : (definitions.TextStringDefinition ?? []);
+    const nodes = definitions.flatMap((block) => (typeof block === 'string' ? [] : (block.TextStringDefinition ?? [])));
     return collectKeyOnly(nodes.map((node) => ({ key: node['@_InstanceID'], target: node['@_TextString'] })));
   }
 

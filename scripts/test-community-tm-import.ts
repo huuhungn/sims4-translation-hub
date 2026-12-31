@@ -132,6 +132,12 @@ assert.deepEqual(parseCommunityTmFile(definitionsXml('<TextStringDefinition Inst
   entries: [{ key: '0000000a', target: 'Một\nHai & Ba' }],
   skipped: 0,
 });
+// Every block of a file with more than one is read
+const block = (id: string) => `<TextStringDefinitions><TextStringDefinition InstanceID="${id}" TextString="T${id}"/></TextStringDefinitions>`;
+assert.deepEqual(parseCommunityTmFile(Buffer.from(`<StblData>${block('0x1')}<TextStringDefinitions/>${block('0x2')}</StblData>`)), {
+  entries: [{ key: '00000001', target: 'T0x1' }, { key: '00000002', target: 'T0x2' }],
+  skipped: 0,
+});
 fails(Buffer.from('<StblData><TextStringDefinitions><TextStringDefinition'), /XML file could not be parsed/);
 fails(definitionsXml('<TextStringDefinition/>'.repeat(500_001)), /maximum is 500000/);
 fails(Buffer.alloc(COMMUNITY_TM_MAX_DECOMPRESSED_BYTES + 1, '<'), /XML file exceeds 50 MB/);

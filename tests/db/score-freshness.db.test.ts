@@ -1,9 +1,12 @@
 // Parity of the score freshness rule: `isCandidateScoreStale` (TS) against `staleScoreSql`/`freshScoreSql` run in the
 // TEST Postgres over the same scores. The SQL text of the three production copies is pinned separately by
 // tests/fixtures/evaluation/freshness-sql.json (tests/workspace-scope-sql.test.ts).
+import { REPLAY_MODEL } from './eval-replay-env';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { eq, sql } from 'drizzle-orm';
+import { NextRequest } from 'next/server';
+import { POST as evaluateSingle } from '@/app/api/workspace/evaluate-single/route';
 import { db } from '@/db';
 import { translations, translationSuggestions } from '@/db/schema';
 import {
@@ -20,6 +23,7 @@ import { getActivePrompts } from '@/services/prompt.service';
 import { listWorkspaceOptions, recordWorkspaceOptionEvaluationScore } from '@/services/translation-suggestions.service';
 import { upsertProjectSourceProjection } from '@/services/translation.service';
 import type { CandidateScore } from '@/types';
+import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
 import { seedProject, seedProjectFile, seedTranslations } from './seed';
 
@@ -119,7 +123,7 @@ test('the source hash is the same in TS and SQL for Vietnamese, emoji, edge spac
 const SCORED_TEXT = 'Đi tới chỗ {0.SimFirstName}';
 
 /** One project-file row with one suggestion, scored through the writer that the worker and evaluate-single share. */
-async function seedScoredRow(score: { sourceHash?: string; clientEnglishText?: string }, englishText = ENGLISH) {
+async function seedScoredRow(score: { sourceHash?: string }, englishText = ENGLISH) {
   const project = await seedProject();
   const file = await seedProjectFile(project.id);
   const [row] = await seedTranslations([{
@@ -152,7 +156,7 @@ async function seedScoredRow(score: { sourceHash?: string; clientEnglishText?: s
     instanceId: row.instanceId, englishText: nextEnglishText, projectId: project.id, fileId: file.id,
     sourceScopeKind: 'mod_file', sourceScopeKey: 'mod.package',
   });
-  return { stale, changeSource };
+  return { row, suggestion, stale, changeSource };
 }
 
 const FRESH = { ts: false, sql: false };
@@ -178,12 +182,52 @@ test('a score whose source changed while the model answered is stale at once', a
   assert.deepEqual(await stale(), STALE);
 });
 
+/** Scores the suggestion through the evaluate-single route; `duringModelCall` runs while the stubbed model answers. */
+async function evaluateSingleRow(
+  { row, suggestion }: Awaited<ReturnType<typeof seedScoredRow>>,
+  englishText: string,
+  duringModelCall?: () => Promise<unknown>
+) {
+  const { fetch } = globalThis;
+  let modelCalls = 0;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+    if (pathname === '/api/tags') return Response.json({ models: [{ name: REPLAY_MODEL }] });
+    if (pathname !== '/api/chat') throw new Error('stub: service is down');
+    modelCalls += 1;
+    await duringModelCall?.();
+    const rubric = Object.fromEntries(['meaningAccuracy', 'vietnameseNaturalness', 'terminologyConsistency', 'simsTone', 'formatIntegrity', 'contextFit'].map((key) => [key, 70]));
+    return Response.json({ message: { content: JSON.stringify({ score: 70, rubric, reasoning: 'Stubbed score' }) } });
+  }) as typeof fetch;
+  try {
+    const response = await evaluateSingle(new NextRequest('http://localhost/api/workspace/evaluate-single', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(await signedInHeaders()) },
+      body: JSON.stringify({
+        projectId: row.projectId, englishText, vietnameseText: SCORED_TEXT, translationId: row.id, suggestionId: suggestion.id,
+      }),
+    }));
+    assert.equal(response.status, 200);
+    assert.ok(modelCalls > 0, 'the stubbed model answered');
+  } finally {
+    globalThis.fetch = fetch;
+  }
+}
+
 test('evaluate-single: a trimmed copy of the stored text gets its hash, any other client text gets none', async () => {
-  const trimmed = await seedScoredRow({ clientEnglishText: ENGLISH }, ` ${ENGLISH} `);
+  const trimmed = await seedScoredRow({}, ` ${ENGLISH} `);
+  await evaluateSingleRow(trimmed, ENGLISH);
   assert.deepEqual(await trimmed.stale(), FRESH);
   await trimmed.changeSource('Go to the new {0.SimFirstName}');
   assert.deepEqual(await trimmed.stale(), STALE);
 
-  const currentSource = await seedScoredRow({ clientEnglishText: 'The current game source' });
+  const currentSource = await seedScoredRow({ sourceHash: hashSourceText('An older source') });
+  await evaluateSingleRow(currentSource, 'The current {0.SimFirstName}');
   assert.deepEqual(await currentSource.stale(), FRESH);
+});
+
+test('evaluate-single: a score whose source changed while the model answered is stale at once', async () => {
+  const scored = await seedScoredRow({});
+  await evaluateSingleRow(scored, ENGLISH, () => scored.changeSource('Go to the new {0.SimFirstName}'));
+  assert.deepEqual(await scored.stale(), STALE);
 });

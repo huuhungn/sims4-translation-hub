@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
-import { hashSourceText } from '@/domain/evaluation/freshness';
 import { isProtectedStatus } from '@/domain/translation-status';
 import type { WorkspaceOptionDto } from '@/contracts/workspace-options';
 import { env } from '@/lib/env';
@@ -67,11 +66,6 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   modelName?: string | null;
   contextPackHash?: string | null;
   sourceHash?: string;
-  /**
-   * Instead of `sourceHash`, when a client sent the evaluated text: the workspace page sends the current source, which
-   * can be newer than the row's `english_text`, and the MCP tool trims it.
-   */
-  clientEnglishText?: string;
   evaluatedAt?: string | null;
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
@@ -176,11 +170,6 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
       const candidateScores = normalizeCandidateScores(translation.candidateScores);
       const scoreTextKey = normalizeScoreTextKey(suggestedText);
       const now = new Date();
-      // A client text that is not the stored one gets no hash: a hash would make the new score stale at once.
-      const sourceHash =
-        input.clientEnglishText?.trim() === translation.englishText.trim()
-          ? hashSourceText(translation.englishText)
-          : input.sourceHash;
       const nextScore: CandidateScore = {
         id: optionRef.scoreId,
         text: suggestedText,
@@ -203,7 +192,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         promptHash: input.promptHash ?? null,
         modelName: input.modelName ?? null,
         contextPackHash: input.contextPackHash ?? null,
-        sourceHash,
+        sourceHash: input.sourceHash,
         evaluatedAt: input.evaluatedAt ?? now.toISOString(),
         ragTrustLevel: input.ragTrustLevel,
         ragEvidenceSummary: input.ragEvidenceSummary,

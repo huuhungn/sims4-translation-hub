@@ -2,8 +2,10 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok } from '@/app/api/_lib/api-response';
 import { resolveRequestActor } from '@/lib/request-actor';
+import { hashSourceText } from '@/domain/evaluation/freshness';
 import { evaluateSingleTranslationText } from '@/services/evaluation.service';
 import { recordWorkspaceOptionEvaluationScore } from '@/services/translation-suggestions.service';
+import { listTranslationsForBatchTranslation } from '@/services/translation.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +23,12 @@ export async function POST(request: NextRequest) {
     const params = paramsSchema.parse(await request.json());
     // Before the evaluation: the sign-in may expire while the model answers.
     const actor = await resolveRequestActor(request);
+    // Also before the evaluation: an import may change the source while the model answers.
+    const [row] = params.translationId ? await listTranslationsForBatchTranslation([params.translationId]) : [];
+    // The workspace page sends the current source, which can be newer than the row's `english_text`, and the MCP tool
+    // trims it. A text that is not the stored one gets no hash: a hash would make the new score stale at once.
+    const sourceHash =
+      row?.englishText.trim() === params.englishText.trim() ? hashSourceText(row.englishText) : undefined;
     const result = await evaluateSingleTranslationText(
       params.projectId,
       params.englishText,
@@ -52,7 +60,7 @@ export async function POST(request: NextRequest) {
             promptHash: result.promptHash,
             modelName: result.modelName,
             contextPackHash: result.contextPackHash,
-            clientEnglishText: params.englishText,
+            sourceHash,
             evaluatedAt: result.evaluatedAt,
             ragTrustLevel: result.ragTrustLevel,
             ragEvidenceSummary: result.ragEvidenceSummary,

@@ -3947,8 +3947,9 @@ files, as the header of `lib/community-tm-import.ts` does.
 - Roadmap correction (W11-02): four points of the steps above did not match the code.
   - Step 3, `evaluateSingleTranslationText`: it has no row, only the text its client sent. The workspace page sends the
     current source, which can be newer than `english_text`, and the MCP tool trims the text, so a hash of it would make
-    the score stale at once. It sets no hash; `recordWorkspaceOptionEvaluationScore` sets the hash of the stored text
-    when the client text equals it apart from edge spaces, and no hash otherwise. The route response keeps its shape.
+    the score stale at once. It sets no hash; the evaluate-single route reads the stored text before the model call
+    and passes its hash when the client text equals it apart from edge spaces, and no hash otherwise. The route response
+    keeps its shape.
   - Step 4, "the single freshness place": `scoreIsFresh` (`services/ops/full-game-automation.ts`) and
     `isCurrentFreshScoredCandidate` (`scripts/ops/full-game-readiness-report.ts`) held their own copy of the rule. Both
     now call `isCandidateScoreStale`.

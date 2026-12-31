@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import {
   COMMUNITY_TM_MAX_DECOMPRESSED_BYTES,
@@ -98,5 +99,41 @@ fails(Buffer.concat([Buffer.from('DCT'), Buffer.from([4]), packerString(' '.repe
 // Entry cap
 const manyRows = Array.from({ length: 500_001 }, () => 0);
 fails(dct(JSON.stringify(manyRows), true), /maximum is 500000/);
+
+// Sims 4 Studio JSON and TextStringDefinitions XML carry no English: their entries are key-only
+const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+const keyOnly = {
+  entries: [
+    { key: '1a2b3c4d', target: 'Mua nhà' },
+    { key: '00000002', target: 'Dòng một\nDòng "hai"' },
+  ],
+  skipped: 2, // an empty text and a bad key
+};
+for (const name of ['sims4-studio.json', 'text-string-definitions.xml']) {
+  const file = readFileSync(`tests/fixtures/community-tm/${name}`);
+  assert.deepEqual(parseCommunityTmFile(file), keyOnly, name);
+  assert.deepEqual(parseCommunityTmFile(Buffer.concat([BOM, file])), keyOnly, `${name} with a BOM`);
+}
+const nothing = { entries: [], skipped: 0 };
+
+assert.deepEqual(parseCommunityTmFile(Buffer.from('{"Entries":[]}')), nothing);
+assert.deepEqual(parseCommunityTmFile(Buffer.from('{"Entries":[null,7,{"Key":"0x1"},{"Key":"0x1","Value":5}]}')), { entries: [], skipped: 4 });
+fails(Buffer.from('{"Entries":[{"Key"'), /JSON file could not be parsed/);
+fails(Buffer.from('{"Locale":"Vietnamese"}'), /Not a Sims 4 Studio JSON/);
+fails(Buffer.from('{"Entries":{"Key":"0x1","Value":"A"}}'), /Not a Sims 4 Studio JSON/);
+fails(Buffer.from(JSON.stringify({ Entries: manyRows })), /maximum is 500000/);
+fails(Buffer.alloc(COMMUNITY_TM_MAX_DECOMPRESSED_BYTES + 1, '{'), /JSON file exceeds 50 MB/);
+
+const definitionsXml = (body: string) => Buffer.from(`<TextStringDefinitions>${body}</TextStringDefinitions>`);
+assert.deepEqual(parseCommunityTmFile(definitionsXml('')), nothing);
+assert.deepEqual(parseCommunityTmFile(Buffer.from('<StblData><TextStringDefinitions/></StblData>')), nothing);
+// One definition, as the document root, with a line break the way XML writers store it in an attribute
+assert.deepEqual(parseCommunityTmFile(definitionsXml('<TextStringDefinition InstanceID="0xA" TextString="M&#7897;t&#xA;Hai &amp; Ba"/>')), {
+  entries: [{ key: '0000000a', target: 'Một\nHai & Ba' }],
+  skipped: 0,
+});
+fails(Buffer.from('<StblData><TextStringDefinitions><TextStringDefinition'), /XML file could not be parsed/);
+fails(definitionsXml('<TextStringDefinition/>'.repeat(500_001)), /maximum is 500000/);
+fails(Buffer.alloc(COMMUNITY_TM_MAX_DECOMPRESSED_BYTES + 1, '<'), /XML file exceeds 50 MB/);
 
 console.log('community tm import tests passed');

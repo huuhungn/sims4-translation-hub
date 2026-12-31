@@ -45,17 +45,17 @@ export function CommunityTmImportCard() {
     <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
       <div className="flex items-center gap-2">
         <UploadCloud className="h-5 w-5 text-muted-foreground" />
-        <h2 className="text-lg font-black text-foreground">Nhập tệp Sims 4 Translator (.dct / .xml)</h2>
+        <h2 className="text-lg font-black text-foreground">Nhập tệp Sims 4 Translator hoặc Sims 4 Studio (.dct / .xml / .json)</h2>
       </div>
       <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-        Bản dịch cộng đồng làm bằng The Sims 4 Translator sẽ thành gợi ý tham khảo trong khung bộ nhớ dịch (TM) của
+        Bản dịch cộng đồng làm bằng The Sims 4 Translator hoặc Sims 4 Studio sẽ thành gợi ý tham khảo trong khung bộ nhớ dịch (TM) của
         Không gian dịch. Chúng chỉ để tham khảo: không bao giờ được duyệt tự động và không ghi đè bản dịch có sẵn.
         Nhập lại cùng một tệp sẽ không thêm gì mới.
       </p>
       <input
         type="file"
-        accept=".dct,.xml"
-        aria-label="Chọn tệp Sims 4 Translator (.dct hoặc .xml)"
+        accept=".dct,.xml,.json"
+        aria-label="Chọn tệp Sims 4 Translator hoặc Sims 4 Studio (.dct, .xml hoặc .json)"
         disabled={busy}
         onChange={handleFileSelected}
         className="mt-4 block text-sm"

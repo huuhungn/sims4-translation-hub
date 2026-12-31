@@ -4001,6 +4001,16 @@ files, as the header of `lib/community-tm-import.ts` does.
   covers matched, unmatched and ambiguous keys. The existing `.dct` and `STBLXMLResources` tests are unchanged.
 - Acceptance: both formats import; unmatched keys are counted, not guessed; the existing formats behave as before.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-31, at `637238e`): four details, scope unchanged.
+  1. The upload route only let `.dct` and `.xml` names through, so a JSON file could never reach the parser.
+     `app/api/community-tm/import/route.ts` now also accepts `.json`, and `components/CommunityTmImportCard.tsx` offers
+     it. Both files join the `Files` line; the response shape does not change.
+  2. voky1/sims4-translator writes `TextStringDefinitions` inside a `StblData` root (`export_xml_dp`), not as the root.
+     The reader accepts both forms, told apart after parsing, as for `STBLXMLResources`.
+  3. `toHexKey` gives `1a2b3c4d`, but `translations.instance_id` holds `0x1A2B3C4D`: the join converts with
+     `toHexInstanceId`.
+  4. The English is the current source text (`currentSourceTextAtReviewSql`), not the `english_text` column, which can be
+     old. The workspace looks the community pairs up by that same text.
 
 ### W11-04 Vietnamese labels for the `length_ratio` and `bracket_balance` lint codes
 - Type: ui; Size: ~30; Deps: W10-01; Parallel: yes with W11-01..W11-07 (no shared file); OWNER-NOTIFY: no

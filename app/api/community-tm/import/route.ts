@@ -12,7 +12,7 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const uploadSchema = z.object({
   file: z
     .instanceof(File, { message: 'A file is required in "file".' })
-    .refine((file) => /\.(dct|xml)$/i.test(file.name), 'Unsupported file type. Use .dct or .xml.')
+    .refine((file) => /\.(dct|xml|json)$/i.test(file.name), 'Unsupported file type. Use .dct, .xml or .json.')
     .refine((file) => file.size > 0, 'The file is empty.')
     .refine((file) => file.size <= MAX_UPLOAD_BYTES, `File is too large. Maximum is ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`),
 });

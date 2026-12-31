@@ -1,0 +1,21 @@
+{
+  "Locale": "Vietnamese",
+  "Entries": [
+    {
+      "Key": "0x1A2B3C4D",
+      "Value": "Mua nhà"
+    },
+    {
+      "Key": "0x00000002",
+      "Value": "Dòng một\\nDòng \"hai\""
+    },
+    {
+      "Key": "0x00000003",
+      "Value": ""
+    },
+    {
+      "Key": "not a key",
+      "Value": "Khóa sai"
+    }
+  ]
+}

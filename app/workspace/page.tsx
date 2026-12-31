@@ -1,54 +1,25 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
 import type { VirtuosoHandle } from 'react-virtuoso';
-import {
-  AlertCircle,
-  BookOpen,
-  CheckCircle2,
-  CheckSquare,
-  FileDiff,
-  Download,
-  Eye,
-  FileText,
-  FolderOpen,
-  Gamepad2,
-  Languages,
-  Loader2,
-  MoveHorizontal,
-  Puzzle,
-  Redo2,
-  RefreshCcw,
-  Search,
-  Sparkles,
-  Undo2,
-  X,
-} from 'lucide-react';
+import { FolderOpen, Gamepad2, Puzzle } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
 import { getNextMissingTag } from '@/lib/missing-tag';
-import { cn } from '@/lib/utils';
-import type { ProjectKind } from '@/types';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { FindReplaceModal } from '@/components/workspace/FindReplaceModal';
-import { WorkspaceEmptyState } from '@/components/workspace/WorkspaceEmptyState';
 import { WorkspaceEditorPane } from '@/components/workspace/WorkspaceEditorPane';
-import { WorkspaceExportMenu } from '@/components/workspace/WorkspaceExportMenu';
 import { WorkspaceListPane } from '@/components/workspace/WorkspaceListPane';
 import { WorkspaceListRow } from '@/components/workspace/WorkspaceListRow';
-import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
+import { WorkspaceMessages } from '@/components/workspace/WorkspaceMessages';
+import { WorkspacePageDialogs } from '@/components/workspace/WorkspacePageDialogs';
 import { WorkspaceProgressOverlay } from '@/components/workspace/WorkspaceProgressOverlay';
-import { WorkspaceScopeSelect, type WorkspaceScopeOption } from '@/components/workspace/WorkspaceScopeSelect';
-import { WorkspacePackMultiSelect, type WorkspacePackMultiSelectOption } from '@/components/workspace/WorkspacePackMultiSelect';
+import { WorkspaceScreenStates } from '@/components/workspace/WorkspaceScreenStates';
+import { WorkspaceToolbar } from '@/components/workspace/WorkspaceToolbar';
+import type { WorkspaceScopeOption } from '@/components/workspace/WorkspaceScopeSelect';
+import type { WorkspacePackMultiSelectOption } from '@/components/workspace/WorkspacePackMultiSelect';
 import { WorkspaceQueueTracker } from '@/components/workspace/WorkspaceQueueTracker';
-import {
-  useWorkspaceScope,
-  type WorkspaceAiScoreFilter,
-  type WorkspaceContentFilter,
-  type WorkspaceSort,
-} from '@/hooks/workspace/useWorkspaceScope';
+import { useWorkspaceScope } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
 import { useApprovedAudit } from '@/hooks/workspace/useApprovedAudit';
 import { useConfirmDialog } from '@/hooks/workspace/useConfirmDialog';
@@ -80,10 +51,6 @@ import type {
   InsightTab,
   WorkspaceConfirmDialogState,
 } from '@/app/workspace/_lib/types';
-import {
-  compactActionButtonBase,
-  actionButtonVariants,
-} from '@/app/workspace/_lib/constants';
 import { WORKSPACE_DEFAULT_PAGE_SIZE } from '@/app/workspace/_lib/paging';
 import {
   withWorkspaceOptionOriginLabels,
@@ -96,11 +63,7 @@ import {
   getQueueStatusLabel,
   getWorkspaceRowQueueState,
 } from '@/app/workspace/_lib/queue-status';
-import {
-  aiScoreFilterOptions,
-  getAiScoreFilterLabel,
-  formatPackLabel,
-} from '@/app/workspace/_lib/labels';
+import { formatPackLabel } from '@/app/workspace/_lib/labels';
 import { buildTextDiff } from '@/app/workspace/_lib/text-diff';
 import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 
@@ -1337,212 +1300,52 @@ function WorkspacePageContent() {
   return (
     <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">
       <div className="mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-3">
-        <div className="shrink-0 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-2xl shadow-black/20">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <h1
-                data-dialog-return
-                ref={workspaceHeadingRef}
-                tabIndex={-1}
-                className="rounded-md text-lg font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                Không gian Việt hóa The Sims 4
-              </h1>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <WorkspaceScopeSelect
-                value={workspaceKind}
-                options={workspaceKindOptions}
-                placeholder="Chọn loại Không gian dịch"
-                leadingIcon={<BookOpen className="h-4 w-4" />}
-                className="min-w-[190px]"
-                onChange={(nextValue) => {
-                  if (!nextValue) return;
-                  clearSelection();
-                  setSelectedId(null);
-                  setHistoryStack([]);
-                  setFutureStack([]);
-                  setPendingTextOverrides({});
-                  setReplaceModalOpen(false);
-                  setWorkspaceKind(nextValue as ProjectKind);
-                }}
-              />
-
-              {workspaceKind === 'vanilla' ? (
-                <WorkspacePackMultiSelect
-                  values={selectedPackKeys}
-                  options={vanillaPackOptions}
-                  placeholder={optionsLoading ? 'Đang tải pack…' : 'Chọn pack'}
-                  leadingIcon={<Gamepad2 className="h-4 w-4" />}
-                  disabled={optionsLoading || vanillaPackOptions.length === 0}
-                  className="min-w-[220px]"
-                  onChange={changePackSelection}
-                  onOpen={() => void refreshApprovedCounts().catch(() => undefined)}
-                />
-              ) : (
-                <div className="flex items-center gap-2">
-                  <WorkspaceScopeSelect
-                    value={selectedProjectId}
-                    options={modProjectOptions}
-                    placeholder={optionsLoading ? 'Đang tải dự án…' : 'Chọn dự án'}
-                    leadingIcon={<Puzzle className="h-4 w-4" />}
-                    disabled={optionsLoading || modProjectOptions.length === 0}
-                    className="min-w-[220px]"
-                    onChange={(nextValue) => {
-                      clearSelection();
-                      setSelectedId(null);
-                      setHistoryStack([]);
-                      setFutureStack([]);
-                      setPendingTextOverrides({});
-                      setReplaceModalOpen(false);
-                      setSelectedProjectId(nextValue);
-                    }}
-                  />
-
-                  <WorkspaceScopeSelect
-                    value={selectedFileId}
-                    options={modFileOptions}
-                    placeholder="Chọn tệp"
-                    leadingIcon={<FolderOpen className="h-4 w-4" />}
-                    disabled={optionsLoading || modFileOptions.length === 0}
-                    className="min-w-[200px]"
-                    onChange={(nextValue) => {
-                      clearSelection();
-                      setSelectedId(null);
-                      setHistoryStack([]);
-                      setFutureStack([]);
-                      setPendingTextOverrides({});
-                      setReplaceModalOpen(false);
-                      setSelectedFileId(nextValue);
-                    }}
-                  />
-                </div>
-              )}
-
-              {workspaceKind === 'vanilla' || selectedFileId ? (
-                <WorkspaceExportMenu
-                  exportingFormat={exportingFormat}
-                  exportFileId={exportFileId}
-                  bundleFileIds={bundleFileIds}
-                  workspaceKind={workspaceKind}
-                  optionsLoading={optionsLoading}
-                  selectingApprovedPacks={selectingApprovedPacks}
-                  selectApprovedPacks={selectApprovedPacks}
-                  approvedPackCount={approvedPackCount}
-                  modOverrideExport={modOverrideExport}
-                  pickModPackageForExport={pickModPackageForExport}
-                  downloadWorkspaceExport={downloadWorkspaceExport}
-                />
-              ) : null}
-            </div>
-          </div>
-
-          <div className="mt-2 flex flex-col gap-2 border-t border-border/50 pt-2 md:flex-row md:items-center md:justify-between">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex flex-wrap items-center gap-1">
-                <WorkspaceScopeSelect
-                  value={aiScoreFilter}
-                  options={aiScoreFilterOptions.map((f) => ({
-                    id: f,
-                    label: getAiScoreFilterLabel(f),
-                    icon: <Sparkles className="h-4 w-4" />,
-                  }))}
-                  placeholder="Điểm AI"
-                  leadingIcon={<Sparkles className="h-4 w-4" />}
-                  className="min-w-[140px] xl:min-w-[180px]"
-                  onChange={(nextValue) => {
-                    clearSelection();
-                    setAiScoreFilter(nextValue as WorkspaceAiScoreFilter);
-                  }}
-                />
-                <WorkspaceScopeSelect
-                  value={contentFilter}
-                  options={[
-                    { id: 'all', label: 'Tất cả dòng', icon: <CheckCircle2 className="h-4 w-4" /> },
-                    { id: 'empty', label: 'Dòng trống', icon: <X className="h-4 w-4" /> },
-                    { id: 'has_content', label: 'Dòng đã dịch', icon: <FileText className="h-4 w-4" /> },
-                    // Filtered on the server with the same rules as the row badges (domain/review-signals/review-signals.ts).
-                    { id: 'long_target', label: 'Dài bất thường so với EN', icon: <MoveHorizontal className="h-4 w-4" /> },
-                    { id: 'same_as_source', label: 'VI trùng EN', icon: <Languages className="h-4 w-4" /> },
-                  ]}
-                  placeholder="Bộ lọc nội dung"
-                  leadingIcon={<FileText className="h-4 w-4" />}
-                  className="min-w-[140px] xl:min-w-[180px]"
-                  onChange={(nextValue) => {
-                    clearSelection();
-                    setContentFilter(nextValue as WorkspaceContentFilter);
-                  }}
-                />
-                <WorkspaceScopeSelect
-                  value={sortOrder}
-                  options={[
-                    { id: 'default', label: 'Thứ tự gốc', icon: <FileText className="h-4 w-4" /> },
-                    // Server-side score (services/workspace-visibility.ts): strings players meet most come first.
-                    { id: 'visibility', label: 'Người chơi thấy nhiều nhất trước', icon: <Eye className="h-4 w-4" /> },
-                  ]}
-                  placeholder="Sắp xếp"
-                  leadingIcon={<Eye className="h-4 w-4" />}
-                  className="min-w-[140px] xl:min-w-[180px]"
-                  onChange={(nextValue) => {
-                    clearSelection();
-                    setSortOrder(nextValue as WorkspaceSort);
-                  }}
-                />
-              </div>
-
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <Link
-                href="/workspace/source-changes"
-                lang="vi"
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title="Dòng có bản tiếng Anh đổi sau khi đã lưu bản dịch"
-              >
-                <FileDiff className="h-4 w-4" aria-hidden="true" />
-                EN đã đổi
-              </Link>
-              <button
-                type="button"
-                onClick={openFindReplaceModal}
-                disabled={initialListLoading || items.length === 0}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-                title="Tìm và thay thế (Ctrl+H hoặc Ctrl+F)"
-              >
-                <Search className="h-4 w-4" />
-                Tìm và thay thế
-              </button>
-
-              {showReplaceHistoryControls ? (
-                <div
-                  className="flex items-center gap-1 rounded-xl border border-border bg-card/30 p-1"
-                  aria-label="Điều khiển lịch sử Tìm và thay thế"
-                >
-                  <button
-                    type="button"
-                    onClick={handleUndo}
-                    disabled={!canUndo}
-                    className="flex h-8 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
-                    title="Hoàn tác thay đổi Tìm và thay thế gần nhất"
-                    aria-label="Hoàn tác thay đổi Tìm và thay thế"
-                  >
-                    <Undo2 className="h-4 w-4" />
-                  </button>
-                  <div className="h-4 w-px bg-border/50" />
-                  <button
-                    type="button"
-                    onClick={handleRedo}
-                    disabled={!canRedo}
-                    className="flex h-8 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
-                    title="Làm lại thay đổi Tìm và thay thế gần nhất"
-                    aria-label="Làm lại thay đổi Tìm và thay thế"
-                  >
-                    <Redo2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        <WorkspaceToolbar
+          workspaceHeadingRef={workspaceHeadingRef}
+          workspaceKind={workspaceKind}
+          setWorkspaceKind={setWorkspaceKind}
+          workspaceKindOptions={workspaceKindOptions}
+          clearSelection={clearSelection}
+          setSelectedId={setSelectedId}
+          setHistoryStack={setHistoryStack}
+          setFutureStack={setFutureStack}
+          setPendingTextOverrides={setPendingTextOverrides}
+          setReplaceModalOpen={setReplaceModalOpen}
+          selectedPackKeys={selectedPackKeys}
+          vanillaPackOptions={vanillaPackOptions}
+          optionsLoading={optionsLoading}
+          changePackSelection={changePackSelection}
+          refreshApprovedCounts={refreshApprovedCounts}
+          selectedProjectId={selectedProjectId}
+          setSelectedProjectId={setSelectedProjectId}
+          modProjectOptions={modProjectOptions}
+          selectedFileId={selectedFileId}
+          setSelectedFileId={setSelectedFileId}
+          modFileOptions={modFileOptions}
+          exportingFormat={exportingFormat}
+          exportFileId={exportFileId}
+          bundleFileIds={bundleFileIds}
+          selectingApprovedPacks={selectingApprovedPacks}
+          selectApprovedPacks={selectApprovedPacks}
+          approvedPackCount={approvedPackCount}
+          modOverrideExport={modOverrideExport}
+          pickModPackageForExport={pickModPackageForExport}
+          downloadWorkspaceExport={downloadWorkspaceExport}
+          aiScoreFilter={aiScoreFilter}
+          setAiScoreFilter={setAiScoreFilter}
+          contentFilter={contentFilter}
+          setContentFilter={setContentFilter}
+          sortOrder={sortOrder}
+          setSortOrder={setSortOrder}
+          openFindReplaceModal={openFindReplaceModal}
+          initialListLoading={initialListLoading}
+          items={items}
+          showReplaceHistoryControls={showReplaceHistoryControls}
+          handleUndo={handleUndo}
+          canUndo={canUndo}
+          handleRedo={handleRedo}
+          canRedo={canRedo}
+        />
 
         <FindReplaceModal
           isOpen={replaceModalOpen}
@@ -1566,138 +1369,38 @@ function WorkspacePageContent() {
           onReplaceAll={handleReplaceAll}
         />
 
-        <WorkspaceConfirmDialog
-          isOpen={Boolean(confirmDialog)}
-          title={confirmDialog?.title ?? ''}
-          description={confirmDialog?.description ?? ''}
-          confirmLabel={confirmDialog?.confirmLabel ?? 'Xác nhận'}
-          confirming={Boolean(
-            (confirmDialog?.action === 'delete-suggestion' && deletingSuggestionId !== null) ||
-            (confirmDialog?.action === 'delete-translation' && deleting) ||
-            (confirmDialog?.action === 'cancel-remaining' && cancellingQueue) ||
-            (confirmDialog?.action === 'bulk-delete' && bulkDeleting) ||
-            (confirmDialog?.action === 'bulk-ai' && (bulkEvaluating || bulkEvaluateApproving || bulkBatchTranslating))
-          )}
-          confirmDisabled={confirmDialog?.action === 'delete-translation' && confirmDialog.refused}
-          error={errorMessage}
-          tone={confirmDialog?.tone}
-          onCancel={() => {
-            if (!deletingSuggestionId && !deleting && !cancellingQueue && !bulkDeleting && !bulkEvaluating && !bulkEvaluateApproving && !bulkBatchTranslating) {
-              setConfirmDialog(null);
-            }
-          }}
-          onConfirm={() => void handleConfirmDialog()}
+        <WorkspacePageDialogs
+          confirmDialog={confirmDialog}
+          setConfirmDialog={setConfirmDialog}
+          handleConfirmDialog={handleConfirmDialog}
+          errorMessage={errorMessage}
+          deletingSuggestionId={deletingSuggestionId}
+          deleting={deleting}
+          cancellingQueue={cancellingQueue}
+          bulkDeleting={bulkDeleting}
+          bulkEvaluating={bulkEvaluating}
+          bulkEvaluateApproving={bulkEvaluateApproving}
+          bulkBatchTranslating={bulkBatchTranslating}
+          warningApproval={warningApproval}
+          setWarningApproval={setWarningApproval}
+          warningReason={warningReason}
+          setWarningReason={setWarningReason}
+          approvingSuggestionId={approvingSuggestionId}
+          handleApproveSuggestion={handleApproveSuggestion}
+          selectNextWorkspaceRow={selectNextWorkspaceRow}
         />
 
-        <WorkspaceConfirmDialog
-          isOpen={warningApproval !== null}
-          title="Vẫn duyệt dù có cảnh báo?"
-          description="Bản dịch này có cảnh báo kiểm tra. Hãy ghi ngắn gọn lý do vẫn duyệt; lý do sẽ được lưu cùng lần duyệt."
-          confirmLabel="Vẫn duyệt"
-          confirming={approvingSuggestionId !== null}
-          confirmDisabled={!warningReason.trim()}
-          error={errorMessage}
-          tone="warning"
-          onCancel={() => setWarningApproval(null)}
-          onConfirm={() => {
-            const reason = warningReason.trim();
-            if (!warningApproval || !reason) return;
-            // Keep the dialog (and the typed reason) open when the approval fails.
-            void handleApproveSuggestion(warningApproval.option, {
-              warningReason: reason,
-              advance: warningApproval.advance,
-            }).then((ok) => {
-              if (!ok) return;
-              setWarningApproval(null);
-              if (warningApproval.advance) selectNextWorkspaceRow();
-            });
-          }}
-        >
-          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-foreground">
-            {warningApproval?.warnings.map((warning, index) => (
-              <li key={`${index}:${warning}`}>{warning}</li>
-            ))}
-          </ul>
-          <label className="mt-4 block text-sm font-semibold text-foreground">
-            Lý do <span className="font-normal text-muted-foreground">(bắt buộc)</span>
-            <textarea
-              value={warningReason}
-              onChange={(event) => setWarningReason(event.target.value)}
-              maxLength={500}
-              rows={3}
-              placeholder="Vì sao cảnh báo này chấp nhận được"
-              className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </label>
-        </WorkspaceConfirmDialog>
-
-        <AnimatePresence>
-          {errorMessage ?? optionsError ? (
-            <motion.div
-              key="error-message"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              role="alert"
-              className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
-            >
-              {errorMessage ?? optionsError}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-
-        {/* On its own, so that an older error of another action cannot hide that the rows are out of date. */}
-        <AnimatePresence>
-          {listErrorForDisplay ? (
-            <motion.div
-              key="list-error"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
-            >
-              {listErrorForDisplay}
-              <button type="button" onClick={refreshList} className={cn(compactActionButtonBase, actionButtonVariants.outline, 'normal-case tracking-normal')}>
-                Tải lại danh sách
-              </button>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {successMessage ? (
-            <motion.div
-              key="success-message"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              role="status"
-              className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700"
-            >
-              <span className="min-w-0 flex-1">{successMessage}</span>
-              {bulkApproveUndo?.message === successMessage ? (
-                <button
-                  ref={bulkApproveUndoButtonRef}
-                  type="button"
-                  lang="vi"
-                  onClick={() => void handleUndoBulkApprove()}
-                  // aria-disabled, not disabled: a disabled button drops keyboard focus while the undo runs.
-                  aria-disabled={undoingBulkApprove}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-card px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-500/10 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
-                  title="Đưa các dòng vừa duyệt về trạng thái trước đó; dòng đã bị sửa sau lần duyệt được giữ nguyên"
-                >
-                  {undoingBulkApprove ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  Hoàn tác ({bulkApproveUndo.entries.length} dòng)
-                </button>
-              ) : null}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+        <WorkspaceMessages
+          errorMessage={errorMessage}
+          optionsError={optionsError}
+          listErrorForDisplay={listErrorForDisplay}
+          refreshList={refreshList}
+          successMessage={successMessage}
+          bulkApproveUndo={bulkApproveUndo}
+          bulkApproveUndoButtonRef={bulkApproveUndoButtonRef}
+          handleUndoBulkApprove={handleUndoBulkApprove}
+          undoingBulkApprove={undoingBulkApprove}
+        />
 
         <AppErrorBoundary
           title="Lỗi khi tải Không gian dịch"
@@ -1710,155 +1413,21 @@ function WorkspacePageContent() {
             refreshSuggestions();
           }}
         >
-        {workspaceScreenState === 'empty_mod_scope' ? (
-          <WorkspaceEmptyState
-            title="Chưa có dự án mod tùy chỉnh"
-            description="Không gian dịch đã sẵn sàng dịch mod, nhưng chưa có dự án mod tùy chỉnh nào để mở. Hãy tạo một dự án ở trang Dự án, rồi quay lại đây để dịch các chuỗi của nó."
-            icon={<BookOpen className="h-10 w-10 text-muted-foreground" />}
-            actions={[
-              {
-                label: 'Đến trang Dự án',
-                href: '/projects',
-                icon: <CheckSquare className="h-4 w-4" />,
-              },
-            ]}
-          />
-        ) : null}
-
-        {(workspaceScreenState === 'loading' || workspaceScreenState === 'scope_unresolved') && !hasLoadedList ? (
-          <WorkspaceProgressOverlay
-            title="Đang chuẩn bị Không gian dịch"
-            description="Đang xác định phạm vi đã chọn và tải các dòng dịch hiện tại của tệp dự án này."
-          />
-        ) : null}
-
-        {workspaceScreenState === 'syncing' ? (
-          <WorkspaceProgressOverlay
-            title="Đang đồng bộ Không gian dịch"
-            description="Đang đưa chuỗi bản tiếng Anh vào phạm vi đã chọn; danh sách sẽ làm mới khi đồng bộ xong."
-          />
-        ) : null}
-
-        {workspaceScreenState === 'error' ? (
-          <WorkspaceEmptyState
-            title="Không tải được Không gian dịch"
-            description={activeErrorMessage || 'Không tải được Không gian dịch cho phạm vi đã chọn.'}
-            icon={<AlertCircle className="h-10 w-10 text-rose-700" />}
-            actions={[
-              {
-                label: 'Tải lại Không gian dịch',
-                onClick: handleRetryWorkspaceSync,
-                icon: <RefreshCcw className="h-4 w-4" />,
-                tone: 'secondary',
-              },
-            ]}
-          />
-        ) : null}
-
-        {showWorkspaceEmpty ? (
-          <WorkspaceEmptyState
-            title={
-              isVanillaWithNoSelectedPacks
-                ? 'Chưa chọn pack nào'
-                : workspaceScreenState === 'empty_filtered'
-                ? 'Không có dòng nào khớp bộ lọc hiện tại'
-                : workspaceScreenState === 'empty_unsynced'
-                  ? 'Cần dòng bản tiếng Anh từ Từ điển'
-                  : 'Không tìm thấy dòng bản tiếng Anh nào trong Từ điển'
-            }
-            description={
-              isVanillaWithNoSelectedPacks
-                ? 'Không gian dịch đang lấy dòng bản tiếng Anh từ Từ điển, nhưng hiện không có pack nào được chọn. Hãy chọn tất cả pack hoặc chọn một vài pack để tiếp tục.'
-                : workspaceScreenState === 'empty_filtered'
-                ? 'Phạm vi Không gian dịch này có dòng, nhưng bộ lọc pack, trạng thái hoặc tìm kiếm hiện tại đang ẩn chúng. Xóa bộ lọc để hiện lại các dòng.'
-                : workspaceScreenState === 'empty_unsynced'
-                  ? 'Phạm vi game gốc này chưa có dòng bản tiếng Anh nào từ Từ điển. Hãy tải lên CSV của Desktop Extractor, rồi quay lại đây để dịch.'
-                  : 'Phạm vi Không gian dịch này chưa có dòng bản tiếng Anh nào từ Từ điển. Hãy nhập các dòng bản tiếng Anh trước khi tạo bản dịch tiếng Việt.'
-            }
-            detailCard={
-              workspaceScopeDebug ? (
-                <div className="w-full max-w-xl rounded-xl border border-border bg-card/80 p-4 text-left">
-                  {workspaceScopeDebug.headline ? (
-                    <p className="mb-3 text-sm font-semibold text-amber-800">{workspaceScopeDebug.headline}</p>
-                  ) : null}
-                  <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
-                    <div>
-                      <span className="text-muted-foreground">Dự án:</span> {workspaceScopeDebug.projectName}
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Tệp:</span> {workspaceScopeDebug.fileTitle}
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Dòng trong phạm vi:</span> {workspaceScopeDebug.projectedRows}
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Dòng đang hiện:</span> {workspaceScopeDebug.filteredRows}
-                    </div>
-                    {workspaceKind === 'vanilla' ? (
-                      <div>
-                        <span className="text-muted-foreground">Dòng bản tiếng Anh:</span> {workspaceScopeDebug.sourceRows}
-                      </div>
-                    ) : null}
-                    <div>
-                      <span className="text-muted-foreground">Khóa phạm vi:</span> {workspaceScopeDebug.resolvedScope?.sourceScopeKey ?? 'Không rõ'}
-                    </div>
-                  </div>
-                </div>
-              ) : null
-            }
-            actions={
-              workspaceScreenState === 'empty_filtered' || isVanillaWithNoSelectedPacks
-                ? [
-                    {
-                      label: isVanillaWithNoSelectedPacks ? 'Chọn tất cả pack' : 'Xóa bộ lọc',
-                      onClick: () => {
-                        setAllWorkspaceSelected(false);
-                        setSelectedIds([]);
-                        if (isVanillaWithNoSelectedPacks) {
-                          setSelectedPackKeys(fileOptions.map((file) => file.sourceScopeKey));
-                        } else {
-                          clearFilters();
-                        }
-                      },
-                      icon: <X className="h-4 w-4" />,
-                    },
-                    {
-                      label: workspaceKind === 'vanilla' ? 'Đến Từ điển' : 'Đến trang Dự án',
-                      href: workspaceKind === 'vanilla' ? '/dictionary' : '/projects',
-                      icon: <CheckSquare className="h-4 w-4" />,
-                      tone: 'secondary',
-                    },
-                  ]
-                : workspaceKind === 'vanilla'
-                  ? [
-                      {
-                        label: 'Tải lên CSV Từ điển',
-                        href: '/upload',
-                        icon: <Download className="h-4 w-4" />,
-                      },
-                      {
-                        label: 'Đến Từ điển',
-                        href: '/dictionary',
-                        icon: <CheckSquare className="h-4 w-4" />,
-                        tone: 'secondary',
-                      },
-                    ]
-                : [
-                    {
-                      label: 'Đến trang Tải lên',
-                      href: '/upload',
-                      icon: <RefreshCcw className="h-4 w-4" />,
-                    },
-                    {
-                      label: 'Đến trang Dự án',
-                      href: '/projects',
-                      icon: <CheckSquare className="h-4 w-4" />,
-                      tone: 'secondary',
-                    },
-                  ]
-            }
-          />
-        ) : null}
+        <WorkspaceScreenStates
+          workspaceScreenState={workspaceScreenState}
+          hasLoadedList={hasLoadedList}
+          activeErrorMessage={activeErrorMessage}
+          handleRetryWorkspaceSync={handleRetryWorkspaceSync}
+          showWorkspaceEmpty={showWorkspaceEmpty}
+          isVanillaWithNoSelectedPacks={isVanillaWithNoSelectedPacks}
+          workspaceScopeDebug={workspaceScopeDebug}
+          workspaceKind={workspaceKind}
+          setAllWorkspaceSelected={setAllWorkspaceSelected}
+          setSelectedIds={setSelectedIds}
+          setSelectedPackKeys={setSelectedPackKeys}
+          fileOptions={fileOptions}
+          clearFilters={clearFilters}
+        />
 
         {workspaceScreenState === 'ready' ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">

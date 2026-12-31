@@ -7,16 +7,18 @@ they are not part of this report.
 
 **Result.** The refactor changed no exported byte, and every approved row that differs from the start of the program has
 a `translation_versions` row. Two points of the "Done definition" are open: the in-game smoke has not run, and
-`npm test` takes longer than 30 s. Everything else holds.
+`npm test` takes longer than 30 s. Every other point was checked and holds, except that one PR body
+(#227) has no line for its runtime verify target; the "Done definition" table has the evidence.
 
 ## Open items
 
 | Item | State |
 |---|---|
 | In-game smoke on the home PC (step 5) | Not run. The owner starts home PC work himself with an explicit word, and there was none for this wave. No file was copied there and no game was started. The package for the test is ready, see "Export compare". |
-| `npm test` under 30 s | Not met. 498 tests take 38 to 68 s in the last six CI runs on main and 51 s on the loaded PC. The limit was set for the smaller suite of Phase 0. |
+| `npm test` under 30 s | Not met. 498 tests take 38 to 68 s in the last six CI runs on main and 51 s on the loaded PC. The limit was set for the smaller suite of Phase 0. #353 asks for a speed-up wave or a recorded new limit; W10-01 is not `merged` before one of them. |
 | `refactor-baseline` type errors | Two remain, as listed in [`typecheck-baseline.md`](typecheck-baseline.md); follow-up issue #351. |
-| `semantic_translation_memory` | 229 of the 167,546 rows have no semantic memory row (3 at the start). This table is no input of the export and no part of the approved checksum; the cause was not looked for. |
+| `semantic_translation_memory` | 229 of the 167,546 rows have no semantic memory row (3 at the start). Not a regression of the refactor: when an English source changes, the handler in `services/dictionary.service.ts` keeps an approved row approved but removes its semantic memory, and nothing indexes it again; the code is the same at `refactor-base`. A read-only count on live during the review of #352 found 225 of these rows with a `translation.source_changed` audit row of 2026-12-18; the other 3 are long licence texts. This table is no input of the export and no part of the approved checksum. Repair (the existing backfill route) and handler: #354. |
+| Pin of the base dump (last part of step 6) | `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin` stays. Delete it only when the W10-01 row is `merged` and no Phase 11 wave needs `MCP-CHECK` or `NET-CHECK`: a failed smoke reopens a wave that may need this dump. |
 
 ## Step 1: full test run
 
@@ -84,6 +86,10 @@ The preflight warnings of the bundle fell from 49 to 8; at least part of that is
 - The C bundle is byte-identical to the package that the release exporter wrote on the same day (R16z8gi, sha256
   `c36b5c7e60771154...`). It can be used for the in-game smoke.
 
+The two compare scripts, the export loop and the SQL of step 4 are in the tracking issue (comment 8252447557). The saved
+exports A, B and C are in `D:\dev-cold\sims4-refactor-W10-01-exports`, with a `sha.txt` in each folder; the compare was
+run again on that copy with the same result.
+
 ## Step 4: approved data
 
 The checksum differs from the W0-06 baseline because the owner's translation sessions kept editing. The trace, computed
@@ -99,24 +105,30 @@ on the restored final dump:
 | Version number went up by exactly the count of new version rows | 89,177 of 89,177 |
 | Rows with another status, key or file | 0 |
 
-The two rebuilt checksums are the strongest part: if any row had been changed without a version row, they could not come
-out equal. All 167,546 rows are `approved` in both dumps.
+The two rebuilt checksums prove that the version history matches the data up to D2. They say nothing about later writes;
+those are covered by the first and the sixth row: every current text and version equals its last version row, and every
+version number rose by exactly the count of new version rows. All 167,546 rows are `approved` in both dumps.
 
 ## Done definition
 
 | Point | State |
 |---|---|
 | Every wave `merged` or `skipped`, every gate `deployed` | yes for Phases 0 to 9 and D1 to D6; W10-01 waits for the smoke |
-| CI on main | green; the 30 s limit for `npm test` is not met |
+| CI on main | green; the 30 s limit for `npm test` is not met (#353); `tests/db/fresh-replay-known-gaps.json` has 0 entries |
 | `refactor-baseline` entries, text asserts | 2 entries (#351); 1,582 text asserts, 1,616 at W0-02a |
 | Export goldens since W0-05 | the W0-05 files are unchanged; `expected-export.json` came with W3-04 and changed only with #239 |
 | Export compare, approved checksum | yes, traced above |
 | `init-db`, `DB-ROLLBACK` | `init-db` never started; the tracking issue records no `DB-ROLLBACK` on live |
+| Runtime verify target in every PR body | The bodies of the 177 merged PRs in the status table were scanned and the lines that name the live stack were read. 176 have the line and all name TEST, SCRATCH or none. The exception is #227 (W6-01): it has no such line, it lists local checks and CI only |
+| No PR wrote to the four protected tables on live | yes: the tracking issue records the same approved checksum before and after D1 to D6, W4-05 and W8-02; all 137,484 version rows since D2 have the edit source `autosave`, as the edits of the translation sessions do. The hub itself removed the semantic memory rows named under "Open items" |
 | Writers of the protected tables | the untouched-writers check is green; W1-07 to W1-12 are merged |
 | Sizes | `app/workspace/page.tsx` 1,443 lines; the largest file in `services/*/` is 986 (`ops/full-game-automation.ts`) |
 | MCP contract | 45 tools; the only change is the description of the dictionary search tool. Route shapes only gained fields (`lintDismissals`, `totalCapped`) from work outside the program; the two `sourceVariants` lists are empty on the pinned dump (#214) |
 | LangChain, Node | no package left; Node 24 in Docker, CI and on the PC |
 | `security-fix` waves | all merged |
+| Audit findings, security | closed: H1 by W1-02 (#116) and W1-03 (#122), H2 by W1-04 (#107), H3 by W1-06 (#133), W8-03a (#301) and W8-03b (#304) |
+| Audit findings, database | closed: H1 by W4-03 (#177), H2 by W4-01 (#167), H3 by W1-05 (#121) and W4-04 (#193), H4 by W1-06 (#133), W8-02 (#263), W8-03a (#301) and W8-14 (#305) |
+| Audit findings, ops | closed: F4 by W1-01 (#113) |
 | In-game smoke | open |
 
 ## Sha256 of every export

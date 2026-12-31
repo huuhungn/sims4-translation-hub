@@ -218,7 +218,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | merged | #343 |
 | W9-09 | MCP password only from the passed env | security-fix | merged | #335 |
 | D6 | Deploy gate 6 (Phase 9) | ops | deployed 8f79aa82a4b329a3d39a77653f71d42a683d41a6 | - |
-| W10-01 | Final verification | ops | blocked: only the in-game smoke (step 5) is open, it waits for the owner; steps 1-4 and 6 are done, see [`FINAL-REPORT.md`](FINAL-REPORT.md) | #352 |
+| W10-01 | Final verification | ops | blocked: the in-game smoke (step 5, waits for the owner) and the `npm test` 30 s limit (#353) are open; steps 1-4 are done, step 6 except the `.pin` deletion, see [`FINAL-REPORT.md`](FINAL-REPORT.md) | #352 |
 | W11-01 | Approved "reused target" consistency check | feature | todo | - |
 | W11-02 | Candidate score goes stale when the English source changes | behavior-change | todo | - |
 | W11-03 | Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML | feature | todo | - |
@@ -3852,7 +3852,11 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
     `restore -NoMigrate`. The images were built with `docker build` under their own tags, then tagged `:scratch`.
   - Step 3 names `translation_versions` and `audit_log` as the places to trace a difference. One string of C is missing
     because its source row was set to `missing` by hand (#284), which neither table records; the report names it.
-  - Step 5 is not run: home PC work starts only with the owner's word. This row changes to `merged` when it is done.
+  - Step 5 is not run: home PC work starts only with the owner's word.
+  - `npm test` takes 38 to 68 s in CI, not under 30 s. #353 asks for a speed-up wave or a recorded new limit.
+  - The Status row changes to `merged` only when step 5 has passed and #353 is settled.
+  - The `.pin` deletion of step 6 waits for that, not for the merge of #352, and also until no Phase 11 wave needs
+    `MCP-CHECK` or `NET-CHECK`: a failed smoke reopens a wave that may need the pinned dump.
 
 ## Phase 11: improvements harvested from related projects
 

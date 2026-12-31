@@ -208,6 +208,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-07a | Thin API routes: `ai`, `workspace` | refactor | todo | - |
 | W9-07b | Thin API routes: `dictionary`, `ingest`, `packs` | refactor | todo | - |
 | W9-07c | Thin API routes: `knowledge`, `prompts`, remainder | refactor | todo | - |
+| W9-07d | Clear the last boundary allowlist entries | refactor | todo | - |
 | W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | todo | - |
 | W9-09 | MCP password only from the passed env | security-fix | todo | - |
 | D6 | Deploy gate 6 (Phase 9) | ops | todo | - |
@@ -3640,6 +3641,25 @@ runs as two PRs: **W9-07c-char** (tests only, merged first) adds `tests/db/knowl
 W9-07c as written above. The "remainder" is empty: these three routes were the only `app/api` entries of the allowlist
 outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/dashboard/page.tsx`, `app/packs/page.tsx`,
 `app/page.tsx`, `contracts/workspace.ts` and `lib/api-response.ts`, which no W9-07 wave claims.
+
+### W9-07d Clear the last boundary allowlist entries
+- Type: refactor; Size: ~110 import lines plus ~120; Deps: D5; Parallel: yes with W9-04d..W9-04i, W9-09; OWNER-NOTIFY: no
+- Added by the orchestrator (ruling of 2026-12-31 in #98) after W9-08 found five allowlisted files that no wave cleared.
+- Goal: an empty `tests/architecture/boundary-allowlist.json`, with no runtime change:
+  1. `lib/api-response.ts` moves verbatim to `app/api/_lib/api-response.ts` (`_lib` is not a route); its 55 importers, all
+     under `app/api`, change one import line. No re-export stays in `lib/`: it would break rule 3 again.
+  2. `GlossaryMatchRule` and `LintDismissals` are declared in `contracts/workspace.ts`; `lib/glossary-matching.ts` and
+     `lib/lint-dismissal.ts` re-export them. Types only.
+  3. Rule 6 covers client code. A `page.tsx` without `use client` is a server page: it may import a service, but not
+     `@/db` or `drizzle-orm`. The lint reads the directive from the file, so no list of pages is kept by hand; a page
+     that does not exist yet gets the client rule. `drizzle-orm` is now refused in client code too, and so is a runtime
+     import from `app/api`, because the moved file was refused there as a server-only `lib` module.
+- Files: the files above, `eslint.config.mjs`, `tests/architecture/{boundary-allowlist.json,boundary-lint.test.ts}`,
+  `docs/refactor/AUDIT-SUMMARY.md` (the `lib/`, `app/` and rule 6 lines).
+- Commits: as W9-07a (the move-only commit passes `MOVE-CHECK`; then the types, then the lint).
+- Verify: `STD` with `test:db`; `MOVE-CHECK` on the move commit; `MCP-CHECK`; the allowlist is `{}`.
+- Rollback: `REVERT`.
+- SPEC default 16 and the files under `audit/` still name `lib/api-response.ts`: they record the state of 2026-12-14.
 
 ### W9-08 Boundary lint to error, approved-literal and ratchet floors
 - Type: ops; Size: ~100; Deps: W9-04c (and any `W9-04d`...), W9-07a, W9-07b, W9-07c; Parallel: no; OWNER-NOTIFY: no

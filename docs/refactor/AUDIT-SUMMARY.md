@@ -66,7 +66,7 @@ domain/                 pure code: no db, env, fetch, fs, process, queue, LLM. n
   prompts/              every prompt template string + local render/parse helpers (replaces @langchain/core)
   text/ lint/ glossary/ review-signals/ knowledge/   moved from lib/ and components/ when touched
 contracts/              DTO types + zod schemas shared by routes, pages, hooks (and later MCP). No runtime db/service imports.
-lib/                    runtime adapters only: env, queue, session, api-response, runtime-paths, log, vector-sql
+lib/                    runtime adapters only: env, queue, session, runtime-paths, log, vector-sql
 db/                     schema + migrations, unchanged layout; singleton client unchanged
 services/<context>/     IO orchestration per bounded context, old file kept as a re-export facade:
   workspace/            queries, mutations (approve/unapprove/delete/bulk/revert, moved verbatim), export, dictionary-sync
@@ -76,8 +76,8 @@ services/<context>/     IO orchestration per bounded context, old file kept as a
   llm/                  slot-pool, provider-config, chat-invoke, rerank (from ollama.service.ts)
   full-translate/       run-state contract + orchestration library (CLI and worker share it)
   quality/ knowledge/ packs/ glossary/ ops/
-app/api/**              parse (zod) -> one service call -> response. No @/db or drizzle-orm imports.
-app/** pages, components/, hooks/   client code: imports contracts/ and client-safe domain/ only
+app/api/**              parse (zod) -> one service call -> response. No @/db or drizzle-orm imports. Response helpers in _lib/
+app/** pages, components/, hooks/   client code: imports contracts/ and client-safe domain/ only (a server page: rule 6)
 workers/**              BullMQ wiring, concurrency, progress; registry table in run-worker.ts
 scripts/**              thin CLIs over services/ or the HTTP API; shared scripts/ops/_lib (cli, hub-client, run-state, reports)
 mcp/                    unchanged HTTP client; tool contracts frozen
@@ -91,7 +91,9 @@ empty; cycles checked with `madge --circular`):
 3. `lib` and `db` may import `domain` and `contracts`; never `services`, `app`, `components`, `hooks`, `scripts`.
 4. `services` may import `domain`, `contracts`, `lib`, `db` and other services through their facade; no cycles.
 5. `app/api` may import `services`, `contracts`, `lib`; not `db` or `drizzle-orm` (allowlist of 17 files shrinks per wave).
-6. Client code (`app/**/page.tsx`, `components`, `hooks`) has no runtime import of `services`, `db` or server-only `lib`.
+6. Client code (`components`, `hooks` and `app/**` outside `app/api`, except server pages) has no runtime import of
+   `app/api`, `services`, `db`, `drizzle-orm` or server-only `lib`. A server page (a `page.tsx` without `use client`) may
+   import `services` and `lib`; not `db` or `drizzle-orm`.
 7. Nothing outside `scripts/` imports `scripts/`. Workers call service functions; spawning `scripts/` is removed.
 8. Every write to `translations.status` goes through `services/workspace/mutations` or `services/suggestions` using
    `domain/translation-status`; a CI grep allows the literal `status: 'approved'` only there.

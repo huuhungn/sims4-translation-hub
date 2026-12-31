@@ -63,6 +63,13 @@ const REFUSED: [string, string][] = [
   ['app/api/new/route.ts', "await import('@/db');"],
   ['app/api/new/route.ts', 'await import(`@/db`);'],
   ['app/new/page.tsx', "import { x } from '@/services/x';"],
+  ['app/workspace/page.tsx', "import { x } from '@/services/x';"], // a client page
+  ['app/workspace/page.tsx', "import { eq } from 'drizzle-orm';"],
+  ['app/workspace/_lib/new.ts', "import { ok } from '../../api/_lib/api-response';"],
+  ['app/page.tsx', "import { db } from '@/db';"], // a server page
+  ['app/packs/page.tsx', "import { eq } from 'drizzle-orm';"],
+  ['app/packs/page.tsx', "import { x } from '@/scripts/ops/x';"],
+  ['components/new.tsx', "import { ok } from '@/app/api/_lib/api-response';"],
   ['components/new.tsx', "import { env } from '@/lib/env';"],
   ['hooks/new.ts', "import { x } from '../db/schema';"],
   ['run-worker.ts', "import './scripts/x';"],
@@ -79,6 +86,7 @@ const ALLOWED: [string, string][] = [
   ['contracts/new.ts', "import type { x } from '@/domain/x'; import type { y } from '@/types'; import { z } from './z';"],
   ['services/new.ts', "import { db } from '@/db'; import { x } from '@/lib/env'; import { y } from './y';"],
   ['app/api/new/route.ts', "import { x } from '@/services/x'; import { y } from '@/lib/env';"],
+  ['app/packs/page.tsx', "import { x } from '@/services/x'; import type { y } from '@/db/schema';"], // a server page
   ['components/new.tsx', "import type { x } from '@/services/x'; import { cn } from '@/lib/utils';"],
   ['scripts/new.ts', "import { db } from '../db'; import { x } from './ops/x';"],
   ['tests/new.test.ts', "import { x } from '../scripts/x';"],

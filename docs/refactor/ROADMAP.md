@@ -4134,9 +4134,13 @@ files, as the header of `lib/community-tm-import.ts` does.
   `services/generation.service.ts`. The UI action is in `hooks/workspace/useSuggestionActions.ts` and
   `app/workspace/_lib/workspace-api.ts`, not in `useWorkspaceSuggestions.ts`, which only loads the list.
   (4) An empty `mqmErrors` list gets 400 like a missing one. While another AI suggestion of the row is being generated the
-  route answers 409, because `createProcessingAiSuggestion` would hand back that one and the refine would be lost.
+  route answers 409 (`rejectIfProcessing`, checked inside the lock), because `createProcessingAiSuggestion` would hand
+  back that one and the refine would be lost. A suggestion edited after its evaluation has no error list any more (400).
   (5) A failed suggestion is reused with its id, and BullMQ ignores a new job while it keeps the failed one of the same id,
   so the route removes that job first. `generate-ai-suggestion` does not do this yet (follow-up, not in this wave).
+  (6) A rewrite that changes nothing, or only letter case or spacing, fails with that reason and the new text in it. The
+  option list and `candidate_scores` hold one entry per case-insensitive text, and approval reads both, so showing two
+  case variants needs its own wave.
 
 ### W11-06 Manual demotion script for a raised auto-approve threshold
 - Type: ops; Size: ~300; Deps: W10-01; Parallel: yes with W11-01..W11-07 (new files; `package.json` one script line,

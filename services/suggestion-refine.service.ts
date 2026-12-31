@@ -10,6 +10,7 @@ import {
   getConfiguredChatRuntimeModelName,
   invokeConfiguredChatTextWithSlotResult,
 } from './ollama.service';
+import { normalizeScoreTextKey } from './suggestions/workspace-options.service';
 
 /** Rewrites one scored suggestion with the judge's error list. Only returns the text; the caller stores it. */
 export async function refineSuggestionFromFeedback(
@@ -43,6 +44,16 @@ export async function refineSuggestionFromFeedback(
       `The refine of suggestion ${input.suggestionId} changed protected Sims 4 syntax. ` +
         `Missing: ${comparison.missing.join(', ') || 'none'}. Unexpected: ${comparison.unexpected.join(', ') || 'none'}. ` +
         `Line breaks: expected ${comparison.sourceLineBreaks}, got ${comparison.candidateLineBreaks}.`
+    );
+  }
+
+  // The option list and the stored scores hold one entry per text, whatever its case and spacing, so such a rewrite would
+  // finish as a success and never show. The reason carries the text, and the reviewer can type the new case by hand.
+  if (normalizeScoreTextKey(text) === normalizeScoreTextKey(input.text)) {
+    throw new Error(
+      text.trim() === input.text.trim()
+        ? `The refine of suggestion ${input.suggestionId} returned the same text.`
+        : `The refine of suggestion ${input.suggestionId} changed only letter case or spacing: ${text}`
     );
   }
 

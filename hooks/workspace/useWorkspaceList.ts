@@ -726,16 +726,14 @@ export function useWorkspaceList(input: {
     []
   );
   const replaceItem = useCallback(
-    (id: string, patch: Partial<WorkspaceListItem>) =>
+    (id: string, patchOrBuild: Partial<WorkspaceListItem> | ((item: WorkspaceListItem) => Partial<WorkspaceListItem>)) =>
       startTransition(() => {
-        const patchEntries = Object.entries(patch);
-        if (patchEntries.length === 0) return;
-
         setItems((current) => {
           let changed = false;
           const nextItems = current.map((item) => {
             if (item.id !== id) return item;
-            const hasPatchChange = patchEntries.some(
+            const patch = typeof patchOrBuild === 'function' ? patchOrBuild(item) : patchOrBuild;
+            const hasPatchChange = Object.entries(patch).some(
               ([key, value]) => item[key as keyof WorkspaceListItem] !== value
             );
             if (!hasPatchChange) return item;

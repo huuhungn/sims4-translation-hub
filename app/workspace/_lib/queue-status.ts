@@ -1,4 +1,5 @@
 import type { WorkspaceAiQueueState as WorkspaceRowAiQueueState } from '@/components/workspace/WorkspaceListRow';
+import type { WorkspaceDisplayStatus, WorkspaceListItem } from '@/contracts/workspace';
 import type { QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
 import type { QueueCompletionTask } from './types';
 
@@ -72,6 +73,26 @@ export function getQueueStatusLabel(item: QueueStatusItem | null | undefined): s
 export function normalizeQueueSuggestionId(value: number | null | undefined): number | null {
   if (value === null || value === undefined) return null;
   return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/** Only an untranslated row becomes `ai_suggested`: a refine never changes the status, and the generate action sets its own. */
+export function getDisplayStatusForQueueItem(
+  item: Pick<QueueStatusItem, 'taskKind' | 'state' | 'suggestionId'>,
+  current: WorkspaceDisplayStatus
+): WorkspaceDisplayStatus {
+  const generates = item.taskKind === 'generation' && item.state !== 'failed' && normalizeQueueSuggestionId(item.suggestionId);
+  return generates && current === 'not_translated' ? 'ai_suggested' : current;
+}
+
+/** The change a queue item makes to its row in the list. */
+export function getQueueItemRowPatch(item: QueueStatusItem, row: Pick<WorkspaceListItem, 'displayStatus'>): Partial<WorkspaceListItem> {
+  const suggestionId = normalizeQueueSuggestionId(item.suggestionId);
+  return {
+    aiProcessing: isQueueItemBusy(item),
+    aiProcessingSuggestionId: suggestionId,
+    ...(item.taskKind === 'generation' && suggestionId ? { hasSuggestions: true } : {}),
+    displayStatus: getDisplayStatusForQueueItem(item, row.displayStatus),
+  };
 }
 
 export function getWorkspaceRowQueueState(item: QueueStatusItem | null): WorkspaceRowAiQueueState | undefined {

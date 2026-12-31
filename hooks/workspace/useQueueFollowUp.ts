@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import {
+  getDisplayStatusForQueueItem,
   getQueueCompletionRefreshKey,
+  getQueueItemRowPatch,
   normalizeQueueSuggestionId,
   shouldRefreshOptionsForQueueTask,
 } from '@/app/workspace/_lib/queue-status';
@@ -10,8 +12,9 @@ import type {
   QueueCompletionTask,
   WorkspaceConfirmDialogState,
 } from '@/app/workspace/_lib/types';
-import type { WorkspaceDetail, WorkspaceListItem } from '@/contracts/workspace';
+import type { WorkspaceDetail } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
+import type { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import type { QueueStatusItem, useWorkspaceQueueState } from '@/hooks/workspace/useWorkspaceQueueState';
 
 /** Follows the AI queue: the progress message, the rows and options a finished job changed, and stopping the waiting jobs. */
@@ -44,7 +47,7 @@ export function useQueueFollowUp({
   setAllWorkspaceSelected: Dispatch<SetStateAction<boolean>>;
   setConfirmDialog: Dispatch<SetStateAction<WorkspaceConfirmDialogState>>;
   setSuccessMessage: Dispatch<SetStateAction<string | null>>;
-  replaceItem: (id: string, patch: Partial<WorkspaceListItem>) => void;
+  replaceItem: ReturnType<typeof useWorkspaceList>['replaceItem'];
   clearProcessing: (ids: string[]) => void;
   refreshDetail: () => void;
   refreshSuggestions: () => void;
@@ -118,19 +121,8 @@ export function useQueueFollowUp({
       const isBusy = item.state === 'queued' || item.state === 'generating';
       const isTerminal = item.state === 'completed' || item.state === 'failed';
       const queueSuggestionId = normalizeQueueSuggestionId(item.suggestionId);
-      const queuePatch: Partial<WorkspaceListItem> = {
-        aiProcessing: isBusy,
-        aiProcessingSuggestionId: queueSuggestionId,
-      };
 
-      if (item.taskKind === 'generation' && queueSuggestionId) {
-        queuePatch.hasSuggestions = true;
-        if (item.state !== 'failed') {
-          queuePatch.displayStatus = 'ai_suggested';
-        }
-      }
-
-      replaceItem(rowId, queuePatch);
+      replaceItem(rowId, (row) => getQueueItemRowPatch(item, row));
       if (isTerminal) {
         clearProcessing([rowId]);
       }
@@ -178,10 +170,7 @@ export function useQueueFollowUp({
         setDetail((current) => {
           if (current?.translationId !== item.translationId) return current;
 
-          const nextDisplayStatus =
-            current.displayStatus === 'approved' || item.state === 'failed'
-              ? current.displayStatus
-              : 'ai_suggested';
+          const nextDisplayStatus = getDisplayStatusForQueueItem(item, current.displayStatus);
           const nextOptions = upsertWorkspaceOption(current.options ?? [], option);
           const hasStateChange =
             current.aiProcessing !== isBusy ||

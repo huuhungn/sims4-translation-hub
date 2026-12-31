@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
-import { AppError, NotFoundError, ValidationError } from '@/lib/errors';
+import { NotFoundError, ValidationError } from '@/lib/errors';
 import { getWorkspaceAiGenerationQueue } from '@/lib/queue';
 import { resolveRequestActor } from '@/lib/request-actor';
 import { getWorkspaceAiSuggestionJobId } from '@/lib/workspace-queue-utils';
@@ -41,12 +41,9 @@ export async function POST(
     if (original.status !== 'ready' || !original.mqmErrors?.length) {
       throw new ValidationError('The score of this suggestion has no error list. Evaluate it first.');
     }
-    // createProcessingAiSuggestion would hand back the running suggestion, and the refine would be lost without a word.
-    if (options.some((option) => option.source === 'ai' && option.status === 'processing')) {
-      throw new AppError('An AI suggestion for this row is still being generated.', 409, 'AI_GENERATION_RUNNING');
-    }
 
-    const result = await createProcessingAiSuggestion({ translationId, createdBy: editorId });
+    // Without the flag a running suggestion is handed back, and the refine would be lost without a word.
+    const result = await createProcessingAiSuggestion({ translationId, createdBy: editorId, rejectIfProcessing: true });
     const queueEditorId = result.suggestion.createdBy || editorId;
 
     try {

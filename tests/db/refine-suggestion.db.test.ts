@@ -12,6 +12,7 @@ import {
   createProcessingAiSuggestion,
   listWorkspaceOptions,
   recordWorkspaceOptionEvaluationScore,
+  updateTranslationSuggestion,
 } from '@/services/translation-suggestions.service';
 import type { MqmError, TranslationStatus } from '@/types';
 import { workspaceAiGenerationWorker } from '@/workers/workspace-ai-generation.worker';
@@ -123,8 +124,23 @@ test('a refine is refused without an error list, for a history option, another r
   assert.deepEqual(await refused(scored.id, emptyList.suggestionId), [404, 'NOT_FOUND']);
   for (const { id } of [noList, emptyList, scored]) assert.equal((await readRow(id)).suggestions.length, 1);
 
+  // The error list belongs to the text the judge read, so an edit hides it until the next evaluation.
+  const [edited] = await seedScored(['approved']);
+  await updateTranslationSuggestion({ suggestionId: edited.suggestionId, suggestedText: 'Bản dịch đã sửa tay', updatedBy: 'test' });
+  assert.equal((await listWorkspaceOptions(edited.id)).find((o) => o.id === edited.suggestionId)?.mqmErrors, undefined);
+  assert.deepEqual(await refused(edited.id, edited.suggestionId), [400, 'VALIDATION_ERROR']);
+
   await createProcessingAiSuggestion({ translationId: scored.id, createdBy: 'ai-worker@test' });
   assert.deepEqual(await refused(scored.id, scored.suggestionId), [409, 'AI_GENERATION_RUNNING']);
+});
+
+test('a refine that returns the same text, or the same text in another case, fails with that reason', async () => {
+  const [{ id, suggestionId }] = await seedScored(['approved']);
+  for (const [reply, reason] of [[ORIGINAL, /returned the same text/], ['Bản Dịch "Dở"', /only letter case or spacing: Bản Dịch "Dở"/]] as const) {
+    const { error } = await refine(id, suggestionId, reply);
+    assert.match(error ?? '', reason);
+    assert.deepEqual((await readRow(id)).suggestions.map((s) => s.status), ['ready', 'failed']);
+  }
 });
 
 test('a refine that breaks the game syntax fails its suggestion only, and a second click runs again', async () => {

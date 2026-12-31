@@ -12,12 +12,14 @@ import {
 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminLoadFailedState } from '@/components/admin/AdminLoadFailedState';
 import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { AdminWorkflowSteps, type AdminWorkflowStep } from '@/components/admin/AdminWorkflowSteps';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import { cn } from '@/lib/utils';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import type { ProjectKind, ProjectSourceFormat, SourceScopeKind } from '@/types';
@@ -158,6 +160,7 @@ export default function ProjectsPage() {
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
   const [updatingProject, setUpdatingProject] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [identifierRequestError, setIdentifierRequestError] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState>(null);
@@ -239,10 +242,11 @@ export default function ProjectsPage() {
 
   const loadProjects = async () => {
     setLoading(true);
+    setLoadFailed(false);
 
     try {
       const projectResponse = await fetch('/api/projects?kind=mod', { cache: 'no-store' });
-      const projectPayload = (await projectResponse.json()) as ProjectResponse;
+      const projectPayload = await readJson<ProjectResponse>(projectResponse);
       if (!projectResponse.ok || !projectPayload.success || !projectPayload.data) {
         throw new Error(projectPayload.error?.message || 'Không tải được các dự án mod.');
       }
@@ -254,7 +258,7 @@ export default function ProjectsPage() {
       await Promise.all(
         nextProjects.map(async (project) => {
           const response = await fetch(`/api/projects/${project.id}/files`, { cache: 'no-store' });
-          const payload = (await response.json()) as ProjectFilesResponse;
+          const payload = await readJson<ProjectFilesResponse>(response);
           nextFiles[project.id] = payload.success && payload.data ? payload.data : [];
         })
       );
@@ -267,9 +271,10 @@ export default function ProjectsPage() {
         return nextProjects[0]?.id ?? '';
       });
     } catch (error) {
+      setLoadFailed(true);
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không tải được các dự án mod.',
+        text: getRequestErrorMessage(error, 'Không tải được các dự án mod.'),
       });
     } finally {
       setLoading(false);
@@ -300,7 +305,7 @@ export default function ProjectsPage() {
           author: projectForm.author || null,
         }),
       });
-      const payload = (await response.json()) as GenerateIdentifiersResponse;
+      const payload = await readJson<GenerateIdentifiersResponse>(response);
 
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error?.message || 'Không gợi ý được Mod ID và tiền tố mod.');
@@ -309,7 +314,7 @@ export default function ProjectsPage() {
       return payload.data;
     } catch (error) {
       setIdentifierRequestError(
-        error instanceof Error ? error.message : 'Không gợi ý được Mod ID và tiền tố mod.'
+        getRequestErrorMessage(error, 'Không gợi ý được Mod ID và tiền tố mod.')
       );
       return null;
     }
@@ -364,7 +369,7 @@ export default function ProjectsPage() {
           author: projectForm.author || null,
         }),
       });
-      const payload = (await response.json()) as CreateProjectResponse;
+      const payload = await readJson<CreateProjectResponse>(response);
 
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error?.message || 'Không tạo được dự án mod.');
@@ -387,7 +392,7 @@ export default function ProjectsPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không tạo được dự án mod.',
+        text: getRequestErrorMessage(error, 'Không tạo được dự án mod.'),
       });
     } finally {
       setCreateSubmitPhase('idle');
@@ -431,7 +436,7 @@ export default function ProjectsPage() {
         method: 'POST',
         body,
       });
-      const payload = (await response.json()) as ImportProjectFileResponse;
+      const payload = await readJson<ImportProjectFileResponse>(response);
 
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error?.message || 'Không nhập được chuỗi nguồn.');
@@ -450,7 +455,7 @@ export default function ProjectsPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không nhập được chuỗi nguồn.',
+        text: getRequestErrorMessage(error, 'Không nhập được chuỗi nguồn.'),
       });
     } finally {
       setImporting(false);
@@ -469,7 +474,7 @@ export default function ProjectsPage() {
         method: 'POST',
         headers: { 'x-editor-id': 'admin@sims4.local' },
       });
-      const payload = (await response.json()) as DeleteConfirmationResponse;
+      const payload = await readJson<DeleteConfirmationResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error?.message || 'Không đếm được số bản dịch sẽ xóa.');
       }
@@ -478,7 +483,7 @@ export default function ProjectsPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không đếm được số bản dịch sẽ xóa.',
+        text: getRequestErrorMessage(error, 'Không đếm được số bản dịch sẽ xóa.'),
       });
     } finally {
       requestingDeleteRef.current = false;
@@ -502,7 +507,7 @@ export default function ProjectsPage() {
         },
         body: JSON.stringify({ confirmationToken: confirmDialog.confirmationToken }),
       });
-      const payload = (await response.json()) as DeleteProjectResponse;
+      const payload = await readJson<DeleteProjectResponse>(response);
 
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(
@@ -527,7 +532,7 @@ export default function ProjectsPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không xóa được dự án mod.',
+        text: getRequestErrorMessage(error, 'Không xóa được dự án mod.'),
       });
     } finally {
       setDeletingProjectId(null);
@@ -560,7 +565,7 @@ export default function ProjectsPage() {
         },
         body: JSON.stringify(editForm),
       });
-      const payload = (await response.json()) as UpdateProjectResponse;
+      const payload = await readJson<UpdateProjectResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error?.message || 'Không cập nhật được dự án mod.');
       }
@@ -576,7 +581,7 @@ export default function ProjectsPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không cập nhật được dự án mod.',
+        text: getRequestErrorMessage(error, 'Không cập nhật được dự án mod.'),
       });
     } finally {
       setUpdatingProject(false);
@@ -736,6 +741,16 @@ export default function ProjectsPage() {
                 <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Đang tải các dự án mod…
+                </div>
+              ) : loadFailed && projects.length === 0 ? (
+                <div className="p-4">
+                  <AdminLoadFailedState
+                    title="Không tải được các dự án mod"
+                    onRetry={() => {
+                      setMessage(null);
+                      void loadProjects();
+                    }}
+                  />
                 </div>
               ) : filteredProjects.length === 0 ? (
                 <div className="p-4">

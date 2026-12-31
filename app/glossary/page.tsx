@@ -5,6 +5,7 @@ import { BookOpen, Ban, CheckCircle2, Loader2, PencilLine, Plus, ShieldCheck, Tr
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminLoadFailedState } from '@/components/admin/AdminLoadFailedState';
 import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminPagination } from '@/components/admin/AdminPagination';
@@ -13,6 +14,7 @@ import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
 import { AdminTableShell } from '@/components/admin/AdminTableShell';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import { cn } from '@/lib/utils';
 
 type GlossaryEntry = {
@@ -90,6 +92,7 @@ export default function GlossaryPage() {
   const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null);
   const [excludingEntry, setExcludingEntry] = useState<GlossaryEntry | null>(null);
   const [excludeReason, setExcludeReason] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const requestRef = useRef(0);
   // Reloads run from the effect, so they use the search and filters of that moment.
@@ -108,24 +111,26 @@ export default function GlossaryPage() {
       if (statusFilter !== 'all') params.set('status', statusFilter);
 
       const response = await fetch(`/api/glossary?${params.toString()}`, { cache: 'no-store' });
-      const payload = (await response.json()) as GlossaryResponse;
+      const payload = await readJson<GlossaryResponse>(response);
       if (!response.ok || !payload.success) {
         throw new Error(payload.error?.message || 'Không tải được bảng thuật ngữ.');
       }
       // A slow answer to an older search must not replace the newest one.
       if (request !== requestRef.current) return;
 
+      setLoadFailed(false);
       setEntries(payload.data ?? []);
       setTotal(payload.total ?? 0);
       setTotalPages(Math.max(payload.totalPages || 1, 1));
     } catch (error) {
       if (request !== requestRef.current) return;
+      setLoadFailed(true);
       setEntries([]);
       setTotal(0);
       setTotalPages(1);
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không tải được bảng thuật ngữ.',
+        text: getRequestErrorMessage(error, 'Không tải được bảng thuật ngữ.'),
       });
     } finally {
       if (request === requestRef.current) setLoading(false);
@@ -188,7 +193,7 @@ export default function GlossaryPage() {
         }),
       });
 
-      const payload = (await response.json()) as GlossaryMutationResponse;
+      const payload = await readJson<GlossaryMutationResponse>(response);
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(payload.error?.message || 'Không lưu được thuật ngữ.');
       }
@@ -204,7 +209,7 @@ export default function GlossaryPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không lưu được thuật ngữ.',
+        text: getRequestErrorMessage(error, 'Không lưu được thuật ngữ.'),
       });
     } finally {
       setSaving(false);
@@ -227,7 +232,7 @@ export default function GlossaryPage() {
           nextStatus === 'excluded' ? { status: nextStatus, excludedReason: excludedReason?.trim() || null } : { status: nextStatus }
         ),
       });
-      const payload = (await response.json()) as GlossaryMutationResponse;
+      const payload = await readJson<GlossaryMutationResponse>(response);
       if (!response.ok || !payload.success) {
         throw new Error(payload.error?.message || 'Không cập nhật được trạng thái thuật ngữ.');
       }
@@ -241,7 +246,7 @@ export default function GlossaryPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không cập nhật được trạng thái thuật ngữ.',
+        text: getRequestErrorMessage(error, 'Không cập nhật được trạng thái thuật ngữ.'),
       });
       return false;
     } finally {
@@ -257,7 +262,7 @@ export default function GlossaryPage() {
       const response = await fetch(`/api/glossary/${deletingId}`, {
         method: 'DELETE',
       });
-      const payload = (await response.json()) as { success: boolean; error?: { message?: string } };
+      const payload = await readJson<{ success: boolean; error?: { message?: string } }>(response);
       if (!response.ok || !payload.success) {
         throw new Error(payload.error?.message || 'Không xóa được thuật ngữ.');
       }
@@ -268,7 +273,7 @@ export default function GlossaryPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không xóa được thuật ngữ.',
+        text: getRequestErrorMessage(error, 'Không xóa được thuật ngữ.'),
       });
     }
   };
@@ -618,11 +623,21 @@ export default function GlossaryPage() {
             loading={loading && entries.length === 0}
             empty={!loading && entries.length === 0}
             emptyState={
-              <AdminEmptyState
-                icon={<BookOpen className="h-8 w-8" />}
-                title="Chưa có thuật ngữ"
-                description="Không có thuật ngữ nào khớp bộ lọc hiện tại."
-              />
+              loadFailed ? (
+                <AdminLoadFailedState
+                  title="Không tải được bảng thuật ngữ"
+                  onRetry={() => {
+                    setMessage(null);
+                    void loadEntries();
+                  }}
+                />
+              ) : (
+                <AdminEmptyState
+                  icon={<BookOpen className="h-8 w-8" />}
+                  title="Chưa có thuật ngữ"
+                  description="Không có thuật ngữ nào khớp bộ lọc hiện tại."
+                />
+              )
             }
             footer={
               <AdminPagination page={page} totalPages={totalPages} onPageChange={setPage} />

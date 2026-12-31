@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ProjectKind, ResolvedWorkspaceScope, TranslationStatus } from '@/types';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import { DEFAULT_PACK_TAG, getPackDisplayName } from '@/lib/sims-reference';
 import { buildWorkspaceScopedHref, getWorkspaceScopeSearchParams } from '@/lib/workspace-url';
 import type { WorkspaceDisplayStatus } from '@/contracts/workspace';
@@ -174,7 +175,7 @@ export function useWorkspaceScope() {
         const response = await fetch('/api/workspace/options', {
           cache: 'no-store',
         });
-        const payload = (await response.json()) as WorkspaceOptionsResponse;
+        const payload = await readJson<WorkspaceOptionsResponse>(response);
 
         if (!response.ok || !payload.success || !payload.data) {
           throw new Error(payload.error?.message || `HTTP ${response.status}`);
@@ -188,9 +189,7 @@ export function useWorkspaceScope() {
       } catch (error) {
         if (!cancelled) {
           setOptionsError(
-            error instanceof Error
-              ? `Không tải được các lựa chọn phạm vi: ${error.message}`
-              : 'Không tải được các lựa chọn phạm vi.'
+            `Không tải được các lựa chọn phạm vi: ${getRequestErrorMessage(error, 'lỗi không rõ')}`
           );
         }
       } finally {

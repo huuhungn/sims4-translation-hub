@@ -5,9 +5,11 @@ import { BrainCircuit, Cpu, Database, Loader2, Search, Trash2, X } from 'lucide-
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminBulkActionBar } from '@/components/admin/AdminBulkActionBar';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminLoadFailedState } from '@/components/admin/AdminLoadFailedState';
 import { AdminTableShell } from '@/components/admin/AdminTableShell';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
 import { cn } from '@/lib/utils';
 
@@ -71,6 +73,8 @@ export default function MemoryPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [deletingIds, setDeletingIds] = useState<number[]>([]);
   const [deletingTestScope, setDeletingTestScope] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
 
@@ -84,13 +88,14 @@ export default function MemoryPage() {
 
     const loadProjects = async () => {
       const response = await fetch('/api/projects?includeArchived=false', { cache: 'no-store' });
-      const payload = (await response.json()) as ProjectResponse;
+      const payload = await readJson<ProjectResponse>(response);
       if (!cancelled && payload.success) {
         setProjects(payload.data ?? []);
       }
     };
 
-    void loadProjects();
+    // The project filter is optional: without it the table still loads and reports its own failure.
+    loadProjects().catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -104,7 +109,7 @@ export default function MemoryPage() {
         scopePrefix: 'E2E_',
       });
       const response = await fetch(`/api/memory?${params.toString()}`, { cache: 'no-store' });
-      const payload = (await response.json()) as MemoryResponse;
+      const payload = await readJson<MemoryResponse>(response);
       if (response.ok && payload.success) {
         setE2eMemoryCount(payload.total ?? 0);
       }
@@ -138,12 +143,13 @@ export default function MemoryPage() {
         if (scopePrefix) params.set('scopePrefix', scopePrefix);
 
         const response = await fetch(`/api/memory?${params.toString()}`, { cache: 'no-store' });
-        const payload = (await response.json()) as MemoryResponse;
+        const payload = await readJson<MemoryResponse>(response);
         if (!response.ok || !payload.success || !payload.data) {
           throw new Error(payload.error?.message || 'Không tải được bộ nhớ ngữ nghĩa.');
         }
 
         if (!cancelled) {
+          setLoadFailed(false);
           setRows(payload.data);
           setTotal(payload.total ?? 0);
           setTotalPages(Math.max(payload.totalPages ?? 1, 1));
@@ -151,12 +157,13 @@ export default function MemoryPage() {
         }
       } catch (error) {
         if (!cancelled) {
+          setLoadFailed(true);
           setRows([]);
           setTotal(0);
           setTotalPages(1);
           setMessage({
             type: 'error',
-            text: error instanceof Error ? error.message : 'Không tải được bộ nhớ ngữ nghĩa.',
+            text: getRequestErrorMessage(error, 'Không tải được bộ nhớ ngữ nghĩa.'),
           });
         }
       } finally {
@@ -170,7 +177,7 @@ export default function MemoryPage() {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [page, projectId, projectKind, query, scopePrefix]);
+  }, [page, projectId, projectKind, query, reloadToken, scopePrefix]);
 
   const allVisibleSelected = rows.length > 0 && rows.every((row) => selectedIds.includes(row.id));
 
@@ -191,7 +198,7 @@ export default function MemoryPage() {
         body: isSingle ? undefined : JSON.stringify({ memoryIds: ids }),
       });
 
-      const payload = (await response.json()) as BulkDeleteResponse;
+      const payload = await readJson<BulkDeleteResponse>(response);
       if (!response.ok || !payload.success) {
         throw new Error(payload.error?.message || 'Không xóa được bộ nhớ vector.');
       }
@@ -208,7 +215,7 @@ export default function MemoryPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không xóa được bộ nhớ vector.',
+        text: getRequestErrorMessage(error, 'Không xóa được bộ nhớ vector.'),
       });
     } finally {
       setDeletingIds([]);
@@ -232,7 +239,7 @@ export default function MemoryPage() {
         }),
       });
 
-      const payload = (await response.json()) as BulkDeleteResponse;
+      const payload = await readJson<BulkDeleteResponse>(response);
       if (!response.ok || !payload.success) {
         throw new Error(payload.error?.message || 'Không xóa được bộ nhớ kiểm thử E2E.');
       }
@@ -250,7 +257,7 @@ export default function MemoryPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Không xóa được bộ nhớ kiểm thử E2E.',
+        text: getRequestErrorMessage(error, 'Không xóa được bộ nhớ kiểm thử E2E.'),
       });
     } finally {
       setDeletingTestScope(false);
@@ -457,11 +464,18 @@ export default function MemoryPage() {
             loading={loading}
             empty={!loading && rows.length === 0}
             emptyState={
-              <AdminEmptyState
-                icon={<BrainCircuit className="h-10 w-10" />}
-                title="Không tìm thấy bộ nhớ vector"
-                description="Không có bản ghi bộ nhớ ngữ nghĩa nào khớp bộ lọc hiện tại."
-              />
+              loadFailed ? (
+                <AdminLoadFailedState
+                  title="Không tải được bộ nhớ ngữ nghĩa"
+                  onRetry={() => setReloadToken((current) => current + 1)}
+                />
+              ) : (
+                <AdminEmptyState
+                  icon={<BrainCircuit className="h-10 w-10" />}
+                  title="Không tìm thấy bộ nhớ vector"
+                  description="Không có bản ghi bộ nhớ ngữ nghĩa nào khớp bộ lọc hiện tại."
+                />
+              )
             }
             footer={
               <div className="flex items-center justify-between border-t border-border px-5 py-4 text-sm text-muted-foreground">

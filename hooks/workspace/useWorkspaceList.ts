@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResolvedWorkspaceScope, WorkspaceEmptyReason } from '@/types';
 import type { WorkspaceListItem } from '@/contracts/workspace';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 
 type WorkspaceListResponse = {
   success: boolean;
@@ -60,9 +61,7 @@ export type WorkspaceListState =
 export function getFailedListState(input: { hasItems: boolean; timedOut: boolean; error: unknown }): WorkspaceListState {
   const message = input.timedOut
     ? 'Yêu cầu tải danh sách chuỗi bị quá thời gian.'
-    : input.error instanceof Error
-      ? input.error.message
-      : 'Không tải được danh sách chuỗi.';
+    : getRequestErrorMessage(input.error, 'Không tải được danh sách chuỗi.');
   return input.hasItems
     ? { kind: 'ready', refreshError: `${message.replace(/[.\s]+$/, '')}. Đang giữ trang đã tải gần nhất, có thể không khớp bộ lọc hay số trang đang chọn.` }
     : { kind: 'error', message };
@@ -153,7 +152,7 @@ async function fetchWorkspaceListWithRetry(input: {
         cache: 'no-store',
         signal: attemptController.signal,
       });
-      const payload = (await response.json()) as WorkspaceListResponse;
+      const payload = await readJson<WorkspaceListResponse>(response);
 
       if (!response.ok || !payload.success || !payload.data || !payload.resolvedScope) {
         const error = new Error(payload.error?.message || 'Không tải được danh sách chuỗi.') as Error & {
@@ -211,7 +210,7 @@ async function fetchWorkspaceCountsWithRetry(input: {
         cache: 'no-store',
         signal: attemptController.signal,
       });
-      const countPayload = (await countResponse.json()) as WorkspaceCountsResponse;
+      const countPayload = await readJson<WorkspaceCountsResponse>(countResponse);
 
       if (!countResponse.ok || !countPayload.success) {
         const error = new Error(

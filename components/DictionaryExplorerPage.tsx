@@ -15,7 +15,9 @@ import {
   X,
 } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
+import { AdminLoadFailedState } from '@/components/admin/AdminLoadFailedState';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
+import { getRequestErrorMessage, readJson } from '@/lib/api-response';
 import {
   getLocaleDisplayName,
   getPackDisplayName,
@@ -110,11 +112,6 @@ type DeleteModalState =
       payload: DictionaryDeleteRequest;
     }
   | null;
-
-async function readJson<T>(response: Response): Promise<T> {
-  const text = await response.text();
-  return JSON.parse(text) as T;
-}
 
 function toggleInArray(values: string[], value: string): string[] {
   if (values.includes(value)) {
@@ -240,6 +237,8 @@ export default function DictionaryExplorerPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [statsFailed, setStatsFailed] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [availableLocales, setAvailableLocales] = useState<string[]>([]);
@@ -344,6 +343,7 @@ export default function DictionaryExplorerPage() {
           return;
         }
 
+        setLoadFailed(false);
         setItems(payload.data.items);
         setTotal(payload.data.total);
         setPage(payload.data.page);
@@ -358,9 +358,10 @@ export default function DictionaryExplorerPage() {
         );
       } catch (error) {
         if (!cancelled) {
+          setLoadFailed(true);
           setMessage({
             type: 'error',
-            text: error instanceof Error ? error.message : 'Không tải được các dòng từ điển.',
+            text: getRequestErrorMessage(error, 'Không tải được các dòng từ điển.'),
           });
         }
       } finally {
@@ -392,10 +393,12 @@ export default function DictionaryExplorerPage() {
         }
 
         if (!cancelled) {
+          setStatsFailed(false);
           setTotalDictionaryRecords(payload.data.totalRecords);
         }
       } catch {
         if (!cancelled) {
+          setStatsFailed(true);
           setTotalDictionaryRecords(null);
         }
       }
@@ -508,7 +511,7 @@ export default function DictionaryExplorerPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Xóa thất bại.',
+        text: getRequestErrorMessage(error, 'Xóa thất bại.'),
       });
     } finally {
       setDeleting(false);
@@ -530,7 +533,9 @@ export default function DictionaryExplorerPage() {
                 <Database className="h-4 w-4" />
                 Tổng số dòng từ điển:{' '}
                 <span className="font-black text-foreground">
-                  {totalDictionaryRecords === null ? 'Đang tải…' : totalDictionaryRecords.toLocaleString('vi-VN')}
+                  {totalDictionaryRecords === null
+                    ? statsFailed ? 'Không tải được' : 'Đang tải…'
+                    : totalDictionaryRecords.toLocaleString('vi-VN')}
                 </span>
               </div>
             </div>
@@ -678,6 +683,14 @@ export default function DictionaryExplorerPage() {
               <Loader2 className="h-4 w-4 animate-spin" />
               Đang tải các dòng từ điển…
             </div>
+          ) : items.length === 0 && loadFailed ? (
+            <AdminLoadFailedState
+              title="Không tải được các dòng từ điển"
+              onRetry={() => {
+                setMessage(null);
+                setReloadToken((current) => current + 1);
+              }}
+            />
           ) : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
               {isTooShortToSearch(searchQuery)

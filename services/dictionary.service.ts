@@ -27,6 +27,7 @@ import { decodeSimsText } from '@/lib/textUtils';
 import { isProtectedStatus } from '@/domain/translation-status';
 import { env } from '@/lib/env';
 import { scheduleSemanticRemoval } from './semantic-memory.service';
+import { currentSourceTextAtReviewSql } from './source-snapshot.service';
 import {
   scheduleDictionaryReferenceSync,
   shouldVectorIndexDictionaryReferenceLocale,
@@ -957,6 +958,8 @@ async function markTranslationsStaleForChangedSources(
       await tx
         .update(translations)
         .set({
+          // Drafts, scores and search read `englishText`: it follows the source, `sourceTextAtLastReview` keeps the old text.
+          englishText: currentSourceTextAtReviewSql(),
           evaluationReason: options.reason ?? 'Source English changed; translation requires review.',
           updatedAt: now,
         })

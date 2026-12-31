@@ -169,6 +169,7 @@
         "BASE_GAME:human_edited": {},
         "BASE_GAME:pending": {},
         "FP01:approved": {
+          "englishText": "Changed English source FP01 approved",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
@@ -374,6 +375,7 @@
         "BASE_GAME:human_edited": {},
         "BASE_GAME:pending": {},
         "FP01:approved": {
+          "englishText": "Changed English source FP01 approved",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
@@ -582,6 +584,7 @@
           "updatedAt": "<now>"
         },
         "FP01:approved": {
+          "englishText": "Changed English source FP01 approved",
           "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
           "updatedAt": "<now>"
         },
@@ -823,6 +826,7 @@
           "updatedAt": "<now>"
         },
         "FP01:approved": {
+          "englishText": "Changed English source FP01 approved",
           "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
           "updatedAt": "<now>"
         },
@@ -1207,6 +1211,7 @@
           "updatedAt": "<now>"
         },
         "FP01:approved": {
+          "englishText": "Changed English source FP01 approved",
           "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
           "updatedAt": "<now>"
         },

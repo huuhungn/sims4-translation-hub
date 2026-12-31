@@ -21,14 +21,14 @@ const totals = (result: { total: number; scopeTotal: number; filteredTotal: numb
   emptyReason: result.emptyReason,
 });
 
-async function seedSources(rows: Array<{ instanceId: string; pack: string; value: string }>) {
+async function seedSources(rows: Array<{ instanceId: string; pack: string; value: string; lang?: string }>) {
   return await db
     .insert(lot51StringSources)
     .values(
       rows.map((row) => ({
+        lang: 'English',
         ...row,
         instanceIdShort: row.instanceId.slice(-8),
-        lang: 'English',
         contentHash: `hash-${row.instanceId}`,
         sourceHash: `source-${row.instanceId}`,
       })),
@@ -187,6 +187,23 @@ test('vanilla pack scope: source rows by pack and instance, source cursor, pack 
     filteredTotal: 1,
     emptyReason: 'none',
   });
+});
+
+test('vanilla pack scope: rows under another spelling of English are listed too, other languages are not', async () => {
+  const project = await seedProject();
+  const file = await seedProjectFile(project.id, { sourceScopeKey: 'BASE_GAME', title: 'Base Game' });
+  const scope = { projectId: project.id, fileId: file.id, limit: 10 };
+  const texts = async () => (await listWorkspaceStrings({ ...scope, editorId: EDITOR })).data.map((row) => row.sourceText);
+
+  assert.deepEqual(await texts(), []);
+  await seedSources([
+    { instanceId: hexKey(2), pack: 'BASE_GAME', value: 'Career' },
+    { instanceId: hexKey(3), pack: 'BASE_GAME', value: 'Carriera', lang: 'Italian' },
+  ]);
+  assert.deepEqual(await texts(), ['Career']);
+  await seedSources([{ instanceId: hexKey(1), pack: 'BASE_GAME', value: 'Lot', lang: 'english' }]);
+  assert.deepEqual(await texts(), ['Lot', 'Career']);
+  assert.equal((await countWorkspaceStrings(scope)).filteredTotal, 2);
 });
 
 test('vanilla pack scope: one visibility-sorted page and its offset cursor beside the default order', async () => {

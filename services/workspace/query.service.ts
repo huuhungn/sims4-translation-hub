@@ -13,6 +13,7 @@ import {
   buildSuggestionSelects,
   buildVanillaSourceFileJoin,
   buildVanillaSourceWhereClause,
+  getPresentSourceLangs,
   buildVanillaTargetJoinForSource,
   buildWorkspaceApprovedSearchWhere,
   buildWorkspaceScopeWhere,
@@ -209,9 +210,11 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         };
       }
 
-      const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
+      const sourceLangs = await getPresentSourceLangs();
+      const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, sourceLangs, packs: options.packs });
       const visibleWhere = buildVanillaSourceWhereClause({
         resolvedScope,
+        sourceLangs,
         packs: options.packs,
         status: options.status,
         sourceState: options.sourceState,
@@ -519,9 +522,11 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
       });
 
       if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
-        const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
+        const sourceLangs = await getPresentSourceLangs(tx);
+        const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, sourceLangs, packs: options.packs });
         const visibleWhere = buildVanillaSourceWhereClause({
           resolvedScope,
+          sourceLangs,
           packs: options.packs,
           status: options.status,
           sourceState: options.sourceState,
@@ -660,6 +665,7 @@ export async function listWorkspaceTranslationIdsForBulkScope(
     if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
       const visibleWhere = buildVanillaSourceWhereClause({
         resolvedScope,
+        sourceLangs: await getPresentSourceLangs(),
         packs: filters.packs,
         status: filters.status,
         sourceState: filters.sourceState,

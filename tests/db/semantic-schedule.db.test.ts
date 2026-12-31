@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { count } from 'drizzle-orm';
 import { db } from '@/db';
-import { translations } from '@/db/schema';
-import { scheduleSemanticSync } from '@/services/semantic-memory.service';
+import { projectSourceStrings, translations } from '@/db/schema';
+import { scheduleSemanticBackfillForApprovedTranslations, scheduleSemanticSync } from '@/services/semantic-memory.service';
 import { registerTestDatabaseHooks } from './harness';
 import { recordQueuedJobs } from './queue-recorder';
-import { seedProject, seedProjectFile, seedTranslations } from './seed';
+import { seedProject, seedProjectFile, seedTranslations, spend } from './seed';
 
 registerTestDatabaseHooks();
 
@@ -28,6 +28,28 @@ test('scheduleSemanticSync enqueues one semantic-index job for the row', async (
       data: { translationId: row.id, action: 'sync' },
     },
   ]);
+});
+
+test('the backfill skips an approved row whose source changed after its last edit', async () => {
+  const project = await seedProject();
+  const file = await seedProjectFile(project.id);
+  const base = { projectId: project.id, fileId: file.id, status: 'approved' as const };
+  const [current, changed, unlinked] = await seedTranslations([
+    { ...base, sourceContentHashAtLastEdit: 'hash-1' },
+    { ...base, sourceContentHashAtLastEdit: 'hash-1' },
+    base,
+  ]);
+  spend(2);
+  await db.insert(projectSourceStrings).values(
+    [current, changed].map((row) => ({
+      projectId: project.id, fileId: file.id, instanceId: row.instanceId, instanceIdShort: row.instanceId.slice(-8),
+      sourceLocale: 'English', text: 'Goodbye', contentHash: row === changed ? 'hash-2' : 'hash-1',
+      sourceScopeKind: row.sourceScopeKind, sourceScopeKey: row.sourceScopeKey,
+    }))
+  );
+
+  const result = await scheduleSemanticBackfillForApprovedTranslations({ limit: 10 });
+  assert.deepEqual(result.results.map((entry) => entry.translationId), [current.id, unlinked.id]);
 });
 
 test('each test starts with empty tables and empty queues', async () => {

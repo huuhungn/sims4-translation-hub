@@ -8,7 +8,7 @@ import { containsPattern } from '@/lib/like-pattern';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { getSemanticIndexQueue } from '@/lib/queue';
 import { embedTextWithOllama } from './context.service';
-import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
+import { currentSourceHashAtReviewSql, currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import { generateGenderVariants } from '@/lib/pronoun-patterns';
 import type { ProjectKind, SemanticTranslationMatch, SourceScopeKind } from '@/types';
@@ -206,7 +206,17 @@ export async function scheduleSemanticBackfillForApprovedTranslations(input: {
         semanticTranslationMemory,
         eq(semanticTranslationMemory.translationId, translations.id)
       )
-      .where(and(eq(translations.status, 'approved'), isNull(semanticTranslationMemory.id)))
+      .where(
+        and(
+          eq(translations.status, 'approved'),
+          isNull(semanticTranslationMemory.id),
+          // A row whose source changed after its last edit waits for a review: its Vietnamese may not fit the new text.
+          or(
+            isNull(translations.sourceContentHashAtLastEdit),
+            eq(translations.sourceContentHashAtLastEdit, currentSourceHashAtReviewSql())
+          )
+        )
+      )
       .orderBy(asc(translations.id))
       .limit(requestedLimit);
 

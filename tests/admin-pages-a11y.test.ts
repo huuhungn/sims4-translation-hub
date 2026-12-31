@@ -9,6 +9,7 @@ import { AdminSearchInput } from '../components/admin/AdminSearchInput';
 import { AdminStatCard } from '../components/admin/AdminStatCard';
 import { CommunityTmImportCard } from '../components/CommunityTmImportCard';
 import { ConverterPage } from '../components/converter/ConverterPage';
+import { PromptTextFields } from '../components/prompts/PromptTextFields';
 
 test('the search box keeps a focus ring when a page passes its own classes', () => {
   const html = renderToStaticMarkup(
@@ -41,4 +42,14 @@ test('a log row keeps its key when the 100-row window slides', () => {
   assert.equal(next.length, 100);
   assert.deepEqual(next.slice(0, -1).map((log) => log.id), logs.slice(1).map((log) => log.id));
   assert.equal(new Set(next.map((log) => log.id)).size, 100);
+});
+
+test('both prompt text fields take their name from the visible label', () => {
+  const html = renderToStaticMarkup(
+    createElement(PromptTextFields, { promptEditor: { evalPrompt: '', fallbackPrompt: '' } } as unknown as Parameters<typeof PromptTextFields>[0]),
+  );
+  const labels = [...html.matchAll(/<label for="([^"]+)"/g)].map((match) => match[1]);
+  const fields = [...html.matchAll(/<textarea id="([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(fields.length, 2);
+  assert.deepEqual(labels, fields);
 });

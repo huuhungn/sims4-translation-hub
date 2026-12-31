@@ -133,7 +133,7 @@ export function WorkspaceToolbar({
             Không gian Việt hóa The Sims 4
           </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <WorkspaceScopeSelect
             value={workspaceKind}
             options={workspaceKindOptions}
@@ -166,14 +166,14 @@ export function WorkspaceToolbar({
               onOpen={() => void refreshApprovedCounts().catch(() => undefined)}
             />
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
               <WorkspaceScopeSelect
                 value={selectedProjectId}
                 options={modProjectOptions}
                 placeholder={optionsLoading ? 'Đang tải dự án…' : 'Chọn dự án'}
                 leadingIcon={<Puzzle className="h-4 w-4" />}
                 disabled={optionsLoading || modProjectOptions.length === 0}
-                className="min-w-[220px]"
+                className="min-w-[220px] sm:max-w-[320px]"
                 onChange={(nextValue) => {
                   clearSelection();
                   setSelectedId(null);
@@ -191,7 +191,7 @@ export function WorkspaceToolbar({
                 placeholder="Chọn tệp"
                 leadingIcon={<FolderOpen className="h-4 w-4" />}
                 disabled={optionsLoading || modFileOptions.length === 0}
-                className="min-w-[200px]"
+                className="min-w-[200px] sm:max-w-[320px]"
                 onChange={(nextValue) => {
                   clearSelection();
                   setSelectedId(null);

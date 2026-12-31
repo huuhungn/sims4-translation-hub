@@ -44,7 +44,7 @@ export function AdminInfoCallout(props: {
         <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', iconToneClasses[tone])} />
         <div className="min-w-0">
           <div className="text-xs font-black uppercase tracking-[0.16em] text-current">{props.title}</div>
-          <div className="mt-1 text-sm font-medium leading-6 text-current/85">{props.children}</div>
+          <div className="mt-1 text-sm font-medium leading-6">{props.children}</div>
         </div>
       </div>
     </section>

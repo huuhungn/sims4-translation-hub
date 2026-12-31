@@ -155,7 +155,7 @@ export default async function DashboardPage() {
               metrics.projectProgress.map((project) => (
                 <div key={project.projectId} className="rounded-xl border border-border bg-muted p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold text-foreground">{project.projectName}</span>
+                    <span className="min-w-0 wrap-anywhere text-sm font-bold text-foreground">{project.projectName}</span>
                     <span className="text-xs font-bold text-muted-foreground">{project.progressPercent}%</span>
                   </div>
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">

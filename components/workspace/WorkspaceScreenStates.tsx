@@ -59,6 +59,21 @@ export function WorkspaceScreenStates({
         />
       ) : null}
 
+      {workspaceScreenState === 'empty_mod_project' ? (
+        <WorkspaceEmptyState
+          title="Dự án này chưa có tệp nào"
+          description="Hãy tải lên tệp nguồn của mod ở trang Dự án, rồi quay lại đây để dịch các chuỗi của nó. Bạn cũng có thể chọn một dự án khác ở thanh phía trên."
+          icon={<BookOpen className="h-10 w-10 text-muted-foreground" />}
+          actions={[
+            {
+              label: 'Đến trang Dự án',
+              href: '/projects',
+              icon: <CheckSquare className="h-4 w-4" />,
+            },
+          ]}
+        />
+      ) : null}
+
       {(workspaceScreenState === 'loading' || workspaceScreenState === 'scope_unresolved') && !hasLoadedList ? (
         <WorkspaceProgressOverlay
           title="Đang chuẩn bị Không gian dịch"

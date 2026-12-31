@@ -150,7 +150,7 @@ export function PromptEditorPanel({
       </div>
 
       <div>
-        <label className="flex items-center gap-2 text-sm font-bold text-foreground mb-3 uppercase tracking-widest">
+        <label htmlFor="prompt-model" className="flex items-center gap-2 text-sm font-bold text-foreground mb-3 uppercase tracking-widest">
           <Cpu className="w-4 h-4 text-muted-foreground" /> Cấu hình prompt đang sửa
         </label>
         <p className="mb-3 text-xs font-semibold leading-5 text-muted-foreground">
@@ -158,6 +158,7 @@ export function PromptEditorPanel({
         </p>
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
           <select
+            id="prompt-model"
             value={selectedModel}
             onChange={(e) => {
               loadPromptForTargetModel(e.target.value);

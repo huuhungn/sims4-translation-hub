@@ -301,7 +301,7 @@ export default function MemoryPage() {
                   setProjectId(event.target.value);
                   setPage(1);
                 }}
-                className="min-h-12 min-w-[220px] rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground"
+                className="min-h-12 w-[220px] rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground"
               >
                 <option value="">Tất cả dự án</option>
                 {filteredProjectOptions.map((project) => (

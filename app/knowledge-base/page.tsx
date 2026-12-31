@@ -520,12 +520,14 @@ export default function KnowledgeBasePage() {
   const [confirmWikiFullOpen, setConfirmWikiFullOpen] = useState(false);
   const [auditRefreshNonce, setAuditRefreshNonce] = useState(0);
   const queuedJobIdRef = useRef<string | null>(null);
-  const logsEndRef = useRef<HTMLDivElement>(null);
+  const logBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // The CSS reduced-motion rule does not cover an explicit JS smooth scroll.
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    logsEndRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    // Scroll the log box only: scrollIntoView would also move the page away from what the reader is looking at.
+    const box = logBoxRef.current;
+    box?.scrollTo({ top: box.scrollHeight, behavior: reduce ? 'auto' : 'smooth' });
   }, [logs]);
 
   const addLog = useCallback((msg: string, type: KnowledgeLog['type'] = 'info') => {
@@ -984,7 +986,7 @@ export default function KnowledgeBasePage() {
             </div>
           </div>
 
-          <div role="log" aria-label="Nhật ký đồng bộ kho tri thức" className="flex-1 overflow-y-auto p-6 font-mono text-[14px] leading-relaxed tracking-tight text-[#334155] bg-[#FDFDFD]">
+          <div ref={logBoxRef} role="log" aria-label="Nhật ký đồng bộ kho tri thức" className="flex-1 overflow-y-auto p-6 font-mono text-[14px] leading-relaxed tracking-tight text-[#334155] bg-[#FDFDFD]">
             {logs.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-[#0369A1]">
                 <TerminalSquare className="mb-4 h-16 w-16 opacity-40" aria-hidden="true" />
@@ -1006,7 +1008,6 @@ export default function KnowledgeBasePage() {
                     </div>
                   </div>
                 )}
-                <div ref={logsEndRef} />
               </div>
             )}
           </div>

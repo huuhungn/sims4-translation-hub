@@ -465,7 +465,7 @@ export function WorkspaceEditorPane({
                 </div>
               ) : (
                 <div className="workspace-soft-scrollbar mt-3 max-h-40 overflow-y-auto rounded-xl border border-border bg-card/40 px-4 py-3">
-                  <div className="whitespace-pre-wrap text-[1rem] font-semibold leading-7 text-foreground">
+                  <div className="whitespace-pre-wrap wrap-anywhere text-[1rem] font-semibold leading-7 text-foreground">
                     {renderSourceText(detail.sourceText ?? '', activeGlossaryMatches, insertIntoDraft)}
                   </div>
                 </div>
@@ -575,7 +575,7 @@ export function WorkspaceEditorPane({
                     type="button"
                     onClick={() => void handleSaveSuggestion()}
                     disabled={savingSuggestion || detailMutationLocked || draftText.trim().length === 0}
-                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/90 px-3 text-xs font-bold text-white shadow-sm shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-700 px-3 text-xs font-bold text-white shadow-sm shadow-emerald-950/30 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {savingSuggestion ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                     {savingSuggestion ? 'Đang lưu…' : 'Lưu'}

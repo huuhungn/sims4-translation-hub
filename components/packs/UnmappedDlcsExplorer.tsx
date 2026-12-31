@@ -283,7 +283,7 @@ function DlcCard({
              </span>
           )}
         </div>
-        <h2 className="mt-3 text-lg font-black leading-tight tracking-tight text-foreground group-hover:text-sky-600 transition-colors line-clamp-2">
+        <h2 className="mt-3 text-lg font-black leading-tight tracking-tight wrap-anywhere text-foreground group-hover:text-sky-600 transition-colors line-clamp-2">
           {dlc.name}
         </h2>
         <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">

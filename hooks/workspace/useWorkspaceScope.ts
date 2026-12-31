@@ -458,6 +458,8 @@ export function useWorkspaceScope() {
 
   const hasProjectsForSelectedKind = visibleProjects.length > 0;
   const isEmptyModScope = workspaceKind === 'mod' && !optionsLoading && !optionsError && !hasProjectsForSelectedKind;
+  const isEmptyModProject =
+    workspaceKind === 'mod' && !optionsLoading && !optionsError && hasProjectsForSelectedKind && availableFiles.length === 0;
   const scopeKey =
     selectedProjectId && selectedFileId
       ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${sourceFilter}:${aiScoreFilter}:${contentFilter}:${sortOrder}:${appliedSearchQuery}`
@@ -494,6 +496,7 @@ export function useWorkspaceScope() {
     appliedSearchQuery,
     hasProjectsForSelectedKind,
     isEmptyModScope,
+    isEmptyModProject,
     scopeKey,
   };
 }

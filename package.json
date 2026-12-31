@@ -86,6 +86,7 @@
     "ops:ensure-workspace-performance": "tsx scripts/ops/ensure-workspace-performance.ts",
     "ops:translation-draft-model-ab": "tsx scripts/ops/translation-draft-model-ab.ts",
     "ops:reevaluate-fallback-scores": "tsx scripts/ops/reevaluate-fallback-scores.ts",
+    "ops:demote-below-threshold": "tsx scripts/ops/demote-below-threshold.ts",
     "ops:evaluation-quality-review": "tsx scripts/ops/evaluation-quality-review.ts",
     "ops:glossary-impact-audit": "tsx scripts/ops/glossary-impact-audit.ts",
     "ops:glossary-term-suggestions": "tsx scripts/ops/glossary-term-suggestions.ts",

@@ -160,8 +160,8 @@ async function buildFreshnessContext(): Promise<EvaluationFreshnessContext> {
   };
 }
 
-function isFreshScoredCandidate(score: CandidateScore, freshness: EvaluationFreshnessContext): boolean {
-  return !isNotScored(score) && !isCandidateScoreStale(score, freshness);
+function isFreshScoredCandidate(score: CandidateScore, freshness: EvaluationFreshnessContext, englishText: string): boolean {
+  return !isNotScored(score) && !isCandidateScoreStale(score, freshness, englishText);
 }
 
 function hasLegacyGemmaLatestEvidence(scores: CandidateScore[]): boolean {
@@ -263,8 +263,8 @@ async function selectRows(args: RunArgs, freshness: EvaluationFreshnessContext):
   const selected: SelectedRow[] = [];
   for (const row of rows) {
     const scores = normalizeCandidateScores(row.candidateScores);
-    const staleScores = scores.filter((score) => isCandidateScoreStale(score, freshness));
-    const hasFreshScoredCandidate = scores.some((score) => isFreshScoredCandidate(score, freshness));
+    const staleScores = scores.filter((score) => isCandidateScoreStale(score, freshness, row.englishText));
+    const hasFreshScoredCandidate = scores.some((score) => isFreshScoredCandidate(score, freshness, row.englishText));
     const legacyGemmaLatestEvidence = hasLegacyGemmaLatestEvidence(scores);
     if (hasFreshScoredCandidate) continue;
     if (staleScores.length === 0) continue;
@@ -474,7 +474,7 @@ async function buildReport(state: RunState, freshness: EvaluationFreshnessContex
 
   for (const row of rows) {
     const scores = normalizeCandidateScores(row.candidateScores);
-    const hasFreshScoredCandidate = scores.some((score) => isFreshScoredCandidate(score, freshness));
+    const hasFreshScoredCandidate = scores.some((score) => isFreshScoredCandidate(score, freshness, row.englishText));
     if (!hasFreshScoredCandidate) staleRowsAfter.push(row.id);
     if (scores.some(isNotScored)) notScoredRows.push(row.id);
     if (hasLegacyGemmaLatestEvidence(scores)) legacyGemmaLatestRows.push(row.id);

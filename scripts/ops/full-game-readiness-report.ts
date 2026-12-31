@@ -4,7 +4,7 @@ import path from 'node:path';
 import { inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { gameKnowledgeBase, translations } from '../../db/schema';
-import { staleScoreSql } from '../../domain/evaluation/freshness';
+import { isCandidateScoreStale, staleScoreSql, type EvaluationFreshnessContext } from '../../domain/evaluation/freshness';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
 import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
@@ -84,7 +84,7 @@ async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
   const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
   const modelName = getConfiguredEvaluationChatModelName();
   const stalePredicate = sql`
-    ${staleScoreSql(sql, 'score', { evaluationVersion: EVALUATION_VERSION, promptHash, modelName }, '\n    or ')}
+    ${staleScoreSql(sql, 'score', 't.english_text', { evaluationVersion: EVALUATION_VERSION, promptHash, modelName }, '\n    or ')}
   `;
   const notScoredPredicate = sql`
     coalesce(score ->> 'scoreStatus', '') = 'not_scored'
@@ -271,13 +271,12 @@ function scorePercent(score: CandidateScore): number | null {
   return Number.isFinite(score.score) ? Math.round(score.score * 10) : null;
 }
 
-function isCurrentFreshScoredCandidate(score: CandidateScore, promptHash: string, modelName: string): boolean {
-  return (
-    score.scoreStatus !== 'not_scored' &&
-    score.evaluationVersion === EVALUATION_VERSION &&
-    score.promptHash === promptHash &&
-    score.modelName === modelName
-  );
+function isCurrentFreshScoredCandidate(
+  score: CandidateScore,
+  freshness: EvaluationFreshnessContext,
+  englishText: string
+): boolean {
+  return score.scoreStatus !== 'not_scored' && !isCandidateScoreStale(score, freshness, englishText);
 }
 
 function stillNeedsManualReview(score: CandidateScore, status: string): boolean {
@@ -329,12 +328,16 @@ async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count:
     getActivePrompts(),
     loadApprovedWarningResolution(),
   ]);
-  const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
-  const modelName = getConfiguredEvaluationChatModelName();
+  const freshness = {
+    evaluationVersion: EVALUATION_VERSION,
+    promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
+    modelName: getConfiguredEvaluationChatModelName(),
+  };
   const rows = await db
     .select({
       id: translations.id,
       status: translations.status,
+      englishText: translations.englishText,
       candidateScores: translations.candidateScores,
     })
     .from(translations)
@@ -349,7 +352,7 @@ async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count:
       continue;
     }
     const bestFresh = normalizeCandidateScores(row.candidateScores)
-      .filter((score) => isCurrentFreshScoredCandidate(score, promptHash, modelName))
+      .filter((score) => isCurrentFreshScoredCandidate(score, freshness, row.englishText))
       .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0];
     if (!bestFresh || stillNeedsManualReview(bestFresh, row.status)) {
       unresolvedIds.push(row.id);

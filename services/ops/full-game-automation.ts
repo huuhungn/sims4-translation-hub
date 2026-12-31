@@ -16,7 +16,12 @@ import {
   shouldDeferUnchangedPetBreedAutoApproval,
   UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL,
 } from '../../lib/automation-approval-guards';
-import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
+import {
+  buildEvaluationPromptHash,
+  EVALUATION_VERSION,
+  isCandidateScoreStale,
+  type EvaluationFreshnessContext as FreshnessContext,
+} from '../../lib/evaluation-metadata';
 import type { CandidateScore } from '../../types';
 import {
   clearStopRequest,
@@ -89,12 +94,6 @@ export type RunHooks = {
 };
 
 type RunContext = RunArgs & { log: (line: string) => void; signal?: AbortSignal };
-
-type FreshnessContext = {
-  evaluationVersion: string;
-  promptHash: string;
-  modelName: string;
-};
 
 type RunRow = {
   id: number;
@@ -203,15 +202,12 @@ function normalizeCandidates(value: unknown): string[] {
   return Array.isArray(value) ? value.map((item) => String(item).trim()).filter(Boolean) : [];
 }
 
-function scoreIsFresh(score: CandidateScore, freshness: FreshnessContext): boolean {
-  return score.evaluationVersion === freshness.evaluationVersion &&
-    score.promptHash === freshness.promptHash &&
-    score.modelName === freshness.modelName &&
-    !isNotScored(score);
+function scoreIsFresh(row: RunRow, score: CandidateScore, freshness: FreshnessContext): boolean {
+  return !isNotScored(score) && !isCandidateScoreStale(score, freshness, row.englishText);
 }
 
 function bestFreshScored(row: RunRow, freshness: FreshnessContext): CandidateScore | null {
-  return bestScored(row.candidateScores.filter((score) => scoreIsFresh(score, freshness)));
+  return bestScored(row.candidateScores.filter((score) => scoreIsFresh(row, score, freshness)));
 }
 
 function hasUsableCandidateText(row: RunRow): boolean {
@@ -231,10 +227,10 @@ function hasMissingOrWeakCandidate(row: RunRow, freshness: FreshnessContext): bo
 
 function hasScoreCleanupNeed(row: RunRow, freshness: FreshnessContext): boolean {
   if (row.candidateScores.length === 0) return true;
-  const freshScoredCandidates = row.candidateScores.filter((score) => scoreIsFresh(score, freshness));
+  const freshScoredCandidates = row.candidateScores.filter((score) => scoreIsFresh(row, score, freshness));
   if (freshScoredCandidates.length > 0) return false;
   return row.candidateScores.some((score) => isNotScored(score) || Boolean(score.llmFallbackReason || score.qualityFallbackReason)) ||
-    row.candidateScores.every((score) => !scoreIsFresh(score, freshness));
+    row.candidateScores.every((score) => !scoreIsFresh(row, score, freshness));
 }
 
 function shouldTranslateRow(row: RunRow, bucket: SelectionBucket, freshness: FreshnessContext): boolean {

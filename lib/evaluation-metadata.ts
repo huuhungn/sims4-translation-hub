@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import type { CandidateScore } from '@/types';
-import { EVALUATION_VERSION } from '@/domain/evaluation/freshness';
+import { EVALUATION_VERSION, hashSourceText } from '@/domain/evaluation/freshness';
 
 export { EVALUATION_VERSION, isCandidateScoreStale, type EvaluationFreshnessContext } from '@/domain/evaluation/freshness';
 
@@ -29,6 +29,8 @@ export function buildEvaluationMetadata(input: {
   evaluationPrompt: string;
   contextPack: unknown;
   modelName?: string;
+  /** The row's stored `english_text`; leave it out when the text does not come from the row. */
+  englishText?: string;
   performance?: Partial<Pick<
     CandidateScore,
     | 'contextBuildMs'
@@ -61,6 +63,7 @@ export function buildEvaluationMetadata(input: {
   | 'promptHash'
   | 'modelName'
   | 'contextPackHash'
+  | 'sourceHash'
   | 'evaluatedAt'
   | 'ragTrustLevel'
   | 'ragEvidenceSummary'
@@ -103,6 +106,7 @@ export function buildEvaluationMetadata(input: {
     promptHash: buildEvaluationPromptHash(input.evaluationPrompt),
     modelName: input.modelName ?? getEvaluationChatModelName(),
     contextPackHash: buildEvaluationContextPackHash(input.contextPack),
+    ...(input.englishText === undefined ? {} : { sourceHash: hashSourceText(input.englishText) }),
     evaluatedAt: new Date().toISOString(),
     ...ragMetadata,
     ...input.performance,

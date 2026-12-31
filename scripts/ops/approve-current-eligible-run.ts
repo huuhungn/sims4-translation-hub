@@ -139,7 +139,7 @@ async function listEligibleRows(args: RunArgs, freshness: Awaited<ReturnType<typ
     from translations target
     cross join lateral jsonb_array_elements(coalesce(target.candidate_scores, '[]'::jsonb)) as best_score(value)
     where ${unprotectedStatusSql(sql`target.status`)}
-      and ${freshScoreSql(sql, 'best_score.value', freshness, '\n      and ')}
+      and ${freshScoreSql(sql, 'best_score.value', 'target.english_text', freshness, '\n      and ')}
       and coalesce((best_score.value ->> 'autoApproveEligible')::boolean, false) = true
       and case
         when best_score.value ->> 'rank' ~ '^[0-9]+$'

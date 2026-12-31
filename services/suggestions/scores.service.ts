@@ -65,6 +65,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   promptHash?: string | null;
   modelName?: string | null;
   contextPackHash?: string | null;
+  sourceHash?: string;
   evaluatedAt?: string | null;
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
@@ -113,6 +114,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
       const [translation] = await tx
         .select({
           id: translations.id,
+          englishText: translations.englishText,
           candidateScores: translations.candidateScores,
           confidenceScore: translations.confidenceScore,
           evaluationReason: translations.evaluationReason,
@@ -190,6 +192,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         promptHash: input.promptHash ?? null,
         modelName: input.modelName ?? null,
         contextPackHash: input.contextPackHash ?? null,
+        sourceHash: input.sourceHash,
         evaluatedAt: input.evaluatedAt ?? now.toISOString(),
         ragTrustLevel: input.ragTrustLevel,
         ragEvidenceSummary: input.ragEvidenceSummary,

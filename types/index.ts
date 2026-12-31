@@ -75,6 +75,8 @@ export interface CandidateScore {
   promptHash?: string | null;
   modelName?: string | null;
   contextPackHash?: string | null;
+  /** sha256 hex of the row's stored English text the score was made for; missing on scores older than the field. */
+  sourceHash?: string;
   evaluatedAt?: string | null;
   ragTrustLevel?: 'critical' | 'high' | 'medium' | 'reference' | 'candidate';
   ragEvidenceSummary?: string;

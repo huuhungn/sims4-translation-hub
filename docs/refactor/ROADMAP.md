@@ -3947,6 +3947,20 @@ files, as the header of `lib/community-tm-import.ts` does.
      a new argument, which every caller passes, and compute `encode(sha256(convert_to(<english_text>, 'UTF8')), 'hex')`.
      A score without `sourceHash`, which is every score stored before this wave, keeps today's result, so nothing is
      invalidated in bulk.
+- Roadmap correction (W11-02): four points of the steps above did not match the code.
+  - Step 3, `evaluateSingleTranslationText`: it has no row, only the text its client sent. The workspace page sends the
+    current source, which can be newer than `english_text`, and the MCP tool trims the text, so a hash of it would make
+    the score stale at once. It sets no hash; the evaluate-single route reads the stored text before the model call
+    and passes its hash when the client text equals it apart from edge spaces, and no hash otherwise. The route response
+    keeps its shape.
+  - Step 4, "the single freshness place": `scoreIsFresh` (`services/ops/full-game-automation.ts`) and
+    `isCurrentFreshScoredCandidate` (`scripts/ops/full-game-readiness-report.ts`) held their own copy of the rule. Both
+    now call `isCandidateScoreStale`.
+  - Files: scores are stored field by field, so `services/suggestions/scores.service.ts`, `services/evaluation/run-row.ts`,
+    `domain/evaluation/schemas.ts` and the evaluate-single route are edited too, and every caller of
+    `isCandidateScoreStale` passes the row's `english_text`.
+  - Verify: the W3-02 snapshots are `tests/fixtures/llm/eval-*.expected.json`; the worker fixture of
+    `tests/db/evaluation-worker.db.test.ts` stores the same scores and gains the field as well.
 - Verify: `STD` with `test:db`. The parity test gains these cases: same source, fresh; changed source, stale; no
   `sourceHash`, fresh as before; Vietnamese and emoji text hash the same in TS and SQL. `freshness-sql.json` is
   regenerated, with its diff in the PR body. The W3-02 snapshots (`tests/evaluation-flow.test.ts`) change only by the

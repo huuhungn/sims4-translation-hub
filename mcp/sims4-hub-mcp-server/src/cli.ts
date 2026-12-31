@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 // Read-only command line for the hub. It shares the MCP server's HTTP client, so both use the same env and errors.
-import { parseArgs } from 'node:util';
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { Sims4HubClient, Sims4HubHttpError, type ApiEnvelope, type QueryValue } from './http-client.js';
 
 export const USAGE = `Usage: npm run hub -- <command> [options]
@@ -12,7 +13,7 @@ export const USAGE = `Usage: npm run hub -- <command> [options]
   search <text>          Workspace rows   [--status approved] [--pack EP01] [--page 2]
   show <row id>          One workspace row
   dict <text>            Game dictionary, 3 characters or more   [--page 2]
-  term <text>            Glossary terms
+  term <text>            Glossary terms   [--status accepted]
   jobs                   Background jobs
   queue                  Translation and scoring queues
   get </api/path> [k=v]  Any other read-only route
@@ -48,7 +49,10 @@ export function buildRequest(command: string | undefined, args: string[], option
     case 'dict':
       return { path: '/api/dictionary/search', query: { ...paging, q: needText('a text') } };
     case 'term':
-      return { path: '/api/glossary', query: { ...paging, q: needText('a text') } };
+      return {
+        path: '/api/glossary',
+        query: { query: needText('a text'), status: options.status ?? 'accepted', page: paging.page, pageSize: paging.limit },
+      };
     case 'jobs':
       return { path: '/api/ops/jobs', query: { limit: paging.limit } };
     case 'queue':
@@ -113,7 +117,8 @@ async function main(argv: string[]) {
   console.log(values.json ? JSON.stringify(envelope, null, 2) : formatAnswer(command, envelope));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// An installed bin is a link, while import.meta.url is the real path.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main(process.argv.slice(2)).catch((error: unknown) => {
     const isUsage = error instanceof UsageError || (error as { code?: string }).code?.startsWith('ERR_PARSE_ARGS');
     console.error(error instanceof Error ? error.message : String(error));

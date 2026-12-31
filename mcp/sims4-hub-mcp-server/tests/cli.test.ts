@@ -7,6 +7,10 @@ test('commands map to read-only hub routes', () => {
     path: '/api/workspace/strings',
     query: { limit: '20', page: undefined, search: 'sul sul', status: 'approved', packs: ['EP01'], deferCounts: '1' },
   });
+  assert.deepEqual(buildRequest('term', ['plumbob'], { limit: '5' }), {
+    path: '/api/glossary',
+    query: { query: 'plumbob', status: 'accepted', page: undefined, pageSize: '5' },
+  });
   assert.equal(buildRequest('show', ['target:12/3'], {}).path, '/api/workspace/strings/target%3A12%2F3');
   assert.deepEqual(buildRequest('get', ['/api/packs', 'a=b=c'], {}), { path: '/api/packs', query: { a: 'b=c' } });
 });

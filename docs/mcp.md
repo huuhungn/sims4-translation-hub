@@ -116,7 +116,7 @@ Useful workflows:
 
 ## Command line and health check
 
-`npm run hub -- <command>` reads the hub from a terminal: `health`, `stats`, `search`, `show`, `dict`, `term`, `jobs`, `queue`, and `get /api/...` for any other read-only route (`--help` lists the options, `--json` prints the whole answer). It is part of the MCP package, uses the same HTTP client and env, and never writes. Build the package once first (`npm run build` in `mcp/sims4-hub-mcp-server`).
+`npm run hub -- <command>` reads the hub from a terminal: `health`, `stats`, `search`, `show`, `dict`, `term`, `jobs`, `queue`, and `get /api/...` for any other read-only route (`--help` lists the options, `--json` prints the whole answer). It is part of the MCP package, uses the same HTTP client and env, and sends only GET requests. Build the package once first (`npm run build` in `mcp/sims4-hub-mcp-server`).
 
 `GET /api/health` needs no login. It answers 200 when Postgres and Redis respond within 2 seconds, else 503, and says nothing more than which of the two is down. Docker Compose uses it as the health check of `web`.
 

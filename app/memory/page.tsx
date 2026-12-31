@@ -99,7 +99,7 @@ export default function MemoryPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   const loadE2eMemoryCount = useCallback(async () => {
     try {

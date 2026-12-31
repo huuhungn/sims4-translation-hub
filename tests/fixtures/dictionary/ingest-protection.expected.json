@@ -247,26 +247,32 @@
       },
       "afterSourceChange": {
         "pending": {
+          "englishText": "Changed English source pending",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "ai_translated": {
+          "englishText": "Changed English source ai_translated",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "human_edited": {
+          "englishText": "Changed English source human_edited",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "approved": {
+          "englishText": "Changed English source approved",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "rejected": {
+          "englishText": "Changed English source rejected",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "needs_review": {
+          "englishText": "Changed English source needs_review",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         }
@@ -303,6 +309,7 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
+          "englishText": "Changed English source human_edited",
           "evaluationReason": "Source English changed; translation requires review.",
           "lastTargetImportRunId": "<target-run>",
           "lastTargetImportState": "candidate_added",
@@ -310,6 +317,7 @@
           "updatedAt": "<now>"
         },
         "approved": {
+          "englishText": "Changed English source approved",
           "evaluationReason": "Source English changed; translation requires review.",
           "lastTargetImportRunId": "<target-run>",
           "lastTargetImportState": "candidate_added",
@@ -1013,26 +1021,32 @@
       },
       "afterSourceChange": {
         "pending": {
+          "englishText": "Changed English source pending",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "ai_translated": {
+          "englishText": "Changed English source ai_translated",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "human_edited": {
+          "englishText": "Changed English source human_edited",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "approved": {
+          "englishText": "Changed English source approved",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "rejected": {
+          "englishText": "Changed English source rejected",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         },
         "needs_review": {
+          "englishText": "Changed English source needs_review",
           "evaluationReason": "Source English changed; translation requires review.",
           "updatedAt": "<now>"
         }
@@ -1069,6 +1083,7 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
+          "englishText": "Changed English source human_edited",
           "evaluationReason": "Source English changed; translation requires review.",
           "lastTargetImportRunId": "<target-run>",
           "lastTargetImportState": "candidate_added",
@@ -1076,6 +1091,7 @@
           "updatedAt": "<now>"
         },
         "approved": {
+          "englishText": "Changed English source approved",
           "evaluationReason": "Source English changed; translation requires review.",
           "lastTargetImportRunId": "<target-run>",
           "lastTargetImportState": "candidate_added",

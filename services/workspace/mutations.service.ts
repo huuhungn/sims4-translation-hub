@@ -193,7 +193,7 @@ export async function autosaveWorkspaceString(
           id: translations.id,
           status: translations.status,
           version: translations.version,
-          // Edge spaces follow the live source; english_text of a game-string row is its first-import snapshot.
+          // Edge spaces follow the live source.
           sourceText: currentSourceTextAtReviewSql(),
           vietnameseText: translations.vietnameseText,
           lastEditedBy: translations.lastEditedBy,

@@ -175,6 +175,9 @@ assert.deepEqual(buildApprovedReusedGroups([doorRows[0], ...spellings]), []);
 const [mergedDoor] = buildApprovedReusedGroups([...doorRows, ...spellings]);
 assert.deepEqual(mergedDoor.variants.map((variant) => variant.count), [4, 1]);
 assert.deepEqual(buildApprovedReusedGroups([...spellings, ...doorRows].reverse()), [mergedDoor]); // row order does not matter
+// A line break stored as the characters backslash and n is spacing too, in the sources and in the word count.
+assert.deepEqual(buildApprovedReusedGroups([doorRows[0], reusedRow('Cánh cửa đang mở', 'The door\\n is\\r\\nopen.', [6])]), []);
+assert.equal(buildApprovedReusedGroups([reusedRow('Mở\\ncửa\\nra', 'Open up', [6]), reusedRow('Mở\\ncửa\\nra', 'Open the door', [7])]).length, 1);
 // Fewer than 3 words is skipped, and tags or variables are not words.
 for (const target of ['Mở cửa', 'Mở <b>cửa</b> {0.String}']) {
   assert.deepEqual(buildApprovedReusedGroups([reusedRow(target, 'Open door', [6]), reusedRow(target, 'Open the gate', [7])]), []);

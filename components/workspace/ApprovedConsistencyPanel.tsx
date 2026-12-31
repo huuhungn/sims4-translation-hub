@@ -90,6 +90,12 @@ function formatPacks(packs: string[]): string {
 export function ApprovedConsistencyPanel(props: { onApplied?: () => void; onOpenRow: (translationId: number) => void }) {
   const [active, setActive] = useState<ApprovedConsistencyCheck>('inconsistent');
   const checks = ['inconsistent', 'reused'] as const;
+  // An apply rewrites approved texts, so a listing of the reused check is out of date: the new key clears it.
+  const [applied, setApplied] = useState(0);
+  const onApplied = () => {
+    setApplied((count) => count + 1);
+    props.onApplied?.();
+  };
 
   return (
     <div className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2">
@@ -111,7 +117,12 @@ export function ApprovedConsistencyPanel(props: { onApplied?: () => void; onOpen
       </div>
       {checks.map((check) => (
         <div key={check} role="tabpanel" id={`approved-${check}-panel`} aria-labelledby={`approved-${check}-tab`} hidden={active !== check}>
-          <ConsistencyCheck check={check} {...props} />
+          <ConsistencyCheck
+            key={check === 'reused' ? applied : undefined}
+            check={check}
+            onApplied={onApplied}
+            onOpenRow={props.onOpenRow}
+          />
         </div>
       ))}
     </div>

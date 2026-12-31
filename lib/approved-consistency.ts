@@ -80,7 +80,9 @@ export function buildApprovedConsistencyGroups(
     .slice(0, maxGroups);
 }
 
-const normalizeSource = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+// Stored strings also hold line breaks as the two characters backslash and n.
+const spaceLineBreaks = (text: string) => text.replace(/\\r\\n|\\n|\\r/g, ' ');
+const normalizeSource = (text: string) => spaceLineBreaks(text).replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
  * The reverse check: one approved Vietnamese text used for 2+ different English sources. It reuses the group shape with
@@ -94,7 +96,7 @@ export function buildApprovedReusedGroups(
 ): ApprovedConsistencyGroup[] {
   const spellings = new Map<string, string>();
   const merged = rows
-    .filter((row) => stripProtectedSyntax(row.key).split(/\s+/).filter(Boolean).length >= APPROVED_REUSED_MIN_WORDS)
+    .filter((row) => spaceLineBreaks(stripProtectedSyntax(row.key)).split(/\s+/).filter(Boolean).length >= APPROVED_REUSED_MIN_WORDS)
     // Sorted, so the spelling that stands for a source does not depend on row order.
     .sort((a, b) => Number(a.vietnameseText > b.vietnameseText) - Number(a.vietnameseText < b.vietnameseText))
     .map((row) => {

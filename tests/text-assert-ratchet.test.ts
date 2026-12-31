@@ -29,6 +29,7 @@ function countTextAsserts(text: string): number {
 const UNRESOLVED = '<unresolved>';
 // Unresolved reads checked by hand to target data only: file -> how many it may have.
 const DATA_READS: Record<string, number> = {
+  'tests/db/demote-below-threshold.db.test.ts': 1, // reads back the report a script run wrote into its temporary folder
   'tests/db/script-writers.db.test.ts': 1, // reads back the report a script run wrote into its temporary folder
   'tests/ops-run-output.test.ts': 1, // reads back the files a script run wrote into its temporary folder
   'tests/stbl-golden.test.ts': 1, // fixture(name) reads tests/fixtures/stbl/*

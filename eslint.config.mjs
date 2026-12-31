@@ -29,6 +29,8 @@ const noScripts = {
   message: "Nothing outside scripts/ imports scripts/ (rule 7).",
 };
 const NEXT = "^next(?:/|$)";
+// A file directly under app/ reaches the routes with `./api/`, which inside() does not match.
+const ROUTES = `${inside("(?:app/)?api")}|^\\./api/`;
 
 // A pure layer names what it may import; anything else is refused. `types` folders are allowed for `import type` only.
 const pureLayer = (folder, { packages, types, message }) => [
@@ -122,7 +124,7 @@ const boundaries = [
   ...boundary([code("app"), code("components"), code("hooks")], [
     {
       regex:
-        `${inside("(?:app/)?api", "services", "db", `lib/(?:${SERVER_ONLY_LIB.join("|")})`)}|^drizzle-orm(?:/|$)`,
+        `${ROUTES}|${inside("services", "db", `lib/(?:${SERVER_ONLY_LIB.join("|")})`)}|^drizzle-orm(?:/|$)`,
       allowTypeImports: true,
       message: "Client code imports only types from app/api/, services/, the DB and server-only lib/ modules (rule 6).",
     },
@@ -133,6 +135,11 @@ const boundaries = [
       regex: `${inside("db")}|^drizzle-orm(?:/|$)`,
       allowTypeImports: true,
       message: "A server page calls a service instead of the DB (rule 6).",
+    },
+    {
+      regex: ROUTES,
+      allowTypeImports: true,
+      message: "A server page calls a service instead of importing from app/api/ (rule 6).",
     },
     noScripts,
   ]),

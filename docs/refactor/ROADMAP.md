@@ -3651,7 +3651,7 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
   2. `GlossaryMatchRule` and `LintDismissals` are declared in `contracts/workspace.ts`; `lib/glossary-matching.ts` and
      `lib/lint-dismissal.ts` re-export them. Types only.
   3. Rule 6 covers client code. A `page.tsx` without `use client` is a server page: it may import a service, but not
-     `@/db` or `drizzle-orm`. The lint reads the directive from the file, so no list of pages is kept by hand; a page
+     `app/api`, `@/db` or `drizzle-orm`. The lint reads the directive from the file, so no list of pages is kept by hand; a page
      that does not exist yet gets the client rule. `drizzle-orm` is now refused in client code too, and so is a runtime
      import from `app/api`, because the moved file was refused there as a server-only `lib` module.
 - Files: the files above, `eslint.config.mjs`, `tests/architecture/{boundary-allowlist.json,boundary-lint.test.ts}`,
@@ -3667,7 +3667,7 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
   `lib/api-response.ts`: they record the state of 2026-12-14.
 
 ### W9-08 Boundary lint to error, approved-literal and ratchet floors
-- Type: ops; Size: ~100; Deps: W9-04c (and any `W9-04d`...), W9-07a, W9-07b, W9-07c; Parallel: no; OWNER-NOTIFY: no
+- Type: ops; Size: ~100; Deps: W9-04c (and any `W9-04d`...), W9-07a, W9-07b, W9-07c, W9-07d; Parallel: no; OWNER-NOTIFY: no
 - Goal: SPEC G5 rules at error level with an empty allowlist; `status: 'approved'` allowed only in
   `services/workspace/mutations*` and `services/suggestions/*`; text-assert baseline frozen at its new floor; delete
   `docs/refactor/typecheck-baseline.md` if empty.

@@ -93,7 +93,7 @@ empty; cycles checked with `madge --circular`):
 5. `app/api` may import `services`, `contracts`, `lib`; not `db` or `drizzle-orm` (allowlist of 17 files shrinks per wave).
 6. Client code (`components`, `hooks` and `app/**` outside `app/api`, except server pages) has no runtime import of
    `app/api`, `services`, `db`, `drizzle-orm` or server-only `lib`. A server page (a `page.tsx` without `use client`) may
-   import `services` and `lib`; not `db` or `drizzle-orm`.
+   import `services` and `lib`; not `app/api`, `db` or `drizzle-orm`.
 7. Nothing outside `scripts/` imports `scripts/`. Workers call service functions; spawning `scripts/` is removed.
 8. Every write to `translations.status` goes through `services/workspace/mutations` or `services/suggestions` using
    `domain/translation-status`; a CI grep allows the literal `status: 'approved'` only there.

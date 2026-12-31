@@ -66,7 +66,12 @@ const REFUSED: [string, string][] = [
   ['app/workspace/page.tsx', "import { x } from '@/services/x';"], // a client page
   ['app/workspace/page.tsx', "import { eq } from 'drizzle-orm';"],
   ['app/workspace/_lib/new.ts', "import { ok } from '../../api/_lib/api-response';"],
+  ['app/error.tsx', "import { ok } from './api/_lib/api-response';"],
+  ['app/error.tsx', "await import('./api/_lib/api-response');"],
   ['app/page.tsx', "import { db } from '@/db';"], // a server page
+  ['app/page.tsx', "import { ok } from '@/app/api/_lib/api-response';"],
+  ['app/page.tsx', "import { ok } from './api/_lib/api-response';"],
+  ['app/packs/page.tsx', "import { ok } from '../api/_lib/api-response';"],
   ['app/packs/page.tsx', "import { eq } from 'drizzle-orm';"],
   ['app/packs/page.tsx', "import { x } from '@/scripts/ops/x';"],
   ['components/new.tsx', "import { ok } from '@/app/api/_lib/api-response';"],

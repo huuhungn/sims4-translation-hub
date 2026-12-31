@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { getGameStringContext } from '@/services/game-string-context.service';
 
 export const dynamic = 'force-dynamic';

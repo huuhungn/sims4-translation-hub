@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { fail } from '@/lib/api-response';
+import { fail } from '@/app/api/_lib/api-response';
 import { listSourceImportRuns } from '@/services/source-import-runs.service';
 
 export const dynamic = 'force-dynamic';

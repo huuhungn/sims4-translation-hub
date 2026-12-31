@@ -2,7 +2,7 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getKnowledgeSyncQueue, KNOWLEDGE_SYNC_QUEUE_NAME, type KnowledgeSyncJobData } from '@/lib/queue';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { ValidationError } from '@/lib/errors';
 import { getGameKnowledgeStats } from '@/services/game-knowledge.service';
 import { listOpsJobs } from '@/services/ops.service';

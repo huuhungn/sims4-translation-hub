@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { ok, fail } from '@/lib/api-response';
+import { ok, fail } from '@/app/api/_lib/api-response';
 import { resolveRequestActor } from '@/lib/request-actor';
 import { resolveWorkspaceFocus } from '@/services/workspace.service';
 

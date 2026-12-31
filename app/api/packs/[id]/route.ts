@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fail, ok, parseJson } from '@/lib/api-response';
+import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
 import { deleteSimsPack, SIMS_PACK_TYPES, updateSimsPack } from '@/services/pack-sync.service';
 
 export const dynamic = 'force-dynamic';

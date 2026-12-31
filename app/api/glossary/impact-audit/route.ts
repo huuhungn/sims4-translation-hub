@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { optionalBooleanQuerySchema } from '@/lib/query-params';
 import { getGlossaryImpactAudit } from '@/services/glossary-impact-audit.service';
 

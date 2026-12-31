@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { fail, ok } from '@/lib/api-response';
+import { fail, ok } from '@/app/api/_lib/api-response';
 import { resolveRequestActor } from '@/lib/request-actor';
 import { evaluateSingleTranslationText } from '@/services/evaluation.service';
 import { recordWorkspaceOptionEvaluationScore } from '@/services/translation-suggestions.service';

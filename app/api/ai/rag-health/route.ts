@@ -1,4 +1,4 @@
-import { ok, fail } from '@/lib/api-response';
+import { ok, fail } from '@/app/api/_lib/api-response';
 import { getRagHealthReport } from '@/services/rag-health.service';
 
 export const dynamic = 'force-dynamic';

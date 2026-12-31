@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { dismissLint, restoreLint } from '@/services/lint-dismissal.service';
 import { getWorkspaceStringById } from '@/services/workspace.service';
-import { fail, ok, parseJson } from '@/lib/api-response';
+import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
 import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';

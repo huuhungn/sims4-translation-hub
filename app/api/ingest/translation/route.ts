@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { fail, parseJson } from '@/lib/api-response';
+import { fail, parseJson } from '@/app/api/_lib/api-response';
 import { ingestTranslationDictionaryPayload } from '@/services/dictionary.service';
 
 export const dynamic = 'force-dynamic';

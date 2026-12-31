@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fail, ok, parseJson } from '@/lib/api-response';
+import { fail, ok, parseJson } from '@/app/api/_lib/api-response';
 import { clearDictionaryReferenceIndexFailures } from '@/services/dictionary-reference-memory.service';
 
 export const dynamic = 'force-dynamic';

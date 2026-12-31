@@ -9,6 +9,7 @@ import { isSafeAutoApprovalCandidate } from '../domain/approval-policy/auto-appr
 import { finalizeCandidateEvaluation } from '../domain/evaluation/candidate-policy';
 import { parseWorkspaceOptionBatchEvaluationOutput } from '../domain/evaluation/llm-output-parse';
 import { readMqmErrors } from '../domain/evaluation/schemas';
+import { recommendNextAction } from '../scripts/ops/evaluation-quality-review';
 import { buildEvaluationPromptHash, EVALUATION_VERSION, isCandidateScoreStale } from '../lib/evaluation-metadata';
 import type { CandidateScore, MqmError } from '../types';
 
@@ -42,6 +43,20 @@ test('only a critical error blocks auto-approve, and no error changes the numeri
   assert.deepEqual(critical.riskFlags, ['mqm_critical']);
   assert.equal(critical.autoApproveEligible, false);
   assert.equal(critical.autoApproveBlockedReason, 'The evaluator reported a critical translation error or an error list that could not be read.');
+  const hotSauce = (errors?: MqmError[]) => finalizeCandidateEvaluation('Hot Sauce', 'Tương Ớt', { score: 60, reasoning: 'ok', errors }, 95);
+  assert.equal(hotSauce().scorePercent, 98, 'the floor of a known term');
+  assert.equal(hotSauce([{ category: 'accuracy', severity: 'critical' }]).scorePercent, 98);
+  assert.equal(hotSauce([{ category: 'accuracy', severity: 'critical' }]).autoApproveEligible, false);
+});
+
+test('the quality report asks for a new evaluation, not for a fix, when the error list could not be read', () => {
+  const advice = (severity: MqmError['severity'], hardBlockers = ['mqm_critical']) => {
+    const best = { id: 'SUG-1', text: 'x', score: 10, mqmErrors: [{ category: 'other', severity }] } as CandidateScore;
+    return recommendNextAction({ best, scores: [best], hardBlockers, operationalWarnings: [], groundingWarnings: [] });
+  };
+  assert.match(advice('unknown'), /^Run Deep Evaluate/);
+  assert.match(advice('critical'), /^Fix candidate first/);
+  assert.match(advice('unknown', ['mqm_critical', 'source_copy']), /^Fix candidate first/);
 });
 
 test('an error entry that cannot be read fails closed: the option is not eligible for auto-approve', () => {

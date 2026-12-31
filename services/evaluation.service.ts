@@ -114,7 +114,8 @@ export {
 } from './evaluation/timeouts';
 
 const WORKSPACE_BATCH_EVAL_NUM_PREDICT = 2800;
-const WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT = 900;
+// Fits 5 options with 3 errors each; a cut reply blocks auto-approve for every option it holds.
+const WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT = 1800;
 const EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT = 2;
 const EVALUATION_DEFAULT_LLM_OPTION_LIMIT = 5;
 

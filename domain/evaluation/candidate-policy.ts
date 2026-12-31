@@ -39,6 +39,8 @@ export function finalizeCandidateEvaluation(
   if (groundingWarnings.length > 0 && !riskFlags.includes('grounding_hallucination')) {
     riskFlags.push('grounding_hallucination');
   }
+  // Read before `mqm_critical` is added: an error of the judge blocks approval but never changes the stored number.
+  const floorAllowed = riskFlags.length === 0;
   if (draft.errors?.some(isBlockingMqmError)) riskFlags.push('mqm_critical');
   const finalSafety: EvaluationSafetyCheck = {
     ...safety,
@@ -49,7 +51,7 @@ export function finalizeCandidateEvaluation(
   const llmScorePercent = clampPercent(rawScorePercent);
   const knownTermAdjustment = getDeterministicTranslationAdjustment(englishText, vietnameseText);
   const semanticScoreFloor =
-    riskFlags.length === 0 && knownTermAdjustment?.minScorePercent !== undefined
+    floorAllowed && knownTermAdjustment?.minScorePercent !== undefined
       ? knownTermAdjustment.minScorePercent
       : null;
   const adjustedLlmScorePercent =

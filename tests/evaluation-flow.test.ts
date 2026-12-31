@@ -343,9 +343,9 @@ test('workspace batch fetch bodies: format json, thinking only in deep mode, ans
   assert.equal(deep[0].think, true);
   assert.equal(deep[0].options.num_predict, 2800 + THINKING_TOKEN_ALLOWANCE);
   assert.equal(retried[1].think, false);
-  assert.equal(retried[1].options.num_predict, 900);
+  assert.equal(retried[1].options.num_predict, 1800);
   assert.equal(retriedDeep[1].think, true);
-  assert.equal(retriedDeep[1].options.num_predict, 900 + THINKING_TOKEN_ALLOWANCE);
+  assert.equal(retriedDeep[1].options.num_predict, 1800 + THINKING_TOKEN_ALLOWANCE);
 });
 
 test('workspace batch timeouts: quality and deep use the AI job timeout, latency is capped', async () => {

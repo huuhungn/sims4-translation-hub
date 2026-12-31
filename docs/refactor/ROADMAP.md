@@ -3659,7 +3659,12 @@ outside W9-07a/b. Not in this wave, for W9-08: the allowlist also holds `app/das
 - Commits: as W9-07a (the move-only commit passes `MOVE-CHECK`; then the types, then the lint).
 - Verify: `STD` with `test:db`; `MOVE-CHECK` on the move commit; `MCP-CHECK`; the allowlist is `{}`.
 - Rollback: `REVERT`.
-- SPEC default 16 and the files under `audit/` still name `lib/api-response.ts`: they record the state of 2026-12-14.
+- **W9-07d-char** (#336, tests only, merged first): `check-untouched-writers` refused the changed import line in
+  `app/api/ingest/{source,translation,vietnamese-simple}/route.ts`, because their `POST` had no characterization test.
+  `tests/db/ingest-routes.db.test.ts` pins their answers and the rows they write.
+- SPEC constraint 1 asks for a re-export at the old path of a move. Here the ruling moves the importers instead, because
+  a re-export in `lib/` would import from `app/`. SPEC default 16 and the files under `audit/` still name
+  `lib/api-response.ts`: they record the state of 2026-12-14.
 
 ### W9-08 Boundary lint to error, approved-literal and ratchet floors
 - Type: ops; Size: ~100; Deps: W9-04c (and any `W9-04d`...), W9-07a, W9-07b, W9-07c; Parallel: no; OWNER-NOTIFY: no

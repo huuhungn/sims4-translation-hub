@@ -102,6 +102,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'components/prompts/tone-classes.ts',
   ],
   'app/workspace/page.tsx': [
+    // First: an assert refuses `finally` anywhere before the URL cleanup of this hook, and other files hold a `finally`.
+    'hooks/workspace/useWorkspaceFocusRequest.ts',
     'app/workspace/page.tsx',
     'app/workspace/_lib/types.ts',
     'app/workspace/_lib/constants.ts',
@@ -123,7 +125,9 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'hooks/workspace/useApprovedAudit.ts',
     'hooks/workspace/useConfirmDialog.ts',
     'hooks/workspace/useDraftEditor.ts',
+    'hooks/workspace/usePageJump.ts',
     'hooks/workspace/useQueueFollowUp.ts',
+    'hooks/workspace/useRowNavigation.ts',
     'hooks/workspace/useSuggestionActions.ts',
     'hooks/workspace/useVanillaWorkspaceSync.ts',
     'hooks/workspace/useWorkspaceBulkActions.ts',

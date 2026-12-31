@@ -1,3 +1,4 @@
+import { db } from '@/db';
 import {
   translations,
   lot51StringSources,
@@ -362,9 +363,25 @@ export function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   return and(...whereClauses);
 }
 
-export function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: string[] }) {
+/**
+ * The spellings of the English locale that the source table really holds, normally one. With one, the filter is a plain
+ * equality and a page reads the (lang, pack, instance_id) index in order; with the whole alias list Postgres reads and
+ * sorts every English row for each page.
+ */
+export async function getPresentSourceLangs(): Promise<string[]> {
+  const candidates = sql.join(getLocaleQueryValues(DEFAULT_LOCALE_NAME).map((lang) => sql`(${lang}::text)`), sql`, `);
+  const rows = await db.execute<{ lang: string }>(sql`
+    select candidate.lang from (values ${candidates}) as candidate(lang)
+    where exists (select 1 from ${lot51StringSources} where ${lot51StringSources.lang} = candidate.lang)
+  `);
+  const langs = rows.map((row) => row.lang);
+  return langs.length > 0 ? langs : [DEFAULT_LOCALE_NAME];
+}
+
+export function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: string[]; sourceLangs: string[] }) {
+  const [onlyLang, ...otherLangs] = scope.sourceLangs;
   const whereClauses = [
-    inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME)),
+    otherLangs.length === 0 ? eq(lot51StringSources.lang, onlyLang) : inArray(lot51StringSources.lang, scope.sourceLangs),
   ];
   const packs = [...new Set((scope.packs ?? []).map((pack) => pack.trim()).filter(Boolean))];
 

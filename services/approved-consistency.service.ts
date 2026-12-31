@@ -6,6 +6,7 @@ import { WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import {
   APPROVED_CONSISTENCY_MAX_GROUPS,
   buildApprovedConsistencyGroups,
+  buildApprovedReusedGroups,
   partitionDismissedGroups,
   planApprovedConsistencyUpdate,
   type ApprovedConsistencyGroup,
@@ -15,8 +16,25 @@ import { approveTranslationSuggestion, createTranslationSuggestion } from '@/ser
 // Exact source text, trimmed: case and line breaks are meaningful in game strings ("SKILLS" vs "Skills").
 const englishKeySql = sql`btrim(${translations.englishText})`;
 
+/** Same English source, different approved Vietnamese texts. */
+export async function listApprovedConsistencyGroups(dismissed: string[] = []) {
+  return listGroups(translations.englishText, translations.vietnameseText, buildApprovedConsistencyGroups, dismissed);
+}
+
+/** Same approved Vietnamese text, different English sources: the two languages swap places in the rows and the groups. */
+export async function listApprovedReusedGroups(dismissed: string[] = []) {
+  return listGroups(translations.vietnameseText, translations.englishText, buildApprovedReusedGroups, dismissed);
+}
+
+type TextColumn = typeof translations.englishText | typeof translations.vietnameseText;
+
 /** Dismissal ids (see approvedConsistencyDismissalId) are applied before the cap so dismissed groups never hide later ones. */
-export async function listApprovedConsistencyGroups(dismissed: string[] = []): Promise<{
+async function listGroups(
+  shared: TextColumn,
+  variant: TextColumn,
+  buildGroups: typeof buildApprovedConsistencyGroups,
+  dismissed: string[]
+): Promise<{
   groups: ApprovedConsistencyGroup[];
   dismissedGroups: ApprovedConsistencyGroup[];
   visibleTotal: number;
@@ -25,16 +43,16 @@ export async function listApprovedConsistencyGroups(dismissed: string[] = []): P
   try {
     const rows = await db.execute<{
       key: string;
-      english_text: string;
-      vietnamese_text: string;
+      shared_text: string;
+      variant_text: string;
       translation_ids: number[];
       packs: string[];
     }>(sql`
       with variants as (
         select
-          ${englishKeySql} as key,
-          min(${translations.englishText}) as english_text,
-          ${translations.vietnameseText} as vietnamese_text,
+          btrim(${shared}) as key,
+          min(${shared}) as shared_text,
+          ${variant} as variant_text,
           array_agg(${translations.id} order by ${translations.id}) as translation_ids,
           array_agg(distinct ${translations.sourceScopeKey}) as packs
         from ${translations}
@@ -43,16 +61,16 @@ export async function listApprovedConsistencyGroups(dismissed: string[] = []): P
           and btrim(${translations.vietnameseText}) <> ''
         group by 1, 3
       )
-      select key, english_text, vietnamese_text, translation_ids, packs
+      select key, shared_text, variant_text, translation_ids, packs
       from variants
       where key in (select key from variants group by key having count(*) > 1)
     `);
 
-    const all = buildApprovedConsistencyGroups(
+    const all = buildGroups(
       rows.map((row) => ({
         key: row.key,
-        englishText: row.english_text,
-        vietnameseText: row.vietnamese_text,
+        englishText: row.shared_text,
+        vietnameseText: row.variant_text,
         translationIds: row.translation_ids,
         packs: row.packs,
       })),

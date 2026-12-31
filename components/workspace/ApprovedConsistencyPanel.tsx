@@ -8,6 +8,7 @@ import {
   approvedConsistencyDismissalId,
   listWithDismissalReset,
   parseDismissalIds,
+  type ApprovedConsistencyCheck,
   type ApprovedConsistencyGroup,
 } from '@/lib/approved-consistency';
 
@@ -23,22 +24,47 @@ type ConsistencyListing = {
 type PendingApply = { group: ApprovedConsistencyGroup; vietnameseText: string; count: number };
 
 const MAX_PACKS_SHOWN = 4;
-const DISMISSED_KEY = 'sims4hub-approved-consistency-dismissed';
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 focus-visible:ring-offset-1';
 
+// Each check has its own storage key, so the dismissals of one never touch the other.
+const CHECKS = {
+  inconsistent: {
+    tab: 'Một bản gốc, nhiều bản dịch',
+    dismissedKey: 'sims4hub-approved-consistency-dismissed',
+    run: 'Kiểm tra nhất quán giữa các pack',
+    found: 'bản tiếng Anh bị xung đột',
+    dismissedFound: 'bản tiếng Anh xung đột đã bỏ qua',
+    none: 'Không có xung đột: mỗi bản tiếng Anh chỉ có một bản dịch tiếng Việt đã duyệt.',
+    allDismissed: 'Mọi xung đột đã được bỏ qua.',
+    dismiss: 'Bỏ qua xung đột cho',
+    restore: 'Khôi phục xung đột đã bỏ qua cho',
+  },
+  reused: {
+    tab: 'Một bản dịch, nhiều bản gốc',
+    dismissedKey: 'sims4hub-approved-reused-dismissed',
+    run: 'Tìm bản dịch dùng cho nhiều bản tiếng Anh',
+    found: 'bản dịch dùng cho nhiều bản tiếng Anh',
+    dismissedFound: 'bản dịch dùng lại đã bỏ qua',
+    none: 'Không có bản dịch nào từ 3 từ trở lên dùng cho nhiều bản tiếng Anh khác nhau.',
+    allDismissed: 'Mọi bản dịch dùng lại đã được bỏ qua.',
+    dismiss: 'Bỏ qua bản dịch dùng lại',
+    restore: 'Khôi phục bản dịch dùng lại đã bỏ qua',
+  },
+} as const satisfies Record<ApprovedConsistencyCheck, Record<string, string>>;
+
 /** Dismissal ids (newest last) live in this browser only; anything that is not an array of valid ids is dropped. */
-function readDismissed(): string[] {
+function readDismissed(storageKey: string): string[] {
   try {
-    return parseDismissalIds(JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]'));
+    return parseDismissalIds(JSON.parse(localStorage.getItem(storageKey) ?? '[]'));
   } catch {
     return [];
   }
 }
 
-function writeDismissed(dismissed: string[]) {
+function writeDismissed(storageKey: string, dismissed: string[]) {
   try {
-    localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissed));
+    localStorage.setItem(storageKey, JSON.stringify(dismissed));
   } catch {
     // Storage blocked or full: the dismissal still applies until the page reloads.
   }
@@ -60,14 +86,55 @@ function formatPacks(packs: string[]): string {
   return packs.length > MAX_PACKS_SHOWN ? `${shown} +${packs.length - MAX_PACKS_SHOWN}` : shown;
 }
 
-export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void }) {
+/** Both checks of approved rows. The hidden tab stays mounted, so its result is still there on return. */
+export function ApprovedConsistencyPanel(props: { onApplied?: () => void; onOpenRow: (translationId: number) => void }) {
+  const [active, setActive] = useState<ApprovedConsistencyCheck>('inconsistent');
+  const checks = ['inconsistent', 'reused'] as const;
+
+  return (
+    <div className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2">
+      <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Kiểu kiểm tra bản đã duyệt">
+        {checks.map((check) => (
+          <button
+            key={check}
+            type="button"
+            role="tab"
+            id={`approved-${check}-tab`}
+            aria-selected={active === check}
+            aria-controls={`approved-${check}-panel`}
+            onClick={() => setActive(check)}
+            className={`rounded-md border border-amber-300 bg-white px-2 py-0.5 font-bold text-amber-950 transition hover:bg-amber-100 aria-selected:border-amber-600 aria-selected:bg-amber-100 ${FOCUS_RING}`}
+          >
+            {CHECKS[check].tab}
+          </button>
+        ))}
+      </div>
+      {checks.map((check) => (
+        <div key={check} role="tabpanel" id={`approved-${check}-panel`} aria-labelledby={`approved-${check}-tab`} hidden={active !== check}>
+          <ConsistencyCheck check={check} {...props} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ConsistencyCheck({
+  check,
+  onApplied,
+  onOpenRow,
+}: {
+  check: ApprovedConsistencyCheck;
+  onApplied?: () => void;
+  onOpenRow: (translationId: number) => void;
+}) {
+  const text = CHECKS[check];
   const [result, setResult] = useState<ConsistencyListing | null>(null);
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingApply | null>(null);
-  const [dismissedIds, setDismissedIds] = useState<string[]>(readDismissed);
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissed(text.dismissedKey));
   const [showDismissed, setShowDismissed] = useState(false);
 
   const dismissedKeys = new Set(result?.dismissedGroups.map((group) => group.key));
@@ -77,7 +144,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
     requestJson<ConsistencyListing>('/api/workspace/approved-consistency/list', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ dismissed: dismissals }),
+      body: JSON.stringify(check === 'reused' ? { dismissed: dismissals, check } : { dismissed: dismissals }),
     });
 
   const load = async (dismissals: string[] = dismissedIds) => {
@@ -88,7 +155,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
       setResult(
         await listWithDismissalReset(dismissals, fetchListing, () => {
           setDismissedIds([]);
-          writeDismissed([]);
+          writeDismissed(text.dismissedKey, []);
         })
       );
     } catch (loadError) {
@@ -100,7 +167,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
 
   const updateDismissed = (next: string[]) => {
     setDismissedIds(next);
-    writeDismissed(next);
+    writeDismissed(text.dismissedKey, next);
     void load(next);
   };
 
@@ -140,7 +207,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
   };
 
   return (
-    <div className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2">
+    <>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -149,13 +216,13 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
           className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
-          Kiểm tra nhất quán giữa các pack
+          {text.run}
         </button>
         {result ? (
           <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold">
             {result.visibleTotal > result.groups.length
               ? `Đang hiện ${result.groups.length} / ${result.visibleTotal}`
-              : `${result.visibleTotal} bản tiếng Anh bị xung đột`}
+              : `${result.visibleTotal} ${text.found}`}
           </span>
         ) : null}
         {result && result.dismissedTotal > 0 ? (
@@ -163,7 +230,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
             type="button"
             onClick={() => setShowDismissed((value) => !value)}
             aria-pressed={showDismissed}
-            aria-label={`${showDismissed ? 'Ẩn' : 'Hiện'} ${result.dismissedTotal} bản tiếng Anh xung đột đã bỏ qua`}
+            aria-label={`${showDismissed ? 'Ẩn' : 'Hiện'} ${result.dismissedTotal} ${text.dismissedFound}`}
             className={`rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
           >
             {result.dismissedTotal} đã bỏ qua · {showDismissed ? 'Ẩn' : 'Hiện'}
@@ -175,12 +242,10 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
         <div className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 font-semibold text-rose-700">{error}</div>
       ) : null}
       {result && result.visibleTotal === 0 && result.dismissedTotal === 0 ? (
-        <div className="mt-2 text-amber-900/80">
-          Không có xung đột: mỗi bản tiếng Anh chỉ có một bản dịch tiếng Việt đã duyệt.
-        </div>
+        <div className="mt-2 text-amber-900/80">{text.none}</div>
       ) : null}
       {result && result.visibleTotal === 0 && result.dismissedTotal > 0 && !showDismissed ? (
-        <div className="mt-2 text-amber-900/80">Mọi xung đột đã được bỏ qua.</div>
+        <div className="mt-2 text-amber-900/80">{text.allDismissed}</div>
       ) : null}
       {listed.length > 0 ? (
         <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -198,7 +263,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                     type="button"
                     onClick={() => restore(group)}
                     disabled={applying || loading}
-                    aria-label={`Khôi phục xung đột đã bỏ qua cho ${group.englishText}`}
+                    aria-label={`${text.restore} ${group.englishText}`}
                     className={`shrink-0 rounded-md border border-amber-500 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
                   >
                     Khôi phục
@@ -208,7 +273,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                     type="button"
                     onClick={() => dismiss(group)}
                     disabled={applying || loading}
-                    aria-label={`Bỏ qua xung đột cho ${group.englishText}`}
+                    aria-label={`${text.dismiss} ${group.englishText}`}
                     className={`shrink-0 rounded-md border border-amber-500 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
                   >
                     Bỏ qua
@@ -223,17 +288,38 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                       <div className="text-[10px] text-muted-foreground">
                         {variant.count} dòng · {formatPacks(variant.packs)}
                       </div>
+                      {check === 'reused' ? (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {variant.translationIds.map((id) => (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => onOpenRow(id)}
+                              aria-label={`Mở dòng ${id}`}
+                              className={`rounded border border-amber-300 bg-white px-1.5 py-0.5 font-bold text-amber-950 transition hover:bg-amber-100 ${FOCUS_RING}`}
+                            >
+                              #{id}
+                            </button>
+                          ))}
+                          {variant.count > variant.translationIds.length ? (
+                            <span>+{variant.count - variant.translationIds.length} dòng</span>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPending({ group, vietnameseText: variant.vietnameseText, count: group.totalCount - variant.count })
-                      }
-                      disabled={applying || loading}
-                      className="shrink-0 rounded-md border border-amber-600 bg-amber-600 px-2 py-0.5 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      Dùng cho tất cả
-                    </button>
+                    {/* The reused check is for review only: rewriting approved text needs its own decision. */}
+                    {check === 'inconsistent' ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPending({ group, vietnameseText: variant.vietnameseText, count: group.totalCount - variant.count })
+                        }
+                        disabled={applying || loading}
+                        className="shrink-0 rounded-md border border-amber-600 bg-amber-600 px-2 py-0.5 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Dùng cho tất cả
+                      </button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -255,6 +341,6 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
         onCancel={() => setPending(null)}
         onConfirm={() => void apply()}
       />
-    </div>
+    </>
   );
 }

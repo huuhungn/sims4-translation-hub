@@ -1,9 +1,14 @@
 // Cross-pack consistency check for approved translations: the same English text (normalised in SQL by the
 // service) approved with 2+ different Vietnamese texts. The idea mirrors Weblate's "Inconsistent" check;
-// this is an independent implementation.
+// this is an independent implementation. The "reused" check below is its reverse.
+
+import { stripProtectedSyntax } from '@/domain/text/protected-syntax';
 
 export const APPROVED_CONSISTENCY_MAX_GROUPS = 200;
 export const APPROVED_CONSISTENCY_MAX_IDS = 50;
+export const APPROVED_REUSED_MIN_WORDS = 3;
+
+export type ApprovedConsistencyCheck = 'inconsistent' | 'reused';
 
 /** One (normalised English key, Vietnamese text) bucket as returned by the grouping query. */
 export type ApprovedConsistencyVariantRow = {
@@ -71,6 +76,29 @@ export function buildApprovedConsistencyGroups(
     }))
     .sort((a, b) => b.totalCount - a.totalCount || a.key.localeCompare(b.key))
     .slice(0, maxGroups);
+}
+
+/**
+ * The reverse check: one approved Vietnamese text used for 2+ different English sources. It reuses the group shape with
+ * the two languages swapped: `key` and `englishText` hold the Vietnamese text, `variants[].vietnameseText` the English
+ * sources. Sources that differ only in case or spacing are one variant, and a target under 3 words never forms a group,
+ * because a short label may rightly serve several sources.
+ */
+export function buildApprovedReusedGroups(
+  rows: ApprovedConsistencyVariantRow[],
+  maxGroups: number = APPROVED_CONSISTENCY_MAX_GROUPS
+): ApprovedConsistencyGroup[] {
+  const spellings = new Map<string, string>();
+  const merged = rows
+    .filter((row) => stripProtectedSyntax(row.key).split(/\s+/).filter(Boolean).length >= APPROVED_REUSED_MIN_WORDS)
+    // Sorted, so the spelling that stands for a source (and with it the dismissal id) does not depend on row order.
+    .sort((a, b) => Number(a.vietnameseText > b.vietnameseText) - Number(a.vietnameseText < b.vietnameseText))
+    .map((row) => {
+      const source = JSON.stringify([row.key, row.vietnameseText.replace(/\s+/g, ' ').trim().toLowerCase()]);
+      if (!spellings.has(source)) spellings.set(source, row.vietnameseText);
+      return { ...row, vietnameseText: spellings.get(source)! };
+    });
+  return buildApprovedConsistencyGroups(merged, maxGroups);
 }
 
 /** Identity of a group's current set of distinct Vietnamese variants; order and counts do not matter. */

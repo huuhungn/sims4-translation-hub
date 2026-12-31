@@ -3913,6 +3913,9 @@ files, as the header of `lib/community-tm-import.ts` does.
 - Acceptance: the panel shows a "reused" tab with groups that can be dismissed. Without the new field, the
   inconsistent tab and its API response are byte-identical to today.
 - Rollback: `REVERT`.
+- **Roadmap correction** (at execution, 2026-12-31; scope and data safety unchanged): `Files` also needs
+  `components/workspace/WorkspaceListPane.tsx`, one prop. Step 4 links each row to the workspace, and since W9-04h the
+  function that opens a row (`handleOpenAuditRow`) reaches the panel only through that component.
 
 ### W11-02 Candidate score goes stale when the English source changes
 - Type: behavior-change; Size: ~150; Deps: W10-01; Parallel: no with W11-05a (`services/evaluation.service.ts` is never

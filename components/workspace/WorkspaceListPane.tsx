@@ -313,6 +313,7 @@ export function WorkspaceListPane({
                   )}
                   <ApprovedConsistencyPanel
                     onApplied={() => refreshWorkspaceData({ list: true, detail: true, suggestions: true })}
+                    onOpenRow={handleOpenAuditRow}
                   />
                 </div>
               ) : null}

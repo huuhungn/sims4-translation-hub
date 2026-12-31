@@ -1,8 +1,8 @@
 'use client';
 
-import React, { Suspense, startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import React, { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { VirtuosoHandle } from 'react-virtuoso';
 import {
@@ -29,8 +29,6 @@ import {
 } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
 import { getNextMissingTag } from '@/lib/missing-tag';
-import { findRowToOpen } from '@/lib/workspace-open-row';
-import { getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
 import { isProtectedStatus } from '@/domain/translation-status';
 import type {
@@ -60,11 +58,14 @@ import { handOffFocus } from '@/hooks/workspace/focus-handoff';
 import { useApprovedAudit } from '@/hooks/workspace/useApprovedAudit';
 import { useConfirmDialog } from '@/hooks/workspace/useConfirmDialog';
 import { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
+import { usePageJump } from '@/hooks/workspace/usePageJump';
 import { useQueueFollowUp } from '@/hooks/workspace/useQueueFollowUp';
+import { useRowNavigation } from '@/hooks/workspace/useRowNavigation';
 import { useSuggestionActions } from '@/hooks/workspace/useSuggestionActions';
 import { useVanillaWorkspaceSync } from '@/hooks/workspace/useVanillaWorkspaceSync';
 import { useWorkspaceBulkActions } from '@/hooks/workspace/useWorkspaceBulkActions';
 import { useWorkspaceEditHistory } from '@/hooks/workspace/useWorkspaceEditHistory';
+import { hasWorkspaceFocusTarget, useWorkspaceFocusRequest } from '@/hooks/workspace/useWorkspaceFocusRequest';
 import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
@@ -78,7 +79,6 @@ import {
   getWorkspaceRowKeyAction,
   getWorkspaceShortcutAction,
 } from '@/lib/workspace-shortcuts';
-import { buildWorkspaceFocusHref, buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import {
   buildTranslationReviewAudit,
   type ReviewGlossaryEntry,
@@ -101,11 +101,7 @@ import {
   compactActionButtonBase,
   actionButtonVariants,
 } from '@/app/workspace/_lib/constants';
-import {
-  WORKSPACE_DEFAULT_PAGE_SIZE,
-  clampWorkspacePageSize,
-  getJumpEndMessage,
-} from '@/app/workspace/_lib/paging';
+import { WORKSPACE_DEFAULT_PAGE_SIZE } from '@/app/workspace/_lib/paging';
 import {
   hasBlockingEvaluationRisk,
   isSafeRecommendedWorkspaceOption,
@@ -137,59 +133,7 @@ import {
 import { buildTextDiff } from '@/app/workspace/_lib/text-diff';
 import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 
-function buildResolvedFocusScopedHref(
-  pathname: string,
-  currentSearchParams: string,
-  item: WorkspaceListItem & { projectId?: string | null; projectKind?: ProjectKind | null }
-): string {
-  const currentParams = new URLSearchParams(currentSearchParams);
-  const params = new URLSearchParams();
-  const workspaceKind = item.projectKind ?? (currentParams.get('kind') as ProjectKind | null);
-  const projectId = item.projectId ?? currentParams.get('projectId');
-  const fileId = item.fileId ?? currentParams.get('fileId');
-
-  if (workspaceKind === 'vanilla' || workspaceKind === 'mod') {
-    params.set('kind', workspaceKind);
-  }
-  if (projectId) {
-    params.set('projectId', projectId);
-  }
-  if (fileId) {
-    params.set('fileId', fileId);
-  }
-  if (workspaceKind === 'vanilla') {
-    const pack = item.sourceScopeKind === 'pack'
-      ? item.sourceScopeKey
-      : item.dlcTag || item.entryPack || currentParams.get('packs');
-    if (pack) {
-      params.set('packs', pack);
-    }
-  }
-
-  const query = params.toString();
-  return query ? `${pathname}?${query}` : pathname;
-}
-
-function hasWorkspaceFocusTarget(searchParamsValue: string): boolean {
-  const params = new URLSearchParams(searchParamsValue);
-  return (
-    params.has('focusTranslationId') ||
-    params.has('translationId') ||
-    params.has('focusInstanceId') ||
-    params.has('instanceId')
-  );
-}
-
-function getWorkspaceFocusSourceLabel(source: string | null): string {
-  if (source === 'glossary_review') {
-    return 'Soát bảng thuật ngữ';
-  }
-  return 'Tác vụ AI';
-}
-
 function WorkspacePageContent() {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchParamsKey = searchParams.toString();
   const openingWorkspaceFocus = useMemo(() => hasWorkspaceFocusTarget(searchParamsKey), [searchParamsKey]);
@@ -197,7 +141,6 @@ function WorkspacePageContent() {
   const [detailRefreshToken, setDetailRefreshToken] = useState(0);
   const [suggestionsRefreshToken, setSuggestionsRefreshToken] = useState(0);
   const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItem | null>(null);
-  const [highlightedExternalRowId, setHighlightedExternalRowId] = useState<string | null>(null);
   const {
     optionsLoading,
     optionsError,
@@ -377,8 +320,6 @@ function WorkspacePageContent() {
     fileId: selectedFileId,
     refreshToken: detailRefreshToken,
   });
-  const [pageJumpValue, setPageJumpValue] = useState('1');
-  const [pageSizeValue, setPageSizeValue] = useState(String(WORKSPACE_DEFAULT_PAGE_SIZE));
   const [replaceModalOpen, setReplaceModalOpen] = useState(false);
   const [replaceFindWhat, setReplaceFindWhat] = useState('');
   const [replaceWithValue, setReplaceWithValue] = useState('');
@@ -552,9 +493,6 @@ function WorkspacePageContent() {
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
   const selectedIdRef = useRef<string | null>(null);
-  const focusRequestKeyRef = useRef<string | null>(null);
-  const focusScopeResetKeyRef = useRef<string | null>(null);
-  const skipNextFocusScopeResetRef = useRef(false);
   const listLoadingRef = useRef(false);
   const processingIdSetRef = useRef<Set<string>>(new Set());
   const refreshList = useCallback(() => {
@@ -581,116 +519,25 @@ function WorkspacePageContent() {
     [refreshDetail, refreshList, refreshSuggestions]
   );
 
-  const workspaceFocusRequest = useMemo(() => {
-    const params = new URLSearchParams(searchParamsKey);
-    const focusTranslationId = params.get('focusTranslationId') ?? params.get('translationId');
-    const focusInstanceId = params.get('focusInstanceId') ?? params.get('instanceId');
-    const focusPack = params.get('focusPack');
-    const focusSourceScopeKind = params.get('focusSourceScopeKind');
-    const focusSourceScopeKey = params.get('focusSourceScopeKey');
-    const focusProjectId = params.get('projectId');
-    const focusFileId = params.get('fileId');
-    const focusSource = params.get('focusSource');
-
-    if (!focusTranslationId && !focusInstanceId) {
-      return null;
-    }
-
-    const key = [
-      focusTranslationId ?? '',
-      focusInstanceId ?? '',
-      focusPack ?? '',
-      focusSourceScopeKind ?? '',
-      focusSourceScopeKey ?? '',
-      focusProjectId ?? '',
-      focusFileId ?? '',
-      focusSource ?? '',
-    ].join('|');
-
-    return {
-      key,
-      focusTranslationId,
-      focusInstanceId,
-      focusPack,
-      focusSourceScopeKind,
-      focusSourceScopeKey,
-      focusProjectId,
-      focusFileId,
-      focusSource,
-    };
-  }, [searchParamsKey]);
-
-  useEffect(() => {
-    if (!workspaceFocusRequest) return;
-    if (focusRequestKeyRef.current === workspaceFocusRequest.key) return;
-    focusRequestKeyRef.current = workspaceFocusRequest.key;
-
-    const controller = new AbortController();
-    let cancelled = false;
-
-    const resolveFocus = async () => {
-      const params = new URLSearchParams();
-      if (workspaceFocusRequest.focusTranslationId) {
-        params.set('focusTranslationId', workspaceFocusRequest.focusTranslationId);
-      }
-      if (workspaceFocusRequest.focusInstanceId) {
-        params.set('focusInstanceId', workspaceFocusRequest.focusInstanceId);
-      }
-      if (workspaceFocusRequest.focusPack) {
-        params.set('focusPack', workspaceFocusRequest.focusPack);
-      }
-      if (workspaceFocusRequest.focusSourceScopeKind) {
-        params.set('focusSourceScopeKind', workspaceFocusRequest.focusSourceScopeKind);
-      }
-      if (workspaceFocusRequest.focusSourceScopeKey) {
-        params.set('focusSourceScopeKey', workspaceFocusRequest.focusSourceScopeKey);
-      }
-      if (workspaceFocusRequest.focusProjectId ?? selectedProjectId) {
-        params.set('projectId', workspaceFocusRequest.focusProjectId ?? selectedProjectId ?? '');
-      }
-      if (workspaceFocusRequest.focusFileId ?? selectedFileId) {
-        params.set('fileId', workspaceFocusRequest.focusFileId ?? selectedFileId ?? '');
-      }
-
-      try {
-        const target = await workspaceApi.resolveFocusTarget(params, controller.signal);
-        if (cancelled) return;
-
-        setFocusedExternalItem(target.item);
-        setSelectedIds([]);
-        setAllWorkspaceSelected(false);
-        setSelectedId(target.rowId);
-        setHighlightedExternalRowId(target.rowId);
-        const focusSourceLabel = getWorkspaceFocusSourceLabel(workspaceFocusRequest.focusSource);
-        setSuccessMessage(`Đã mở ${target.item.instanceId} từ ${focusSourceLabel}.`);
-        skipNextFocusScopeResetRef.current = true;
-        router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, target.item), { scroll: false });
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') return;
-        if (!cancelled) {
-          setFocusedExternalItem(null);
-          setErrorMessage(error instanceof Error ? error.message : 'Không xác định được dòng cần mở trong Không gian dịch.');
-          router.replace(buildWorkspaceScopedHref(pathname, searchParamsKey), { scroll: false });
-        }
-      }
-    };
-
-    void resolveFocus();
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [
-    pathname,
-    router,
+  const { highlightedExternalRowId, setHighlightedExternalRowId } = useWorkspaceFocusRequest({
     searchParamsKey,
-    selectedFileId,
     selectedProjectId,
+    selectedFileId,
+    scopeKey,
+    workspacePage,
+    workspacePageSize,
+    statusFilter,
+    sourceFilter,
+    aiScoreFilter,
+    contentFilter,
+    deferredSearchQuery,
+    setFocusedExternalItem,
     setSelectedId,
     setSelectedIds,
-    workspaceFocusRequest,
-  ]);
+    setAllWorkspaceSelected,
+    setErrorMessage,
+    setSuccessMessage,
+  });
 
   const workspaceKindOptions = useMemo<WorkspaceScopeOption[]>(
     () => [
@@ -764,38 +611,7 @@ function WorkspacePageContent() {
     () => (pinnedFocusedItem ? [pinnedFocusedItem, ...items] : items),
     [items, pinnedFocusedItem]
   );
-  // Follows the selection only (arrow keys, jump to unapproved, approve and advance): a list refresh must not scroll.
-  const scrollSelectedRowIntoView = useEffectEvent((isCurrent: () => boolean) => {
-    const index = visibleItems.findIndex((item) => item.id === selectedId);
-    if (index < 0) return;
-    virtuosoRef.current?.scrollIntoView({
-      index,
-      // The focus follows the selection when it was on a row, or the next key would act from the old row.
-      done: () => {
-        // A scroll that ends late must not pull the focus back to a row the selection has left.
-        if (!selectedId || !isCurrent() || !document.activeElement?.matches('[data-workspace-row]')) return;
-        document
-          .querySelector<HTMLElement>(`[data-workspace-row="${CSS.escape(selectedId)}"]`)
-          ?.focus({ preventScroll: true });
-      },
-    });
-  });
-  useEffect(() => {
-    let current = true;
-    scrollSelectedRowIntoView(() => current);
-    return () => {
-      current = false;
-    };
-  }, [selectedId]);
   const processingIdSet = useMemo(() => new Set(processingIds), [processingIds]);
-  useEffect(() => {
-    if (!highlightedExternalRowId) return;
-    const timeout = window.setTimeout(() => {
-      setHighlightedExternalRowId((current) => (current === highlightedExternalRowId ? null : current));
-    }, 7000);
-    return () => window.clearTimeout(timeout);
-  }, [highlightedExternalRowId]);
-
   const selectableVisibleItemIds = useMemo(
     () => items.filter((item) => !processingIdSet.has(item.id)).map((item) => item.id),
     [items, processingIdSet]
@@ -870,14 +686,6 @@ function WorkspacePageContent() {
   }, [allWorkspaceSelected]);
 
   useEffect(() => {
-    setPageJumpValue(String(workspacePage));
-  }, [workspacePage]);
-
-  useEffect(() => {
-    setPageSizeValue(String(workspacePageSize));
-  }, [workspacePageSize]);
-
-  useEffect(() => {
     itemsRef.current = items;
   }, [items]);
 
@@ -888,40 +696,6 @@ function WorkspacePageContent() {
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
-
-  useEffect(() => {
-    const resetKey = [
-      scopeKey ?? 'no-scope',
-      workspacePage,
-      workspacePageSize,
-      statusFilter,
-      sourceFilter,
-      aiScoreFilter,
-      contentFilter,
-      deferredSearchQuery.trim(),
-    ].join(':');
-    if (focusScopeResetKeyRef.current === null) {
-      focusScopeResetKeyRef.current = resetKey;
-      return;
-    }
-    if (focusScopeResetKeyRef.current !== resetKey) {
-      focusScopeResetKeyRef.current = resetKey;
-      if (skipNextFocusScopeResetRef.current) {
-        skipNextFocusScopeResetRef.current = false;
-        return;
-      }
-      setFocusedExternalItem(null);
-    }
-  }, [
-    aiScoreFilter,
-    contentFilter,
-    deferredSearchQuery,
-    scopeKey,
-    sourceFilter,
-    statusFilter,
-    workspacePage,
-    workspacePageSize,
-  ]);
 
   const {
     draftText,
@@ -1014,81 +788,71 @@ function WorkspacePageContent() {
     setSelectedId((current) => current && rename(current));
   }, [draftSyncStateRef, setPendingTextOverrides, setSelectedId, setSelectedIds]);
 
-  // A move to the next unapproved row that waits for another page. `from` and `fromState` are what the list showed at
-  // the start. Until it ends the draft, the ticks and the open row are locked: the landing would drop a change to them.
-  const pageJumpRef = useRef<(PageJump & { from: { page: number }; fromState: typeof listState }) | null>(null);
-  const setPageJump = useCallback((jump: typeof pageJumpRef.current) => {
-    pageJumpRef.current = jump;
-    setPageJumping(jump !== null);
-  }, []);
-  useEffect(() => {
-    setPageJump(null);
-  }, [aiScoreFilter, contentFilter, deferredSearchQuery, scopeKey, setPageJump, sortOrder, sourceFilter, statusFilter, workspacePageSize]);
+  const clearSelection = useCallback(() => {
+    setAllWorkspaceSelected(false);
+    clearSelectionState();
+  }, [clearSelectionState]);
 
-  // After the draft effect of useDraftEditor above: a rename here changes its ref, and it must not see that with the old selection.
-  const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
-  useEffect(() => {
-    const openRowInList = items.some((item) => item.id === selectedId);
-    if (openRowInList) rowsWithOpenRowRef.current = items;
-
-    const jump = pageJumpRef.current;
-    const loadFailed = listState.kind === 'error' || (listState.kind === 'ready' && Boolean(listState.refreshError));
-    if (jump && loadFailed && listState !== jump.fromState) {
-      setPageJump(null);
-    } else if (jump && loadedWorkspacePage && loadedWorkspacePage !== jump.from && loadedWorkspacePage.page === workspacePage) {
-      const step = getPageJumpStep(jump, { rows: items, page: workspacePage, totalPages: workspaceTotalPages });
-      if ('page' in step) {
-        setPageJump({ ...jump, page: step.page, pagesLeft: jump.pagesLeft - 1, from: loadedWorkspacePage, fromState: listState });
-        setWorkspacePage(step.page);
-        return;
-      }
-      setPageJump(null);
-      if ('open' in step) {
-        setSelectedId(step.open);
-        return;
-      }
-      setSuccessMessage(
-        step.stop === 'limit'
-          ? `Đã xem ${PAGE_JUMP_LIMIT} trang mà chưa gặp dòng chưa duyệt. Bấm lại để tìm tiếp, hoặc lọc theo trạng thái cho nhanh.`
-          : getJumpEndMessage(jump)
-      );
-    }
-
-    if (listState.kind !== 'ready' && listState.kind !== 'empty') {
-      return;
-    }
-
-    if (items.length === 0) {
-      if (listState.kind === 'empty' && selectedId !== focusedExternalItem?.id) {
-        setSelectedId(null);
-      }
-      return;
-    }
-
-    if (!selectedId || (!openRowInList && selectedId !== focusedExternalItem?.id)) {
-      const nextId = findRowToOpen(items, selectedId, rowsWithOpenRowRef.current);
-      const sourceOf = (rows: WorkspaceListItem[], id: string | null) => rows.find((item) => item.id === id)?.sourceId;
-      const openSourceId = sourceOf(rowsWithOpenRowRef.current, selectedId);
-      if (selectedId && nextId && openSourceId && openSourceId === sourceOf(items, nextId)) {
-        // Translated in another tab: the same row, so its unsaved draft stays.
-        renameRow(selectedId, nextId);
-      } else {
-        setSelectedId(nextId);
-      }
-    }
-  }, [
-    focusedExternalItem?.id,
+  // After useDraftEditor above: a rename here changes its ref, and its effect must not see that with the old selection.
+  const {
+    pageJumpRef,
+    startPageJumpRef,
+    pageJumpValue,
+    setPageJumpValue,
+    pageSizeValue,
+    setPageSizeValue,
+    goToWorkspacePage,
+    applyPageJumpValue,
+    applyPageSizeValue,
+  } = usePageJump({
     items,
+    itemsRef,
     listState,
     loadedWorkspacePage,
-    renameRow,
+    workspacePage,
+    workspacePageSize,
+    workspaceTotalPages,
     selectedId,
-    setPageJump,
+    selectedIds,
+    allWorkspaceSelected,
+    focusedExternalItem,
+    scopeKey,
+    statusFilter,
+    sourceFilter,
+    aiScoreFilter,
+    contentFilter,
+    deferredSearchQuery,
+    sortOrder,
+    hasActiveWorkspaceFilter,
+    setPageJumping,
     setSelectedId,
     setWorkspacePage,
-    workspacePage,
-    workspaceTotalPages,
-  ]);
+    setWorkspacePageSize,
+    setErrorMessage,
+    setSuccessMessage,
+    renameRow,
+    clearSelection,
+    refreshList,
+  });
+
+  const { draftBlocksMoveRef, handleOpenAuditRow, selectNextWorkspaceRow } = useRowNavigation({
+    visibleItems,
+    selectedId,
+    selectedProjectId,
+    draftText,
+    virtuosoRef,
+    itemsRef,
+    selectedIdRef,
+    pageJumpRef,
+    startPageJumpRef,
+    initialDraftTextRef,
+    draftSyncStateRef,
+    setSelectedId,
+    setFocusedExternalItem,
+    setHighlightedExternalRowId,
+    setErrorMessage,
+    setSuccessMessage,
+  });
 
   useEffect(() => {
     listLoadingRef.current = initialListLoading;
@@ -1197,37 +961,6 @@ function WorkspacePageContent() {
     draftSyncStateRef.current = { selectedId: null, sourceKey: null, dirty: false };
     setDetailRefreshToken((current) => current + 1);
   };
-
-  const clearSelection = useCallback(() => {
-    setAllWorkspaceSelected(false);
-    clearSelectionState();
-  }, [clearSelectionState]);
-
-  const goToWorkspacePage = useCallback(
-    (nextPage: number) => {
-      const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
-      clearSelection();
-      setPageJump(null);
-      setWorkspacePage(safePage);
-    },
-    [clearSelection, setPageJump, setWorkspacePage, workspaceTotalPages]
-  );
-
-  const applyPageJumpValue = useCallback(() => {
-    const parsed = Math.floor(Number(pageJumpValue)) || workspacePage;
-    const page = Math.min(Math.max(1, parsed), Math.max(1, workspaceTotalPages));
-    setPageJumpValue(String(page));
-    // Leaving the field without a new page keeps the ticked rows.
-    if (page !== workspacePage) goToWorkspacePage(page);
-  }, [goToWorkspacePage, pageJumpValue, workspacePage, workspaceTotalPages]);
-
-  const applyPageSizeValue = useCallback(() => {
-    const parsed = Number(pageSizeValue);
-    const nextPageSize = clampWorkspacePageSize(parsed);
-    clearSelection();
-    setWorkspacePageSize(nextPageSize);
-    setPageSizeValue(String(nextPageSize));
-  }, [clearSelection, pageSizeValue, setWorkspacePageSize]);
 
   const removeItemAndAdvance = (id: string) => {
     const currentIndex = items.findIndex((item) => item.id === id);
@@ -1589,13 +1322,13 @@ function WorkspacePageContent() {
       setAllWorkspaceSelected(false);
     }
     selectionHandleInteraction(event, id, index, isCheckboxClick);
-  }, [selectionHandleInteraction]);
+  }, [pageJumpRef, selectionHandleInteraction]);
 
   const handleCheckboxInteraction = useCallback((id: string, index: number) => {
     if (pageJumpRef.current) return;
     setAllWorkspaceSelected(false);
     selectionHandleCheckboxInteraction(id, index);
-  }, [selectionHandleCheckboxInteraction]);
+  }, [pageJumpRef, selectionHandleCheckboxInteraction]);
 
   const toggleSelectAllVisible = useCallback(() => {
     if (pageJumpRef.current) return;
@@ -1608,7 +1341,7 @@ function WorkspacePageContent() {
     }
 
     setSelectedIds((current) => [...new Set([...current, ...selectableVisibleItemIds])]);
-  }, [allVisibleSelected, selectableVisibleItemIds, setSelectedIds]);
+  }, [allVisibleSelected, pageJumpRef, selectableVisibleItemIds, setSelectedIds]);
 
   const selectAllAcrossWorkspace = () => {
     if (pageJumpRef.current) return;
@@ -1770,91 +1503,6 @@ function WorkspacePageContent() {
   const handleBulkApproveRef = useRef(handleBulkApprove);
   handleApproveSuggestionRef.current = handleApproveSuggestion;
   handleBulkApproveRef.current = handleBulkApprove;
-
-  const draftBlocksMove = () => {
-    const unsaved = draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current;
-    if (unsaved) setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
-    return unsaved;
-  };
-  const draftBlocksMoveRef = useRef(draftBlocksMove);
-  draftBlocksMoveRef.current = draftBlocksMove;
-
-  /** Opens a row of the audit above the list, whatever the filters show. A row of another project opens in a new tab. */
-  const auditRowRequestRef = useRef(0);
-  const openAuditRow = async (translationId: number) => {
-    if (draftBlocksMove()) return;
-    const request = ++auditRowRequestRef.current;
-    const openId = selectedIdRef.current;
-    // Another click, another open row, a page jump or a draft typed while this row was loading wins.
-    const overtaken = () => request !== auditRowRequestRef.current || openId !== selectedIdRef.current || pageJumpRef.current !== null;
-    try {
-      const { item, rowId } = await workspaceApi.fetchRowToOpen(translationId);
-      if (overtaken()) return;
-
-      if (item.projectId !== selectedProjectId) {
-        const opened = window.open(buildWorkspaceFocusHref({ translationId, projectId: item.projectId, fileId: item.fileId }), '_blank');
-        if (opened) setSuccessMessage('Dòng này thuộc dự án khác nên đã mở ở tab mới.');
-        else setErrorMessage('Dòng này thuộc dự án khác. Hãy cho phép trang mở tab mới rồi bấm lại.');
-        return;
-      }
-      if (draftBlocksMoveRef.current()) return;
-      setErrorMessage(null);
-      setFocusedExternalItem(item);
-      setSelectedId(rowId);
-      setHighlightedExternalRowId(rowId);
-    } catch (error) {
-      if (!overtaken()) setErrorMessage(error instanceof Error ? error.message : 'Không mở được dòng này.');
-    }
-  };
-  const openAuditRowRef = useRef(openAuditRow);
-  openAuditRowRef.current = openAuditRow;
-  // The same function on every render, so typing a draft does not render the list again.
-  const handleOpenAuditRow = useCallback((translationId: number) => void openAuditRowRef.current(translationId), []);
-
-  /** Goes on to the pages after (or before) this one when it holds no row to move to. */
-  const startPageJump = (direction: 1 | -1, unapprovedOnly: boolean) => {
-    if (pageJumpRef.current || !loadedWorkspacePage) return;
-    // After a failed load the rows are still those of the page before it.
-    const { page: shownPage } = loadedWorkspacePage;
-    // Under a filter the rows saved or approved here leave this page at the next load and rows of the next page slide
-    // into their place, so this page is loaded again first.
-    const page = direction === 1 && hasActiveWorkspaceFilter ? shownPage : shownPage + direction;
-    const jump = {
-      direction,
-      unapprovedOnly,
-      page,
-      pagesLeft: PAGE_JUMP_LIMIT,
-      seen: new Set(itemsRef.current.map(pageJumpRowKey)),
-      from: loadedWorkspacePage,
-      fromState: listState,
-    };
-    if (page < 1 || page > workspaceTotalPages || (unapprovedOnly && statusFilter === 'approved')) {
-      setSuccessMessage(getJumpEndMessage(jump));
-      return;
-    }
-    if (selectedIds.length > 0 || allWorkspaceSelected) {
-      setErrorMessage('Dòng tiếp theo nằm ở trang khác. Hãy bỏ chọn các dòng đang tích rồi chuyển, vì sang trang sẽ mất các dấu tích.');
-      return;
-    }
-    setPageJump(jump);
-    setErrorMessage(null);
-    if (page === workspacePage) refreshList();
-    else setWorkspacePage(page);
-  };
-  const startPageJumpRef = useRef(startPageJump);
-  startPageJumpRef.current = startPageJump;
-
-  const selectNextWorkspaceRow = useCallback(() => {
-    const currentSelectedId = selectedIdRef.current;
-    const safeItems = itemsRef.current;
-    if (!currentSelectedId || safeItems.length === 0) return;
-    const currentIndex = safeItems.findIndex((item) => item.id === currentSelectedId);
-    if (currentIndex >= 0 && currentIndex < safeItems.length - 1) {
-      setSelectedId(safeItems[currentIndex + 1].id);
-    } else if (currentIndex >= 0) {
-      startPageJumpRef.current(1, false);
-    }
-  }, [setSelectedId]);
 
   const handleApproveRecommendedAndAdvance = useCallback(async () => {
     // Options from the previous row stay in state until the new row's fetch succeeds.
@@ -2040,6 +1688,7 @@ function WorkspacePageContent() {
   }, [
     confirmDialog,
     displaySuggestions,
+    draftBlocksMoveRef,
     draftText,
     draftTextareaRef,
     handleCopySourceToDraft,
@@ -2051,12 +1700,14 @@ function WorkspacePageContent() {
     insertIntoDraft,
     nextMissingTag,
     openFindReplaceModal,
+    pageJumpRef,
     replaceModalOpen,
     savingSuggestion,
     selectedId,
     selectedIds.length,
     setSelectedId,
     setSelectedIds,
+    startPageJumpRef,
     suggestionsLoadedFor,
     suggestionsLoading,
     warningApproval,

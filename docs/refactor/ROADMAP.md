@@ -3579,9 +3579,18 @@ W9-08 and D6 wait for them.
   the queue state) runs later in the same commit; no effect in between reads or writes the tracked rows.
 
 ### W9-04e Workspace page hooks (verbatim): page jump, row navigation, focus request, opening an audit row
-- Type: pure-move; Size: block moves plus wiring; Deps: W9-04d; Parallel: as W9-04a; OWNER-NOTIFY: no
-- Goal: the page jump, the row navigation, the focus request from the URL and opening an audit row.
+- Type: pure-move; Size: ~440 moved plus ~280 wiring; Deps: W9-04d; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: `useWorkspaceFocusRequest` opens the row the URL asks for and drops it on a new scope; `usePageJump` holds the
+  moves between pages, the page fields and the row that opens after a load; `useRowNavigation` holds the scroll to the
+  open row, the unsaved-draft guard, the next row and opening an audit row.
+- Files: `app/workspace/page.tsx`, `hooks/workspace/{useWorkspaceFocusRequest,usePageJump,useRowNavigation}.ts` (new).
 - Verify / Rollback: as W9-04a.
+- Note on effect order: `useWorkspaceFocusRequest` is called where the focus effect was; its highlight timer and its reset
+  on a new scope run earlier in the same commit, past effects that touch none of their state. `usePageJump` is called after
+  `renameRow`, so the effect that opens a row still runs after the draft effect of `useDraftEditor`; the two effects that
+  copy the page and the page size into their fields move down to it. The scroll effect moves down to `useRowNavigation`,
+  which needs the draft and the page jump; it reads the rows and the selection of the same render as before.
+- `pageJumping`, `focusedExternalItem` and `renameRow` stay in the page: earlier hooks or later blocks need them.
 
 ### W9-04f Workspace page hooks (verbatim): actions on the open row
 - Type: pure-move; Size: block moves plus wiring; Deps: W9-04e; Parallel: as W9-04a; OWNER-NOTIFY: no

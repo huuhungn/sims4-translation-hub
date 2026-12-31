@@ -4121,6 +4121,10 @@ files, as the header of `lib/community-tm-import.ts` does.
   with a stubbed `fetch` checks that the prompt carries the error list.
 - Acceptance: one click produces a new, refined suggestion; no protected text changes.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-31, at execution; scope and data safety unchanged):
+  (1) The wave ships as W11-05b1 and W11-05b2. `processWorkspaceAiGenerationJob` had no characterization test
+  (`characterizedBy: null` in `untouched-writers.json`), so `check-untouched-writers` blocks any added line in that worker.
+  W11-05b1 adds `tests/db/ai-generation-worker.db.test.ts` and merges first; W11-05b2 is the feature.
 
 ### W11-06 Manual demotion script for a raised auto-approve threshold
 - Type: ops; Size: ~300; Deps: W10-01; Parallel: yes with W11-01..W11-07 (new files; `package.json` one script line,

@@ -15,6 +15,7 @@ export function useWorkspaceScreen({
   optionsError,
   listErrorForDisplay,
   isEmptyModScope,
+  isEmptyModProject,
   workspaceKind,
   projectOptions,
   fileOptions,
@@ -36,6 +37,7 @@ export function useWorkspaceScreen({
   | 'optionsLoading'
   | 'optionsError'
   | 'isEmptyModScope'
+  | 'isEmptyModProject'
   | 'workspaceKind'
   | 'selectedProjectId'
   | 'selectedFileId'
@@ -61,6 +63,7 @@ export function useWorkspaceScreen({
     optionsError,
     listError: listErrorForDisplay,
     isEmptyModScope,
+    isEmptyModProject,
     selectedProjectId,
     selectedFileId,
     syncingWorkspace: syncingWorkspaceFromDictionary,
@@ -73,6 +76,7 @@ export function useWorkspaceScreen({
     (baseWorkspaceScreenState === 'empty_filtered' ||
       baseWorkspaceScreenState === 'empty_unsynced' ||
       baseWorkspaceScreenState === 'empty_truly_empty' ||
+      baseWorkspaceScreenState === 'empty_mod_project' ||
       baseWorkspaceScreenState === 'error' ||
       baseWorkspaceScreenState === 'loading' ||
       baseWorkspaceScreenState === 'scope_unresolved')

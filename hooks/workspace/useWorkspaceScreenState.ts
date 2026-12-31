@@ -5,6 +5,7 @@ import type { WorkspaceListState } from './useWorkspaceList';
 export type WorkspaceScreenState =
   | 'options_loading'
   | 'empty_mod_scope'
+  | 'empty_mod_project'
   | 'scope_unresolved'
   | 'loading'
   | 'syncing'
@@ -19,6 +20,7 @@ export function useWorkspaceScreenState(input: {
   optionsError: string | null;
   listError: string | null;
   isEmptyModScope: boolean;
+  isEmptyModProject: boolean;
   selectedProjectId: string | null;
   selectedFileId: string | null;
   syncingWorkspace: boolean;
@@ -35,6 +37,10 @@ export function useWorkspaceScreenState(input: {
 
     if (input.isEmptyModScope) {
       return 'empty_mod_scope';
+    }
+
+    if (input.isEmptyModProject) {
+      return 'empty_mod_project';
     }
 
     if (!input.selectedProjectId || !input.selectedFileId) {
@@ -77,6 +83,7 @@ export function useWorkspaceScreenState(input: {
   }, [
     input.emptyReason,
     input.hasLoadedWorkspace,
+    input.isEmptyModProject,
     input.isEmptyModScope,
     input.listError,
     input.listState.kind,

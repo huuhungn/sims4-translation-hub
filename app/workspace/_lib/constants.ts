@@ -25,7 +25,7 @@ export const compactActionButtonBase =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-wide transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50';
 export const actionButtonVariants = {
   primary:
-    'border-emerald-400/40 bg-emerald-500/90 text-white shadow-sm shadow-emerald-950/30 hover:-translate-y-0.5 hover:bg-emerald-400',
+    'border-emerald-400/40 bg-emerald-700 text-white shadow-sm shadow-emerald-950/30 hover:-translate-y-0.5 hover:bg-emerald-800',
   secondary:
     'border-blue-400/30 bg-blue-500/10 text-blue-700 hover:border-blue-300/45 hover:bg-blue-500/18',
   ai:

@@ -20,7 +20,7 @@ export function PromptTextFields({ promptEditor }: { promptEditor: ReturnType<ty
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
       <div>
         <div className="mb-3 flex items-center gap-2">
-          <label className="flex items-center gap-2 text-sm font-bold text-indigo-600 uppercase tracking-widest">
+          <label htmlFor="prompt-evaluation" className="flex items-center gap-2 text-sm font-bold text-indigo-600 uppercase tracking-widest">
             <FileJson className="w-4 h-4" /> Prompt chấm điểm
           </label>
           <div className="group relative">
@@ -40,6 +40,7 @@ export function PromptTextFields({ promptEditor }: { promptEditor: ReturnType<ty
           </div>
         </div>
         <textarea
+          id="prompt-evaluation"
           ref={evaluationRef}
           rows={16}
           value={evalPrompt}
@@ -52,7 +53,7 @@ export function PromptTextFields({ promptEditor }: { promptEditor: ReturnType<ty
 
       <div>
         <div className="mb-3 flex items-center gap-2">
-          <label className="flex items-center gap-2 text-sm font-bold text-emerald-600 uppercase tracking-widest">
+          <label htmlFor="prompt-fallback" className="flex items-center gap-2 text-sm font-bold text-emerald-600 uppercase tracking-widest">
             <FileJson className="w-4 h-4" /> Prompt dịch dự phòng
           </label>
           <div className="group relative">
@@ -80,6 +81,7 @@ export function PromptTextFields({ promptEditor }: { promptEditor: ReturnType<ty
           </button>
         </div>
         <textarea
+          id="prompt-fallback"
           ref={fallbackRef}
           rows={16}
           value={fallbackPrompt}

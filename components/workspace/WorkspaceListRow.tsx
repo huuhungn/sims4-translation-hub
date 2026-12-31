@@ -207,11 +207,11 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
         </div>
 
         <div className="pointer-events-none relative z-20 mt-1.5 space-y-0.5 text-sm leading-snug">
-          <div lang="en" className="line-clamp-2 font-semibold text-foreground">
+          <div lang="en" className="line-clamp-2 wrap-anywhere font-semibold text-foreground">
             <SearchHits text={item.sourceText || item.englishText || ''} search={search} />
           </div>
           {translation ? (
-            <div lang="vi" className="line-clamp-2 text-foreground/85">
+            <div lang="vi" className="line-clamp-2 wrap-anywhere text-foreground/85">
               <SearchHits text={translation} search={search} />
             </div>
           ) : (

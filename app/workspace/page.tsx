@@ -102,6 +102,7 @@ function WorkspacePageContent() {
     sortOrder,
     setSortOrder,
     isEmptyModScope,
+    isEmptyModProject,
     scopeKey,
   } = useWorkspaceScope();
   const workspacePackFilter = useMemo(() => {
@@ -985,6 +986,7 @@ function WorkspacePageContent() {
     optionsError,
     listErrorForDisplay,
     isEmptyModScope,
+    isEmptyModProject,
     workspaceKind,
     projectOptions,
     fileOptions,

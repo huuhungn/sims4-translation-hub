@@ -776,7 +776,7 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
           </span>
         </div>
         <div>
-          <h2 className="text-lg font-black tracking-tight text-foreground">{pack.name}</h2>
+          <h2 className="wrap-anywhere text-lg font-black tracking-tight text-foreground">{pack.name}</h2>
           <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-muted-foreground">
             {pack.description || 'Metadata sẽ hiện ở đây sau lần đồng bộ bổ sung nguồn tiếp theo. Danh mục mã pack cục bộ vẫn giữ pack này để lọc và ánh xạ trong Không gian dịch.'}
           </p>

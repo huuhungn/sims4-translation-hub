@@ -717,7 +717,7 @@ export default function ProjectsPage() {
           title="Lỗi khi tải dự án"
           description="Phần quản lý dự án gặp lỗi hiển thị. Khung ứng dụng và menu điều hướng vẫn dùng được."
         >
-        <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
           <aside aria-label="Danh sách dự án" className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
             <div className="border-b border-border px-5 py-4">
               <div className="flex items-center justify-between gap-3">
@@ -778,7 +778,7 @@ export default function ProjectsPage() {
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <div className="truncate text-sm font-bold text-foreground">{project.name}</div>
-                                <div className="mt-1 font-mono text-xs text-muted-foreground">{project.key}</div>
+                                <div className="mt-1 wrap-anywhere font-mono text-xs text-muted-foreground">{project.key}</div>
                               </div>
                               {isActive ? (
                                 <span className="rounded-full border border-badge-blue-border bg-badge-blue px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-badge-blue-foreground">
@@ -787,7 +787,7 @@ export default function ProjectsPage() {
                               ) : null}
                             </div>
 
-                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <div className="mt-3 flex flex-wrap items-center gap-2 wrap-anywhere text-xs text-muted-foreground">
                               {project.author ? (
                                 <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
                                   {project.author}
@@ -987,12 +987,12 @@ export default function ProjectsPage() {
               </div>
             ) : (
               <div className="p-6">
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                   <div className="space-y-6">
                     <div className="rounded-2xl border border-border bg-background/70 p-5">
                       <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bước 1</div>
-                      <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">{selectedProject.name}</h2>
-                      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <h2 className="mt-1 wrap-anywhere text-2xl font-black tracking-tight text-foreground">{selectedProject.name}</h2>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 wrap-anywhere text-xs text-muted-foreground">
                         <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-mono">
                           Mod ID: {selectedProject.key}
                         </span>

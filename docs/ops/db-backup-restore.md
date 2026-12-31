@@ -250,6 +250,9 @@ $from = "< <(dd if=/dump/$(Split-Path -Leaf $dump) bs=28k status=none)"
 docker @run "$restore $from"
 # 3. Read back before touching the live database.
 docker exec sims4-db psql -U postgres -d sims4_translation_hub_new -Atc "select status, count(*) from translations group by status"
+#    A dump carries no planner statistics and no visibility map: without this, each row count of the workspace reads
+#    all 1.3 GB of lot51_string_sources (2027-01-01 on live: 606 ms before, 45 ms after).
+docker exec sims4-db psql -U postgres -d sims4_translation_hub_new -c "vacuum (analyze, parallel 0)"
 # 4. Swap: stop the app, keep the old database under another name, put the new one in place.
 docker compose stop web worker
 docker exec sims4-db psql -U postgres -c "alter database sims4_translation_hub rename to sims4_translation_hub_old"

@@ -90,6 +90,8 @@ assert.ok(credit('Good morning.', 'Dịch bởi Ai Đó.'), 'a translated-by lin
 assert.equal(credit('The epidemic script', 'Kịch bản dịch bệnh'), false, 'epidemic, not translation');
 assert.equal(credit('Ask them to move over', 'Bảo người dịch sang một bên'), false, 'to move over');
 assert.equal(codes('Get-Up! Clock', 'Đồng Hồ Get-Up!').includes('end_punctuation'), false, 'a hyphenated name counts as one word');
+assert.equal(codes('San Myshuno Rent Co.', 'Công Ty Cho Thuê Nhà San Myshuno').includes('end_punctuation'), false, 'the dot of a company suffix is not a full stop');
+assert.ok(codes('Pay the rent.', 'Trả tiền thuê').includes('end_punctuation'), 'a real full stop is still needed');
 assert.ok(codes('A! B', 'xA!').includes('end_punctuation'), 'only a whole word counts');
 assert.ok(codes('Get Up Alarm Clock', 'Đồng Hồ Báo Thức Get Up!').includes('end_punctuation'), 'the source must have the name with its mark');
 assert.equal(codes('Hi {0.SimFirstName}', 'Chào {0.SimFirstName}.').includes('end_punctuation'), false, 'source ends with a token');

@@ -657,7 +657,9 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     // A name kept from the source brings its own mark along when Vietnamese word order puts it last ("Get Up! Alarm Clock").
     const lastWord = target.trimEnd().split(/\s+/).pop() ?? '';
     const endsWithSourceName = !sourceEnd.literal && /^\p{Lu}.*[!?]$/u.test(lastWord) && source.split(/\s+/).includes(lastWord);
-    if (sourceEnd.kind !== targetEnd.kind && !endsWithSourceName) {
+    // The dot of "Rent Co." belongs to the abbreviation; a company name written out in Vietnamese has none.
+    const endsWithCompanySuffix = !targetEnd.literal && /\b(?:Co|Corp|Inc|Ltd)\.$/.test(source.trimEnd());
+    if (sourceEnd.kind !== targetEnd.kind && !endsWithSourceName && !endsWithCompanySuffix) {
       const trimmedTarget = target.replace(/[ \t]+$/, '');
       const trailing = target.slice(trimmedTarget.length);
       const withoutEnd = trimmedTarget.slice(0, trimmedTarget.length - targetEnd.literal.length);

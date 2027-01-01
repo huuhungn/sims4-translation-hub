@@ -25,6 +25,8 @@ const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 const MIN_ENTRY_BYTES = 16;
 const MAX_ENTRY_BYTES = 32;
 const MAX_INDEX_FLAGS_BYTES = 16;
+/** Unpacked string tables of one package; the whole game translated is about 30 MB. */
+const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const MAX_SAMPLES = 3;
 
 export interface ModFile {
@@ -48,6 +50,8 @@ interface PairFinding {
   /** strings concerned */
   keys: number;
   samples: Sample[];
+  /** the files of the pair that hold nothing else the player would miss once they are gone */
+  droppable: string[];
 }
 
 export type Finding =
@@ -55,7 +59,7 @@ export type Finding =
   | { kind: 'broken'; severity: 'error'; file: string; reason: 'file' | 'table' | 'locked' }
   /** the original mod's copy of the table loads instead of the Vietnamese one */
   | (PairFinding & { kind: 'hidden' })
-  /** the Vietnamese table replaces the original one but lacks some of its keys */
+  /** the Vietnamese table replaces the original one but lacks some of its texts */
   | (PairFinding & { kind: 'missing' })
   /** the same key with another text in a different table of the original mod */
   | (PairFinding & { kind: 'uncertain' })
@@ -67,6 +71,8 @@ export type Finding =
   | (PairFinding & { kind: 'overlap' | 'duplicate'; different: number; lost: number; winner?: string });
 
 export interface ModsReport {
+  /** the Mods folder inside what was picked; only files below it are looked at. Undefined when there is none. */
+  modsFolder?: string;
   /** .package files looked at */
   packages: number;
   vietnamesePackages: number;
@@ -112,6 +118,12 @@ const VIETNAMESE_LETTER = /[\u1EA0-\u1EF9\u01A0\u01A1\u01AF\u01B0]/;
  * counts, a list of language names in an English table does not.
  */
 export function isVietnamese(texts: Iterable<string>): boolean | undefined {
+  const { total, found } = countVietnamese(texts);
+  if (total > 0 && (found >= total / 2 || (found >= 3 && found >= total * 0.05))) return true;
+  return total < 5 ? undefined : false;
+}
+
+function countVietnamese(texts: Iterable<string>) {
   let total = 0;
   let found = 0;
   for (const text of texts) {
@@ -119,20 +131,34 @@ export function isVietnamese(texts: Iterable<string>): boolean | undefined {
     total += 1;
     if (VIETNAMESE_LETTER.test(text)) found += 1;
   }
-  if (total > 0 && (found >= total / 2 || (found >= 3 && found >= total * 0.05))) return true;
-  return total < 5 ? undefined : false;
+  return { total, found };
 }
 
-/** Lower-cased folder and file names below Mods. The first name is the picked folder, which may be a parent of Mods. */
+/** The path up to the outermost folder named Mods. */
+function modsFolderOf(path: string): string | undefined {
+  const names = path.split('/');
+  const mods = names.slice(0, -1).findIndex((name) => name.toLowerCase() === 'mods');
+  return mods < 0 ? undefined : names.slice(0, mods + 1).join('/');
+}
+
+/** A picked parent can hold backups with a Mods folder of their own; the game's own one comes first. */
+function findModsFolder(files: ModFile[]): string | undefined {
+  const isGameFolder = (folder: string) => Number(/(^|\/)the sims 4\/mods$/i.test(folder));
+  return [...new Set(files.flatMap(({ path }) => modsFolderOf(path) ?? []))]
+    .sort((a, b) => isGameFolder(b) - isGameFolder(a) || a.length - b.length)[0];
+}
+
+/** Lower-cased folder and file names below Mods, or below the picked folder when none is named Mods. */
 function belowMods(path: string): string[] {
   const names = path.toLowerCase().split('/');
-  const mods = names.indexOf('mods');
-  return names.slice(mods >= 0 && mods < names.length - 1 ? mods + 1 : Math.min(1, names.length - 1));
+  return names.slice(modsFolderOf(path)?.split('/').length ?? Math.min(1, names.length - 1));
 }
 
 /**
  * Sorts the package the game prefers first: Mods\Overrides beats everything, then the folder or file name that sorts
  * first. "!" sorts before letters, digits and the other usual first characters, which is why renaming with it works.
+ * shortcut: where the game puts "_" against letters, and a file of Mods itself against a folder, is not tested; plain
+ * lower-case order is used until someone tests it in the game.
  */
 export function compareLoadOrder(a: string, b: string): number {
   const [left, right] = [belowMods(a), belowMods(b)];
@@ -148,13 +174,17 @@ async function inflate(stored: Uint8Array<ArrayBuffer>, maxSize: number): Promis
   const reader = new Blob([stored]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    size += chunk.value.length;
-    if (size > maxSize) {
-      await reader.cancel();
-      throw new Error(`The table inflates to more than the ${maxSize} bytes the index says.`);
+  try {
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      size += chunk.value.length;
+      if (size > maxSize) {
+        await reader.cancel();
+        throw new Error(`The table inflates to more than the ${maxSize} bytes the index says.`);
+      }
+      chunks.push(chunk.value);
     }
-    chunks.push(chunk.value);
+  } catch (error) {
+    if (size !== maxSize) throw error; // all of it was there; only padding follows the stream
   }
   const data = new Uint8Array(size);
   let pos = 0;
@@ -196,14 +226,19 @@ async function readTable(file: ModFile, entry: PackageEntry) {
 const isEnglishTable = (entry: PackageEntry) => entry.type === STBL_TYPE && entry.instanceHigh >>> 24 === 0;
 const tableId = (entry: PackageEntry) => `${entry.group}:${entry.instanceHigh}:${entry.instanceLow}`;
 
-async function scanPackage(file: ModFile, fileIndex: number): Promise<PackageScan> {
+async function scanPackage(file: ModFile, fileIndex: number, signal?: AbortSignal): Promise<PackageScan> {
   const scan: PackageScan = { file, tables: [], onlyVietnamese: true, vietnameseKeys: 0 };
   const unsure: Table[] = [];
+  let unpacked = 0;
   try {
     for (const entry of await readIndex(file)) {
+      if (signal?.aborted) return scan; // forEachFile throws
       if (entry.compression === COMPRESSION_DELETED) continue;
       if (entry.type !== STBL_TYPE) scan.onlyVietnamese = false;
       if (!isEnglishTable(entry)) continue;
+      // Many entries can point at the same bytes, so a tiny file could ask for hours of work.
+      unpacked += entry.memSize;
+      if (unpacked > MAX_UNPACKED_BYTES) throw new Error('The string tables are larger than any real package.');
       try {
         const strings = await readTable(file, entry);
         const verdict = isVietnamese(strings.values());
@@ -226,14 +261,44 @@ async function scanPackage(file: ModFile, fileIndex: number): Promise<PackageSca
     if (!vietnamese) table.strings = new Map();
   }
   if (!scan.tables.every((table) => table.vietnamese)) scan.onlyVietnamese = false;
-  scan.vietnameseKeys = new Set(scan.tables.flatMap((table) => (table.vietnamese ? [...table.keys] : []))).size;
   return scan;
 }
 
+/**
+ * An English mod with a few Vietnamese names looks partly translated. Beside a real translation of the same table it is
+ * the original: clearly less Vietnamese, in a package that holds more than text.
+ */
+function findOriginals(scans: PackageScan[]) {
+  const share = (table: Table) => {
+    const { total, found } = countVietnamese(table.strings.values());
+    return found / total;
+  };
+  for (const group of groupTables(scans).values()) {
+    const vietnamese = group.filter((table) => table.vietnamese);
+    if (vietnamese.length < 2) continue;
+    const best = Math.max(...vietnamese.map(share));
+    for (const table of vietnamese) {
+      if (!scans[table.file].onlyVietnamese && share(table) < best / 2) table.vietnamese = false;
+    }
+  }
+}
+
+/** Tables by id, each group in load order. */
+function groupTables(scans: PackageScan[]) {
+  const groups = new Map<string, Table[]>();
+  for (const table of scans.flatMap((scan) => scan.tables)) {
+    const group = groups.get(table.id);
+    if (group) group.push(table);
+    else groups.set(table.id, [table]);
+  }
+  return groups;
+}
+
 /** Second pass: the texts of the original tables that share an id or a key with a Vietnamese one. */
-async function loadOriginals(scan: PackageScan, tables: Map<string, Table>, ids: Set<string>, keys: Set<number>) {
+async function loadOriginals(scan: PackageScan, tables: Map<string, Table>, ids: Set<string>, keys: Set<number>, signal?: AbortSignal) {
   try {
     for (const entry of await readIndex(scan.file)) {
+      if (signal?.aborted) return;
       const table = isEnglishTable(entry) && entry.compression !== COMPRESSION_DELETED && tables.get(tableId(entry));
       if (!table) continue;
       const strings = await readTable(scan.file, entry);
@@ -260,16 +325,23 @@ async function forEachFile<T>(items: T[], signal: AbortSignal | undefined, work:
 
 export async function checkMods(files: ModFile[], { signal, onProgress }: CheckOptions = {}): Promise<ModsReport> {
   // In load order, so the first table of every group below is the one the game uses.
+  const modsFolder = findModsFolder(files);
   const packages = files
-    .filter((file) => file.path.toLowerCase().endsWith('.package'))
+    // "._name" files are leftovers of macOS zips.
+    .filter(({ path }) => /(^|\/)(?!\._)[^/]*\.package$/i.test(path) && (modsFolder === undefined || path.startsWith(`${modsFolder}/`)))
     .sort((a, b) => compareLoadOrder(a.path, b.path));
   const scans: PackageScan[] = new Array(packages.length);
   let done = 0;
   await forEachFile(packages, signal, async (file, index) => {
-    scans[index] = await scanPackage(file, index);
+    scans[index] = await scanPackage(file, index, signal);
     done += 1;
     onProgress?.('read', done, packages.length);
   });
+
+  findOriginals(scans);
+  for (const scan of scans) {
+    scan.vietnameseKeys = new Set(scan.tables.flatMap((table) => (table.vietnamese ? [...table.keys] : []))).size;
+  }
 
   const ids = new Set<string>();
   const keys = new Set<number>();
@@ -284,13 +356,14 @@ export async function checkMods(files: ModFile[], { signal, onProgress }: CheckO
   });
   done = 0;
   await forEachFile(related, signal, async ({ scan, tables }) => {
-    await loadOriginals(scan, tables, ids, keys);
+    await loadOriginals(scan, tables, ids, keys, signal);
     done += 1;
     onProgress?.('compare', done, related.length);
   });
 
   const vietnamese = scans.filter((scan) => scan.tables.some((table) => table.vietnamese));
   return {
+    modsFolder,
     packages: packages.length,
     vietnamesePackages: vietnamese.length,
     vietnameseStrings: vietnamese.reduce((sum, scan) => sum + scan.vietnameseKeys, 0),
@@ -306,12 +379,7 @@ function findProblems(scans: PackageScan[]): Finding[] {
     problem ? [{ kind: 'broken' as const, severity: 'error' as const, file: file.path, reason: problem }] : []
   );
   const pathOf = (table: Table) => scans[table.file].file.path;
-  const groups = new Map<string, Table[]>();
-  for (const table of scans.flatMap((scan) => scan.tables)) {
-    const group = groups.get(table.id);
-    if (group) group.push(table);
-    else groups.set(table.id, [table]);
-  }
+  const groups = groupTables(scans);
   const isLoaded = (table: Table) => groups.get(table.id)?.[0] === table;
 
   const pairs = new Map<string, PairFinding & { kind: 'hidden' | 'missing' | 'uncertain' }>();
@@ -319,7 +387,11 @@ function findProblems(scans: PackageScan[]): Finding[] {
     const id = `${kind}:${file.file}:${other.file}`;
     let finding = pairs.get(id);
     if (!finding) {
-      finding = { kind, severity: kind === 'uncertain' ? 'warning' : 'error', file: pathOf(file), other: pathOf(other), keys: 0, samples: [] };
+      const scan = scans[file.file];
+      // Nothing but the translation of this one mod.
+      const isSpare = scan.onlyVietnamese && scan.tables.every(({ id }) => groups.get(id)!.some((table) => table.file === other.file));
+      const droppable = isSpare ? [pathOf(file)] : [];
+      finding = { kind, severity: kind === 'uncertain' ? 'warning' : 'error', file: pathOf(file), other: pathOf(other), droppable, keys: 0, samples: [] };
       pairs.set(id, finding);
     }
     addSample(finding, sample);
@@ -364,9 +436,14 @@ function findProblems(scans: PackageScan[]): Finding[] {
   const replaced: { winner: Table; loser: Table; keys: number[] }[] = [];
   for (const [winner, ...losers] of groups.values()) {
     const others = losers.filter((table) => table.file !== winner.file);
+    const copies = others.filter((table) => table.vietnamese);
+    for (const [i, table] of copies.entries()) {
+      for (const earlier of [winner, ...copies.slice(0, i)]) {
+        if (earlier.vietnamese && earlier.file !== table.file) overlapOf(earlier, table).winner = pathOf(winner);
+      }
+    }
     if (!winner.vietnamese) {
-      for (const table of others) {
-        if (!table.vietnamese) continue;
+      for (const table of copies) {
         for (const [key, text] of table.strings) {
           const otherText = winner.strings.get(key);
           if (text.trim() && text !== otherText) report('hidden', table, winner, { key, text, otherText });
@@ -375,15 +452,9 @@ function findProblems(scans: PackageScan[]): Finding[] {
       continue;
     }
     const original = others.find((table) => !table.vietnamese); // later originals would not load anyway
-    const copies = others.filter((table) => table.vietnamese);
     for (const loser of original ? [original, ...copies] : copies) {
-      const keys = [...loser.strings].flatMap(([key, text]) => (text.trim() && !winner.strings.has(key) ? [key] : []));
+      const keys = [...loser.strings].flatMap(([key, text]) => (text.trim() && !winner.strings.get(key)?.trim() ? [key] : []));
       replaced.push({ winner, loser, keys });
-    }
-    for (const [i, table] of copies.entries()) {
-      for (const earlier of [winner, ...copies.slice(0, i)]) {
-        if (earlier.file !== table.file) overlapOf(earlier, table).winner = pathOf(winner);
-      }
     }
   }
   // A key the winning table lacks still shows when another loaded table has it.
@@ -391,7 +462,9 @@ function findProblems(scans: PackageScan[]): Finding[] {
   const shown = new Set<number>();
   if (wanted.size > 0) {
     for (const [winner] of groups.values()) {
-      for (const key of winner.keys) if (wanted.has(key)) shown.add(key);
+      for (const key of winner.keys) {
+        if (wanted.has(key) && (!winner.vietnamese || winner.strings.get(key)!.trim())) shown.add(key);
+      }
     }
   }
   for (const { winner, loser, keys } of replaced) {
@@ -413,8 +486,10 @@ function findProblems(scans: PackageScan[]): Finding[] {
     }
   }
 
-  findings.push(...pairs.values(), ...[...overlaps.values()].map((overlap) => overlapFinding(overlap, groups)));
-  return findings.sort(
+  const overlapFindings = [...overlaps.values()].map((overlap) => overlapFinding(overlap, groups));
+  // Of three equal files one card per file to remove is enough, each naming a file that stays.
+  const removable = new Set(overlapFindings.flatMap(({ kind, file }) => (kind === 'duplicate' ? [file] : [])));
+  return findings.concat([...pairs.values()], overlapFindings.filter((finding) => finding.kind !== 'duplicate' || !removable.has(finding.other))).sort(
     (a, b) =>
       SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
       KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) ||
@@ -439,25 +514,28 @@ interface Overlap {
   samples: Sample[];
 }
 
-function overlapFinding({ first, second, ...overlap }: Overlap, groups: Map<string, Table[]>): Finding {
+function overlapFinding({ first, second, ...overlap }: Overlap, groups: Map<string, Table[]>): Finding & { kind: 'overlap' | 'duplicate' } {
   const canGo = (scan: PackageScan, kept: PackageScan) =>
-    overlap.different === 0 &&
     scan.onlyVietnamese &&
     !scan.problem &&
+    !kept.problem &&
     overlap.keys === scan.vietnameseKeys &&
     scan.tables.every((table) => keepsTranslation(groups.get(table.id)!, table, kept));
-  const removable = canGo(second, first) ? second : canGo(first, second) ? first : undefined;
-  if (removable) {
-    const other = removable === first ? second : first;
-    return { ...overlap, kind: 'duplicate', severity: overlap.lost > 0 ? 'warning' : 'info', file: removable.file.path, other: other.file.path };
+  const removable = [...(canGo(second, first) ? [second] : []), ...(canGo(first, second) ? [first] : [])];
+  const droppable = removable.map((scan) => scan.file.path);
+  if (overlap.different === 0 && removable.length > 0) {
+    const other = removable[0] === first ? second : first;
+    return { ...overlap, kind: 'duplicate', severity: overlap.lost > 0 ? 'warning' : 'info', file: droppable[0], other: other.file.path, droppable };
   }
   const severity = overlap.different > 0 || overlap.lost > 0 ? 'warning' : 'info';
-  return { ...overlap, kind: 'overlap', severity, file: first.file.path, other: second.file.path };
+  return { ...overlap, kind: 'overlap', severity, file: first.file.path, other: second.file.path, droppable };
 }
 
-/** Whether the original text stays covered once the file of `table` is deleted and `kept` stays. */
+/** Whether `kept` covers the same original text once the file of `table` is deleted. */
 function keepsTranslation(group: Table[], table: Table, kept: PackageScan): boolean {
   const original = group.findIndex((item) => !item.vietnamese);
-  if (original < 0 || group.indexOf(table) > original) return true;
+  // Without the original in sight, only a copy of the very same table is sure to replace it.
+  if (original < 0) return group.some((item) => kept.tables.includes(item));
+  if (group.indexOf(table) > original) return true;
   return group.slice(0, original).some((item) => kept.tables.includes(item));
 }

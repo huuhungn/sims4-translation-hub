@@ -158,7 +158,7 @@ export function ModsCheckPage() {
         {state.phase === 'done' && <Results report={state.report} loose={state.loose} />}
 
         <AdminInfoCallout title="Giới hạn" tone="slate" className="text-foreground/80">
-          Trang chỉ xem bảng chữ tiếng Anh trong tệp .package, là nơi bản Việt hóa thay vào. Chưa xét tệp .ts4script, các ngôn ngữ khác và tệp nằm quá sâu nên game không nạp.
+          Trang chỉ xem bảng chữ tiếng Anh trong tệp .package, là nơi bản Việt hóa thay vào. Chưa xét tệp .ts4script, các ngôn ngữ khác và tệp nằm quá sâu nên game không nạp. Thứ tự ưu tiên tính theo tên thư mục và tên tệp; tên bắt đầu giống nhau rồi khác ở dấu _ có thể được game xếp khác.
         </AdminInfoCallout>
       </div>
     </div>
@@ -180,7 +180,7 @@ function resultTitle({ packages, vietnamesePackages, findings }: ModsReport): st
 function Results({ report, loose }: { report: ModsReport; loose: boolean }) {
   const [showAll, setShowAll] = useState(false);
   const { findings } = report;
-  const clean = findings.length === 0 && report.vietnamesePackages > 0;
+  const clean = findings.length === 0 && report.vietnamesePackages > 0 && report.modsFolder !== undefined;
   const visible = showAll ? findings : findings.slice(0, FIRST_FINDINGS);
 
   return (
@@ -192,11 +192,13 @@ function Results({ report, loose }: { report: ModsReport; loose: boolean }) {
           <p className="mt-1 text-sm font-semibold text-muted-foreground">
             {report.packages === 0
               ? 'Hãy chọn đúng thư mục Mods của The Sims 4.'
-              : `Đã xem ${count(report.packages)} tệp .package, có ${count(report.vietnamesePackages)} gói tiếng Việt với ${count(report.vietnameseStrings)} câu.`}
+              : `Đã xem ${count(report.packages)} tệp .package${report.modsFolder?.includes('/') ? ` trong ${report.modsFolder}` : ''}, có ${count(report.vietnamesePackages)} gói tiếng Việt với ${count(report.vietnameseStrings)} câu.`}
           </p>
-          {loose && report.packages > 0 && (
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">
-              Bạn chọn từng tệp nên trang không biết thư mục chứa chúng. Tệp nào được game ưu tiên chỉ tính theo tên tệp.
+          {!report.modsFolder && report.packages > 0 && (
+            <p className="mt-1 text-sm font-semibold text-amber-800">
+              {loose
+                ? 'Bạn chọn từng tệp nên trang không biết thư mục chứa chúng. Tệp nào được game ưu tiên chỉ tính theo tên tệp.'
+                : 'Thư mục này không phải Mods, nên kết quả có thể thiếu: mod gốc hay bản dịch khác nằm ngoài thư mục này không được xét. Hãy chọn cả thư mục Mods.'}
             </p>
           )}
         </div>

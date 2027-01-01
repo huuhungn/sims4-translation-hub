@@ -60,6 +60,9 @@ const VI: Strings = { 1: 'Lô đất', 2: 'Người chơi', 3: 'Tuổi thọ' };
 const EN: Strings = { 1: 'Lot', 2: 'Player', 3: 'Lifespan' };
 const kinds = (findings: Finding[]) => findings.map(({ kind }) => kind);
 const check = (...files: ModFile[]) => checkMods(files);
+const TUNING = { type: 0x034aeecb, low: 9, compression: 0, data: new Uint8Array(4), memSize: 4 };
+const table = (low: number, strings: Strings) => ({ low, compression: 0, data: stbl(strings), memSize: stbl(strings).length });
+const fixOf = (findings: Finding[], kind: string) => describeFinding(findings.find((finding) => finding.kind === kind)!).fix;
 
 test('a clean folder has no findings and is counted', async () => {
   const report = await check(
@@ -69,7 +72,7 @@ test('a clean folder has no findings and is counted', async () => {
     file('empty.package', rawPackage([])),
     file('script.ts4script', new Uint8Array(3)),
   );
-  assert.deepEqual(report, { packages: 4, vietnamesePackages: 1, vietnameseStrings: 3, findings: [] });
+  assert.deepEqual(report, { modsFolder: 'Mods', packages: 4, vietnamesePackages: 1, vietnameseStrings: 3, findings: [] });
 });
 
 test('only Vietnamese text is taken as Vietnamese', () => {
@@ -95,7 +98,7 @@ test('a tiny table follows the rest of its file', async () => {
   assert.deepEqual(kinds(report.findings), [], 'a.package loads first');
 });
 
-test('the load order follows the rules seen in the game', () => {
+test('Overrides loads first, then folders and files by name', () => {
   const sorted = [
     'Mods/zoo/a.package', 'Mods/Alpha/mod.package', 'Mods/Alpha/!mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/Overrides/z.package',
   ].sort(compareLoadOrder);
@@ -111,7 +114,7 @@ test('a translation that loads after the original mod is hidden', async () => {
   const vi = pack({ mod: VI });
   const { findings } = await check(file('a/mod.package', mod), file('b/!mod.vi.package', vi));
   assert.deepEqual(findings, [{
-    kind: 'hidden', severity: 'error', file: 'Mods/b/!mod.vi.package', other: 'Mods/a/mod.package', keys: 3,
+    kind: 'hidden', severity: 'error', file: 'Mods/b/!mod.vi.package', other: 'Mods/a/mod.package', keys: 3, droppable: ['Mods/b/!mod.vi.package'],
     samples: [1, 2, 3].map((key) => ({ key, text: VI[key], otherText: EN[key] })),
   }]);
   for (const path of ['a/!mod.vi.package', 'Overrides/mod.vi.package']) {
@@ -125,13 +128,14 @@ test('keys the translation lacks are blank unless another loaded table has them'
   const { findings } = await check(mod, vi, file('extra.package', pack({ extra: { 5: 'Newer line' } })));
   assert.deepEqual(findings, [{
     kind: 'missing', severity: 'error', file: 'Mods/!mod.vi.package', other: 'Mods/mod.package', keys: 1, samples: [{ key: 4, text: 'New line' }],
+    droppable: ['Mods/!mod.vi.package'],
   }]);
 });
 
 test('the same key in a different table of the original is uncertain', async () => {
   const { findings } = await check(file('mod.package', pack({ mod: { ...EN, 3: VI[3] } })), file('vi.package', pack({ other: VI })));
   assert.deepEqual(findings, [{
-    kind: 'uncertain', severity: 'warning', file: 'Mods/vi.package', other: 'Mods/mod.package', keys: 2,
+    kind: 'uncertain', severity: 'warning', file: 'Mods/vi.package', other: 'Mods/mod.package', keys: 2, droppable: [],
     samples: [1, 2].map((key) => ({ key, text: VI[key], otherText: EN[key] })),
   }]);
 });
@@ -144,11 +148,15 @@ test('a file whose texts are all in another one is a duplicate', async () => {
     const gone = a === small ? 'a' : 'b';
     assert.deepEqual(findings, [{
       kind: 'duplicate', severity: 'info', file: `Mods/${gone}.package`, other: `Mods/${gone === 'a' ? 'b' : 'a'}.package`,
-      keys: 3, different: 0, lost: 0, winner: 'Mods/a.package', samples: [1, 2, 3].map((key) => ({ key, text: VI[key] })),
+      keys: 3, different: 0, lost: 0, winner: 'Mods/a.package', droppable: [`Mods/${gone}.package`], samples: [1, 2, 3].map((key) => ({ key, text: VI[key] })),
     }]);
   }
-  const same = await check(file('a.package', small), file('b.package', small));
-  assert.equal(same.findings[0].file, 'Mods/b.package', 'of two equal files, the one the game ignores goes');
+  const same = await check(file('a.package', small), file('b.package', small), file('c.package', small));
+  assert.deepEqual(
+    same.findings.map((finding) => [finding.kind, finding.file, (finding as { other?: string }).other]),
+    [['duplicate', 'Mods/b.package', 'Mods/a.package'], ['duplicate', 'Mods/c.package', 'Mods/a.package']],
+    'of equal files the one the game uses stays, and every card says so',
+  );
 });
 
 test('a file is not called a duplicate when deleting it would lose something', async () => {
@@ -156,18 +164,71 @@ test('a file is not called a duplicate when deleting it would lose something', a
   const guarded = await check(file('a.package', pack({ mod: VI })), file('m.package', pack({ mod: EN })), file('z.package', pack({ other: VI, more: { 8: 'Nhà cửa' } })));
   assert.deepEqual(kinds(guarded.findings), ['overlap']);
   // The copies also hold a part of the mod itself.
-  const tuning = { type: 0x034aeecb, low: 9, compression: 0, data: new Uint8Array(4), memSize: 4 };
-  const withMod = rawPackage([{ low: 1, compression: 0, data: stbl(VI), memSize: stbl(VI).length }, tuning]);
+  const withMod = rawPackage([table(1, VI), TUNING]);
   const merged = await check(file('a.package', withMod), file('b.package', withMod));
   assert.deepEqual(kinds(merged.findings), ['overlap']);
   assert.equal(merged.findings[0].severity, 'info');
+  // The other copy is damaged.
+  const damaged = rawPackage([table(1, VI), { low: 2, compression: 0, data: stbl(VI).slice(0, 30), memSize: 30 }]);
+  const good = rawPackage([table(1, VI)]);
+  const beside = (await check(file('damaged.package', damaged), file('good.package', good))).findings.find(({ kind }) => kind !== 'broken')!;
+  assert.deepEqual([beside.kind, (beside as { droppable: string[] }).droppable], ['overlap', []], 'neither the good nor the damaged one is called spare');
+  // Same texts in another table, with no original in sight: one of them may be the table that replaces it.
+  assert.deepEqual(kinds((await check(file('a.package', pack({ x: VI })), file('b.package', pack({ y: VI })))).findings), ['overlap']);
+});
+
+test('the advice never removes a file that holds something else', async () => {
+  const other = { ...VI, 2: 'Người dùng' };
+  const plain = file('vi.package', rawPackage([table(1, other)]));
+  const same = await check(file('a.package', rawPackage([table(1, VI)])), plain);
+  assert.match(fixOf(same.findings, 'overlap'), /^Giữ bản mới hơn và bỏ tệp kia/);
+
+  const modWithText = await check(file('a-mod.package', rawPackage([table(1, VI), TUNING])), plain);
+  assert.match(fixOf(modWithText.findings, 'overlap'), /bỏ Tệp 2 ra khỏi Mods\. Đừng xóa Tệp 1/);
+  const collection = await check(file('a-all.package', rawPackage([table(1, VI), table(2, { 50: 'Nhà cửa' })])), plain);
+  assert.match(fixOf(collection.findings, 'overlap'), /bỏ Tệp 2 ra khỏi Mods\. Đừng xóa Tệp 1/);
+  const both = await check(file('a-mod.package', rawPackage([table(1, VI), TUNING])), file('vi.package', rawPackage([table(1, other), TUNING])));
+  assert.match(fixOf(both.findings, 'overlap'), /^Đừng xóa tệp nào/);
+
+  const original = file('mod.package', rawPackage([table(1, { ...EN, 4: 'New line' })]));
+  for (const [entries, advice] of [[[table(1, VI)], /tạm bỏ/], [[table(1, VI), TUNING], /Đừng xóa/], [[table(1, VI), table(2, { 50: 'Nhà cửa' })], /Đừng xóa/]] as const) {
+    assert.match(fixOf((await check(file('!vi.package', rawPackage([...entries])), original)).findings, 'missing'), advice);
+  }
+});
+
+test('only the Mods folder of the game counts when a parent was picked', async () => {
+  const at = (path: string, bytes: Uint8Array) => ({ ...file('', bytes), path });
+  const report = await check(
+    at('EA/The Sims 4/Mods/vi.package', pack({ mod: VI })), at('EA/The Sims 4/Mods/xmod.package', pack({ mod: EN })),
+    at('EA/The Sims 4/Backup/vi.package', pack({ mod: VI })), at('EA/The Sims 4/Mods old/mod.package', pack({ mod: EN })), at('EA/Old/Mods/a.package', pack({ mod: EN })),
+  );
+  assert.deepEqual(report, { modsFolder: 'EA/The Sims 4/Mods', packages: 2, vietnamesePackages: 1, vietnameseStrings: 3, findings: [] });
+  assert.equal((await check(at('VietHoa/vi.package', pack({ mod: VI })))).modsFolder, undefined, 'a folder inside Mods was picked');
+});
+
+test('two translations behind the original name it as the one that shows', async () => {
+  const { findings } = await check(file('a/mod.package', pack({ mod: EN })), file('b/v1.package', pack({ mod: VI })), file('c/v2.package', pack({ mod: { ...VI, 2: 'Người dùng' } })));
+  assert.deepEqual(kinds(findings), ['hidden', 'hidden', 'overlap']);
+  assert.match(describeFinding(findings[2]).what, /game chỉ dùng bản trong Mods\/a\/mod\.package/);
+});
+
+test('a text left empty is missing too', async () => {
+  const { findings } = await check(file('mod.package', pack({ mod: EN })), file('!vi.package', pack({ mod: { ...VI, 2: '' } })));
+  assert.deepEqual(findings.map((finding) => [finding.kind, (finding as { samples: unknown }).samples]), [['missing', [{ key: 2, text: 'Player' }]]]);
+});
+
+test('an English mod with some Vietnamese names is the original of its translation', async () => {
+  const food = { 1: 'Phở Bò', 2: 'Bún Chả', 3: 'Bánh Mì Thịt Nướng', 4: 'Cook', 5: 'Serve', 6: 'Eat', 7: 'Clean up' };
+  const vi = { 1: 'Phở Bò', 2: 'Bún Chả', 3: 'Bánh Mì Thịt Nướng', 4: 'Nấu ăn đi', 5: 'Dọn món', 6: 'Ăn uống thôi', 7: 'Dọn dẹp sạch sẽ' };
+  const { findings, vietnamesePackages } = await check(file('food.package', rawPackage([table(1, food), TUNING])), file('food_vi.package', rawPackage([table(1, vi)])));
+  assert.deepEqual([kinds(findings), vietnamesePackages], [['hidden'], 1]);
 });
 
 test('overlapping translations name the winner, the texts that differ and the blank ones', async () => {
   const sameTable = await check(file('a.package', pack({ x: VI })), file('b.package', pack({ x: { 1: 'Lô đất', 2: 'Người dùng', 9: 'Vườn cũ' } })));
   assert.deepEqual(sameTable.findings, [{
     kind: 'overlap', severity: 'warning', file: 'Mods/a.package', other: 'Mods/b.package', winner: 'Mods/a.package',
-    keys: 2, different: 1, lost: 1, samples: [{ key: 2, text: 'Người chơi', otherText: 'Người dùng' }],
+    keys: 2, different: 1, lost: 1, droppable: [], samples: [{ key: 2, text: 'Người chơi', otherText: 'Người dùng' }],
   }]);
   const otherTable = await check(file('a.package', pack({ x: VI })), file('b.package', pack({ y: { 2: 'Người dùng' } })));
   assert.equal((otherTable.findings[0] as { winner?: string }).winner, undefined);
@@ -189,6 +250,7 @@ test('broken files are reported and do not stop the scan', async () => {
     file('cut.package', good.slice(0, good.length - 10)),
     file('table.package', badTable),
     locked,
+    file('__MACOSX/._vi.package', new Uint8Array(4)),
   );
   const reasons = Object.fromEntries(report.findings.flatMap((finding) => (finding.kind === 'broken' ? [[finding.file.slice(5), finding.reason]] : [])));
   assert.deepEqual(reasons, { 'html.package': 'file', 'zero.package': 'file', 'cut.package': 'file', 'table.package': 'table', 'locked.package': 'locked' });
@@ -217,6 +279,11 @@ test('made-up counts and sizes are refused without large reads', async () => {
   };
   const { findings } = await check(...Object.values(cases));
   assert.deepEqual(kinds(findings), Array(6).fill('broken'));
+
+  // Hundreds of entries that each claim a large table: refused before all of them are unpacked.
+  const repeated = file('g.package', rawPackage(Array.from({ length: 300 }, (_, low) => ({ low, compression: 0x5a42, data: table, memSize: 30_000_000 }))));
+  assert.equal((await check(repeated)).findings.length, 1);
+  assert.ok(repeated.reads.length < 15, `${repeated.reads.length} reads`);
   for (const [name, { reads }] of Object.entries(cases)) {
     for (const [start, end] of reads) assert.ok(end - start < 100_000, `${name} read ${end - start} bytes`);
   }
@@ -239,6 +306,10 @@ test('every storage reads the same as the Node reader, and other resources are n
   assert.equal(readPackageStbls(mixed).concat(readPackageStbls(zlib)).reduce((sum, { strings }) => sum + strings.size, 0), 5);
   assert.ok(files[0].reads.every(([start, end]) => end <= 96 || start >= 96 + 5000), 'the tuning is never read');
   assert.equal(files[2].reads.length, 2, 'another locale: header and index only');
+
+  const deflated = new Uint8Array(await new Response(new Blob([new Uint8Array(table)]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const padded = rawPackage([{ low: 1, compression: 0x5a42, data: Uint8Array.from([...deflated, 0, 0, 0, 0]), memSize: table.length }]);
+  assert.deepEqual((await check(file('padded.package', padded))).findings, [], 'padding after the stream is no damage');
 });
 
 test('progress covers every package and a cancelled scan stops reading', async () => {
@@ -252,12 +323,19 @@ test('progress covers every package and a cancelled scan stops reading', async (
   const counted = files.map((mod) => ({ ...mod, read: (start: number, end: number) => { if (start === 0) opened += 1; return mod.read(start, end); } }));
   await assert.rejects(checkMods(counted, { signal: controller.signal, onProgress: () => controller.abort() }), { name: 'AbortError' });
   assert.ok(opened < 20, `opened ${opened} of 40 after the cancel`);
+
+  const many = file('many.package', pack(Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`t${i}`, VI]))));
+  const inside = new AbortController();
+  const read = many.read.bind(many);
+  many.read = (start, end) => { if (many.reads.length === 10) inside.abort(); return read(start, end); };
+  await assert.rejects(checkMods([many], { signal: inside.signal }), { name: 'AbortError' });
+  assert.ok(many.reads.length < 15, `${many.reads.length} reads after a cancel inside a package`);
 });
 
 test('the worst findings come first and every kind has its own words', async () => {
   const { findings } = await check(
     file('a/mod.package', pack({ mod: EN })), file('b/vi.package', pack({ mod: VI })),
-    file('c/one.package', pack({ one: { 20: 'Cửa sổ' } })), file('c/two.package', pack({ two: { 20: 'Cửa sổ' } })),
+    file('c/one.package', pack({ one: { 20: 'Cửa sổ' } })), file('c/two.package', pack({ one: { 20: 'Cửa sổ' } })),
     file('c/zero.package', new Uint8Array(0)),
   );
   assert.deepEqual(kinds(findings), ['broken', 'hidden', 'duplicate']);

@@ -38,7 +38,7 @@ export function describeFinding(finding: Finding): FindingText {
       return {
         title: 'Bản dịch không hiện',
         what: `Game dùng bảng chữ của mod gốc, nên ${count(finding.keys)} câu tiếng Việt trong tệp này không hiện.`,
-        fix: 'Để tệp tiếng Việt cùng thư mục với mod gốc và thêm dấu ! vào đầu tên tệp, hoặc chuyển tệp vào Mods\\Overrides.',
+        fix: 'Để tệp tiếng Việt cùng thư mục với mod gốc và thêm dấu ! vào đầu tên tệp (nhiều dấu ! hơn tên tệp của mod gốc), hoặc chuyển tệp vào Mods\\Overrides.',
         fileLabel: 'Tệp tiếng Việt',
         otherLabel: 'Mod gốc',
       };
@@ -46,7 +46,7 @@ export function describeFinding(finding: Finding): FindingText {
       return {
         title: 'Bản dịch thiếu câu',
         what: `Tệp tiếng Việt thay cả bảng chữ của mod nhưng thiếu ${count(finding.keys)} câu, nên các câu đó bị trống trong game.`,
-        fix: 'Tìm bản dịch khớp với phiên bản mod đang dùng. Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods.',
+        fix: `Tìm bản dịch khớp với phiên bản mod đang dùng. ${finding.droppable.length > 0 ? 'Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods.' : 'Đừng xóa tệp tiếng Việt này, vì trong đó còn nội dung khác.'}`,
         fileLabel: 'Tệp tiếng Việt',
         otherLabel: 'Mod gốc',
       };
@@ -62,7 +62,7 @@ export function describeFinding(finding: Finding): FindingText {
       return {
         title: 'Tệp bị trùng',
         what: [`Cả ${count(finding.keys)} câu của tệp này đã có y hệt trong tệp kia.`, lostText(finding)].filter(Boolean).join(' '),
-        fix: 'Giữ một tệp, bỏ tệp còn lại ra khỏi Mods.',
+        fix: 'Bỏ tệp ghi "Nên bỏ" ra khỏi Mods.',
         fileLabel: 'Nên bỏ',
         otherLabel: 'Giữ lại',
       };
@@ -77,15 +77,24 @@ export function describeFinding(finding: Finding): FindingText {
       return {
         title: 'Hai bản dịch chồng nhau',
         what: [shared, shownText, lostText(finding)].filter(Boolean).join(' '),
-        fix:
-          finding.severity === 'info'
-            ? 'Không cần làm gì.'
-            : 'Nếu hai tệp dịch cùng một mod, giữ bản mới hơn và bỏ tệp kia ra khỏi Mods.',
+        fix: finding.severity === 'info' ? 'Không cần làm gì.' : overlapFix(finding),
         fileLabel: 'Tệp 1',
         otherLabel: 'Tệp 2',
       };
     }
   }
+}
+
+function overlapFix({ droppable, file, winner }: Finding & { kind: 'overlap' | 'duplicate' }): string {
+  if (droppable.length === 2) return 'Giữ bản mới hơn và bỏ tệp kia ra khỏi Mods.';
+  if (droppable.length === 1) {
+    const [spare, kept] = droppable[0] === file ? ['Tệp 1', 'Tệp 2'] : ['Tệp 2', 'Tệp 1'];
+    return `Nếu muốn dùng câu chữ của ${kept}, bỏ ${spare} ra khỏi Mods. Đừng xóa ${kept}, vì trong đó còn nội dung khác.`;
+  }
+  const keepBoth = 'Đừng xóa tệp nào, vì mỗi tệp còn nội dung riêng.';
+  return winner
+    ? `${keepBoth} Muốn ưu tiên tệp nào thì để hai tệp cùng thư mục rồi thêm dấu ! vào đầu tên tệp đó (nhiều dấu ! hơn tệp kia).`
+    : `${keepBoth} Nếu chữ hiện ra vẫn đúng ý thì không cần làm gì.`;
 }
 
 function lostText({ lost }: { lost: number }) {

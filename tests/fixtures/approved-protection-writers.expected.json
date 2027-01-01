@@ -313,7 +313,8 @@
           "version": 2,
           "updatedAt": "<now>",
           "rowId": "target:1",
-          "translationId": 1
+          "translationId": 1,
+          "vietnameseText": "Bản lưu pending"
         },
         "ai_translated": {
           "id": 2,
@@ -321,7 +322,8 @@
           "version": 2,
           "updatedAt": "<now>",
           "rowId": "target:2",
-          "translationId": 2
+          "translationId": 2,
+          "vietnameseText": "Bản lưu ai_translated"
         },
         "approved": {
           "id": 3,
@@ -329,7 +331,8 @@
           "version": 2,
           "updatedAt": "<now>",
           "rowId": "target:3",
-          "translationId": 3
+          "translationId": 3,
+          "vietnameseText": "Bản lưu approved"
         },
         "human_edited": {
           "id": 4,
@@ -337,7 +340,8 @@
           "version": 2,
           "updatedAt": "<now>",
           "rowId": "target:4",
-          "translationId": 4
+          "translationId": 4,
+          "vietnameseText": "Bản lưu human_edited"
         }
       },
       "translations": {

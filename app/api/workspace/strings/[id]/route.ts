@@ -23,6 +23,7 @@ const autosaveSchema = z.object({
   fileId: z.string().uuid().optional(),
   sourceId: z.string().uuid().optional(),
   targetLocale: z.literal('Vietnamese').optional(),
+  expectedText: z.string().optional(),
 });
 
 export async function GET(
@@ -52,6 +53,7 @@ export async function PATCH(
     const updated = await autosaveWorkspaceString(params.id, body.vietnameseText, await resolveRequestActor(request), {
       projectId: body.projectId,
       fileId: body.fileId,
+      expectedText: body.expectedText,
     });
     return ok(updated);
   } catch (error) {

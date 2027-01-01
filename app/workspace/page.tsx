@@ -445,28 +445,16 @@ function WorkspacePageContent() {
     setEditingSuggestionId,
   });
   const {
-    pendingTextOverrides,
-    setPendingTextOverrides,
-    setHistoryStack,
-    setFutureStack,
     canUndo,
     canRedo,
-    hasUnsavedReplacements,
     showReplaceHistoryControls,
-    applyTextChanges,
-    pushEditOperation,
+    saveProgress,
+    saveReplacements,
+    clearEditHistory,
     handleUndo,
     handleRedo,
-    handleClearUnsavedReplacements,
   } = useWorkspaceEditHistory({
     setItems,
-    setDetail,
-    selectedIdRef,
-    initialDraftTextRef,
-    draftSyncStateRef,
-    setDraftText,
-    setSaveState,
-    resetDraftHistory,
     refreshWorkspaceData,
     setErrorMessage,
     setSuccessMessage,
@@ -493,19 +481,11 @@ function WorkspacePageContent() {
     if (previousId === nextId) return;
     const rename = (id: string) => (id === previousId ? nextId : id);
     setSelectedIds((current) => [...new Set(current.map(rename))]);
-    setPendingTextOverrides((current) => {
-      if (!(previousId in current)) {
-        return current;
-      }
-
-      const { [previousId]: override, ...rest } = current;
-      return { ...rest, [nextId]: override };
-    });
     setFocusedExternalItem((current) => (current?.id === previousId ? { ...current, id: nextId } : current));
     // The same row is open, so a draft typed meanwhile stays.
     if (draftSyncStateRef.current.selectedId === previousId) draftSyncStateRef.current.selectedId = nextId;
     setSelectedId((current) => current && rename(current));
-  }, [draftSyncStateRef, setPendingTextOverrides, setSelectedId, setSelectedIds]);
+  }, [draftSyncStateRef, setSelectedId, setSelectedIds]);
 
   const clearSelection = useCallback(() => {
     setAllWorkspaceSelected(false);
@@ -646,7 +626,6 @@ function WorkspacePageContent() {
     setFocusedExternalItem,
     setAllWorkspaceSelected,
     setDetailRefreshToken,
-    setPendingTextOverrides,
     setDraftText,
     setSaveState,
     resetDraftHistory,
@@ -855,29 +834,14 @@ function WorkspacePageContent() {
   const {
     replaceModalOpen,
     setReplaceModalOpen,
-    replaceFindWhat,
-    setReplaceFindWhat,
-    replaceWithValue,
-    setReplaceWithValue,
-    replaceMatchCase,
-    setReplaceMatchCase,
-    replaceIncludeProtectedSyntax,
-    setReplaceIncludeProtectedSyntax,
-    replacingAll,
-    replaceScopeLabel,
-    replacePreview,
     openFindReplaceModal,
-    closeFindReplaceModal,
-    handleReplaceAll,
+    replaceForm,
   } = useFindReplace({
     items,
     selectedIdSet,
     listLoadingRef,
     setErrorMessage,
-    setSuccessMessage,
-    setSaveState,
-    applyTextChanges,
-    pushEditOperation,
+    saveReplacements,
   });
 
   const { handleConfirmDialog } = useConfirmDialog({
@@ -891,9 +855,7 @@ function WorkspacePageContent() {
     setSelectedIds,
     setFocusedExternalItem,
     setEditingSuggestionId,
-    setPendingTextOverrides,
-    setHistoryStack,
-    setFutureStack,
+    clearEditHistory,
     setErrorMessage,
     setSuccessMessage,
     setDeletingSuggestionId,
@@ -1008,7 +970,6 @@ function WorkspacePageContent() {
   const renderWorkspaceListItem = useCallback(
     (index: number, item: WorkspaceListItem) => {
       const rowIsProcessing = processingIdSet.has(item.id);
-      const rowIsUnsaved = pendingTextOverrides[item.id] !== undefined;
       const rowQueueItem =
         item.translationId !== null ? queueItemsByTranslationId.get(item.translationId) ?? null : null;
 
@@ -1026,7 +987,6 @@ function WorkspacePageContent() {
             aiTaskKind={rowQueueItem?.taskKind}
             aiQueueError={rowQueueItem?.errorMessage}
             hasSuggestions={item.hasSuggestions}
-            isUnsaved={rowIsUnsaved}
             onRowSelect={handleInteraction}
             onRowToggleSelect={handleCheckboxInteraction}
             onCopyInstanceId={handleCopyInstanceId}
@@ -1039,7 +999,6 @@ function WorkspacePageContent() {
       handleCheckboxInteraction,
       handleCopyInstanceId,
       handleInteraction,
-      pendingTextOverrides,
       processingIdSet,
       queueItemsByTranslationId,
       selectedId,
@@ -1067,9 +1026,7 @@ function WorkspacePageContent() {
     fileOptions,
     scopeKey,
     setSelectedPackKeys,
-    setHistoryStack,
-    setFutureStack,
-    setPendingTextOverrides,
+    clearEditHistory,
     setReplaceModalOpen,
     setErrorMessage,
     clearSelection,
@@ -1104,9 +1061,7 @@ function WorkspacePageContent() {
           workspaceKindOptions={workspaceKindOptions}
           clearSelection={clearSelection}
           setSelectedId={setSelectedId}
-          setHistoryStack={setHistoryStack}
-          setFutureStack={setFutureStack}
-          setPendingTextOverrides={setPendingTextOverrides}
+          clearEditHistory={clearEditHistory}
           setReplaceModalOpen={setReplaceModalOpen}
           selectedPackKeys={selectedPackKeys}
           vanillaPackOptions={vanillaPackOptions}
@@ -1148,23 +1103,9 @@ function WorkspacePageContent() {
         <FindReplaceModal
           isOpen={replaceModalOpen}
           error={errorMessage}
-          findWhat={replaceFindWhat}
-          replaceWith={replaceWithValue}
-          matchCase={replaceMatchCase}
-          includeProtectedSyntax={replaceIncludeProtectedSyntax}
-          replacing={replacingAll}
-          previewMatches={replacePreview.matches}
-          previewRows={replacePreview.rows}
-          skippedProtectedMatches={replacePreview.skippedProtected}
-          scopeLabel={replaceScopeLabel}
-          hasUnsavedReplacements={hasUnsavedReplacements}
-          onFindWhatChange={setReplaceFindWhat}
-          onReplaceWithChange={setReplaceWithValue}
-          onMatchCaseChange={setReplaceMatchCase}
-          onIncludeProtectedSyntaxChange={setReplaceIncludeProtectedSyntax}
-          onClearUnsavedReplacements={handleClearUnsavedReplacements}
-          onClose={closeFindReplaceModal}
-          onReplaceAll={handleReplaceAll}
+          saveProgress={saveProgress}
+          onClose={() => setReplaceModalOpen(false)}
+          {...replaceForm}
         />
 
         <WorkspacePageDialogs

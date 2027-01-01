@@ -64,9 +64,7 @@ type WorkspaceToolbarProps = {
   > &
   Pick<
     ReturnType<typeof useWorkspaceEditHistory>,
-    | 'setHistoryStack'
-    | 'setFutureStack'
-    | 'setPendingTextOverrides'
+    | 'clearEditHistory'
     | 'showReplaceHistoryControls'
     | 'handleUndo'
     | 'canUndo'
@@ -82,9 +80,7 @@ export function WorkspaceToolbar({
   workspaceKindOptions,
   clearSelection,
   setSelectedId,
-  setHistoryStack,
-  setFutureStack,
-  setPendingTextOverrides,
+  clearEditHistory,
   setReplaceModalOpen,
   selectedPackKeys,
   vanillaPackOptions,
@@ -147,9 +143,7 @@ export function WorkspaceToolbar({
               if (!nextValue || !mayLeavePage()) return;
               clearSelection();
               setSelectedId(null);
-              setHistoryStack([]);
-              setFutureStack([]);
-              setPendingTextOverrides({});
+              clearEditHistory();
               setReplaceModalOpen(false);
               setWorkspaceKind(nextValue as ProjectKind);
             }}
@@ -181,9 +175,7 @@ export function WorkspaceToolbar({
                   if (!mayLeavePage()) return;
                   clearSelection();
                   setSelectedId(null);
-                  setHistoryStack([]);
-                  setFutureStack([]);
-                  setPendingTextOverrides({});
+                  clearEditHistory();
                   setReplaceModalOpen(false);
                   setSelectedProjectId(nextValue);
                 }}
@@ -200,9 +192,7 @@ export function WorkspaceToolbar({
                   if (!mayLeavePage()) return;
                   clearSelection();
                   setSelectedId(null);
-                  setHistoryStack([]);
-                  setFutureStack([]);
-                  setPendingTextOverrides({});
+                  clearEditHistory();
                   setReplaceModalOpen(false);
                   setSelectedFileId(nextValue);
                 }}

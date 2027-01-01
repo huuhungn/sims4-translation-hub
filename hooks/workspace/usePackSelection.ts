@@ -9,17 +9,12 @@ export function usePackSelection({
   fileOptions,
   scopeKey,
   setSelectedPackKeys,
-  setHistoryStack,
-  setFutureStack,
-  setPendingTextOverrides,
+  clearEditHistory,
   setReplaceModalOpen,
   setErrorMessage,
   clearSelection,
 }: Pick<ReturnType<typeof useWorkspaceScope>, 'scopeKey' | 'setSelectedPackKeys'> &
-  Pick<
-    ReturnType<typeof useWorkspaceEditHistory>,
-    'setHistoryStack' | 'setFutureStack' | 'setPendingTextOverrides'
-  > &
+  Pick<ReturnType<typeof useWorkspaceEditHistory>, 'clearEditHistory'> &
   Pick<ReturnType<typeof useFindReplace>, 'setReplaceModalOpen'> & {
     fileOptions: WorkspaceOptionFile[];
     setErrorMessage: Dispatch<SetStateAction<string | null>>;
@@ -40,9 +35,7 @@ export function usePackSelection({
   }, []);
   const changePackSelection = (nextValues: string[]) => {
     clearSelection();
-    setHistoryStack([]);
-    setFutureStack([]);
-    setPendingTextOverrides({});
+    clearEditHistory();
     setReplaceModalOpen(false);
     setSelectedPackKeys(nextValues);
   };

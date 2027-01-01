@@ -169,8 +169,8 @@ const cases: Record<Action, Case[]> = {
       trace: [
         'setBulkDeleting true',
         'POST /api/workspace/strings/bulk-delete {"scope":"all","filters":{"fileId":"f"},"confirmationToken":"t"}',
-        'clearSelection', 'clearEditorState', 'setItems []', 'setPendingTextOverrides {}', 'setHistoryStack []',
-        'setFutureStack []', 'refreshWorkspaceData {"list":true,"detail":true,"suggestions":true}',
+        'clearSelection', 'clearEditorState', 'setItems []', 'clearEditHistory',
+        'refreshWorkspaceData {"list":true,"detail":true,"suggestions":true}',
         'setSuccessMessage "Đã xóa 25 chuỗi trên toàn bộ phạm vi Không gian dịch. Giữ lại 13 chuỗi đã duyệt hoặc đã sửa tay (không xóa hàng loạt được)."',
         CLOSE, 'setBulkDeleting false',
       ],

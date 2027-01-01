@@ -12,6 +12,7 @@
               "status": "human_edited",
               "version": 2,
               "updatedAt": "<now>",
+              "vietnameseText": "Bản tự lưu",
               "rowId": "target:1",
               "translationId": 1
             }
@@ -26,6 +27,7 @@
               "status": "human_edited",
               "version": 2,
               "updatedAt": "<now>",
+              "vietnameseText": "Bản tự lưu",
               "rowId": "target:2",
               "translationId": 2
             }
@@ -40,6 +42,7 @@
               "status": "approved",
               "version": 2,
               "updatedAt": "<now>",
+              "vietnameseText": "Bản tự lưu",
               "rowId": "target:3",
               "translationId": 3
             }
@@ -54,6 +57,7 @@
               "status": "human_edited",
               "version": 2,
               "updatedAt": "<now>",
+              "vietnameseText": "Bản tự lưu",
               "rowId": "target:4",
               "translationId": 4
             }

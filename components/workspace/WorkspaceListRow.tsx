@@ -60,7 +60,6 @@ type WorkspaceListRowProps = {
   aiTaskKind?: WorkspaceAiTaskKind;
   aiQueueError?: string | null;
   hasSuggestions: boolean;
-  isUnsaved: boolean;
   isExternalFocusHighlighted?: boolean;
   /** The search of the list; its hits are marked in both texts. */
   search?: string;
@@ -80,7 +79,6 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     aiTaskKind,
     aiQueueError,
     hasSuggestions,
-    isUnsaved,
     isExternalFocusHighlighted = false,
     search = '',
     onRowSelect,
@@ -249,11 +247,6 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
             {!isQueueBusy && !isFailed && hasSuggestions && displayStatus !== 'approved' && displayStatus !== 'ai_suggested' ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-300/15 px-2 py-0.5 text-[10px] text-sky-700">
                 Có gợi ý
-              </span>
-            ) : null}
-            {isUnsaved ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800">
-                Chưa lưu
               </span>
             ) : null}
             {item.sourceLifecycle === 'missing' ? (

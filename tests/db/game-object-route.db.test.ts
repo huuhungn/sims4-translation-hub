@@ -29,7 +29,10 @@ test('the route lists the strings of one object once each, and nothing for anoth
   ]);
 
   const rows = await get({ class: 'Buff', name: 'buff_Tired' });
-  assert.deepEqual(rows.map((row) => [row.stringKey, row.vietnameseText]).sort(), [['0x00000001', 'Mệt'], ['0x00000002', 'Cần ngủ.']]);
+  assert.deepEqual(rows.map((row) => [row.stringKey, row.field, row.vietnameseText]).sort(), [
+    ['0x00000001', 'buff_name', 'Mệt'],
+    ['0x00000002', 'buff_description', 'Cần ngủ.'],
+  ]);
   assert.deepEqual(await get({ class: 'Trait', name: 'buff_Tired' }), []);
   assert.deepEqual(await get({ class: "Buff' or 1=1 --", name: '"]' }), []);
   assert.deepEqual(await get({}), []);

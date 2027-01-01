@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { mayLeavePage } from '@/lib/command-palette';
 
 type SelectableItem = {
   id: string;
@@ -89,6 +90,8 @@ export function useWorkspaceSelection<T extends SelectableItem>(input: {
 
       const isModifier = event.shiftKey || event.ctrlKey || event.metaKey;
       if (!isModifier && !isCheckboxClick) {
+        // Another row loads its own text over an unsaved draft; the open row itself changes nothing.
+        if (id !== selectedId && !mayLeavePage()) return;
         setSelectedId(id);
         setLastSelectedIndex(index);
         return;
@@ -124,7 +127,7 @@ export function useWorkspaceSelection<T extends SelectableItem>(input: {
         return [...next];
       });
     },
-    [processingIdSet]
+    [processingIdSet, selectedId]
   );
 
   const handleCheckboxInteraction = useCallback(

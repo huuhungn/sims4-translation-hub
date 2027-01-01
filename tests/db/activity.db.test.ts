@@ -11,20 +11,26 @@ import { seedTranslations, spend } from './seed';
 registerTestDatabaseHooks();
 
 async function seedVersions() {
-  const [city, base] = await seedTranslations([
+  const [city, base, status] = await seedTranslations([
     { dlcTag: 'EP03', englishText: 'Lot', vietnameseText: 'Lô đất', lastEditedAt: new Date('2026-12-31T17:30:00Z') },
     { dlcTag: 'BASE_GAME', englishText: 'Undo', vietnameseText: 'Hoàn tác', lastEditedAt: new Date('2026-12-01T00:00:00Z') },
+    { dlcTag: 'EP04', englishText: 'Pet', vietnameseText: 'Thú cưng', lastEditedAt: new Date('2026-12-31T18:00:00Z') },
   ]);
   const version = (translationId: number, n: number, vietnameseText: string, editSource: string, at: string) => ({
     translationId, version: n, vietnameseText, editSource, editedBy: 'editor@test', createdAt: new Date(at),
   });
-  spend(5);
+  spend(9);
   const rows = await db.insert(translationVersions).values([
     version(city.id, 1, 'Lô', 'autosave', '2026-12-31T16:59:00Z'), // 23:59 on 31 December in Vietnam
     version(city.id, 2, 'Lô đất', 'autosave', '2026-12-31T17:30:00Z'), // 00:30 on 1 January
     version(city.id, 3, 'Lô đất', 'approve', '2026-12-31T17:31:00Z'),
     version(base.id, 1, 'Hoàn tác', 'autosave', '2026-12-31T18:00:00Z'),
     version(base.id, 2, 'Hoàn tác', 'autosave', '2026-12-31T18:01:00Z'), // a save that changed nothing
+    // Status changes and the copy of the old text before an edit count nowhere.
+    version(status.id, 1, 'Thú nuôi', 'pre_autosave', '2026-12-31T18:02:00Z'),
+    version(status.id, 2, 'Thú nuôi', 'bulk_unapprove', '2026-12-31T18:03:00Z'),
+    version(status.id, 3, 'Thú nuôi', 'bulk_approve_undo', '2026-12-31T18:04:00Z'),
+    version(status.id, 4, 'Thú nuôi', 'auto_approve_demotion', '2026-12-31T18:05:00Z'),
   ]).returning({ id: translationVersions.id });
   return { city, base, ids: rows.map((row) => row.id) };
 }
@@ -36,9 +42,10 @@ test('edits count on their day in Vietnam, without approvals', async () => {
     { day: '2027-01-01', count: 3 },
   ]);
   assert.deepEqual(await getEditsByPack('2027-01-01', '2027-01-01'), [{ pack: 'BASE_GAME', count: 2 }, { pack: 'EP03', count: 1 }]);
-  assert.deepEqual(await getPackActivity('2027-01-01'), [
-    { pack: 'BASE_GAME', rows: 1, recent: 0 },
+  assert.deepEqual(await getPackActivity('2027-01-01', '2027-01-01'), [
+    { pack: 'BASE_GAME', rows: 1, recent: 1 },
     { pack: 'EP03', rows: 1, recent: 1 },
+    { pack: 'EP04', rows: 1, recent: 0 },
   ]);
 });
 

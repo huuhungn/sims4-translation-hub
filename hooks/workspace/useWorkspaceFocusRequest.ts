@@ -56,6 +56,12 @@ function getWorkspaceFocusSourceLabel(source: string | null): string {
   if (source === 'quick_search') {
     return 'Tìm nhanh';
   }
+  if (source === 'changes') {
+    return 'Thay đổi';
+  }
+  if (source === 'game_object') {
+    return 'Cùng đối tượng';
+  }
   return 'Tác vụ AI';
 }
 

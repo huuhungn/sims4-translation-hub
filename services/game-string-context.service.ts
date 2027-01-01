@@ -29,11 +29,11 @@ export async function getGameObjectStrings(className: string, name: string): Pro
       select distinct on (s.string_key) t.id as "translationId", s.string_key as "stringKey", c.use->>'field' as field,
         t.english_text as "englishText", coalesce(t.vietnamese_text, '') as "vietnameseText"
       from game_string_contexts s
-      cross join lateral jsonb_array_elements(s.contexts) as c(use)
+      cross join lateral jsonb_array_elements(s.contexts) with ordinality as c(use, n)
       join translations t on t.instance_id = s.string_key
       where s.contexts @> ${JSON.stringify([{ class: className, name }])}::jsonb
         and c.use->>'class' = ${className} and c.use->>'name' = ${name}
-      order by s.string_key, t.dlc_tag is null, t.id
+      order by s.string_key, t.dlc_tag is null, t.id, c.n
     ) strings
     order by field, "stringKey"
     limit ${GAME_OBJECT_STRING_LIMIT}`);

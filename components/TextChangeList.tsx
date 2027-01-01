@@ -17,7 +17,7 @@ export function TextChangeList({ changes }: { changes: TextChange[] }) {
             <time className="tabular-nums">{change.at}</time>
             {change.pack ? <span className="font-semibold">{getPackDisplayName(change.pack)}</span> : null}
             <Link
-              href={buildWorkspaceFocusHref({ translationId: change.translationId })}
+              href={`${buildWorkspaceFocusHref({ translationId: change.translationId })}&focusSource=changes`}
               className="-my-2 ml-auto inline-flex min-h-11 items-center rounded-lg px-2 font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={`Mở dòng ${change.instanceId} trong Không gian dịch`}
             >

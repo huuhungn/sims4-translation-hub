@@ -5,6 +5,11 @@ export function mayLeavePage(): boolean {
   return window.dispatchEvent(new Event(BEFORE_LEAVE_EVENT, { cancelable: true }));
 }
 
+/** Click handler of a link out of the page: a click that opens a new tab leaves nothing behind. */
+export function keepDraft(event: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'preventDefault'>): void {
+  if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !mayLeavePage()) event.preventDefault();
+}
+
 /** `blocks` runs when the hub, the browser tab or a reload is about to leave the page; true stops it. */
 export function guardPageLeave(blocks: () => boolean): () => void {
   const onLeave = (event: Event) => {

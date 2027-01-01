@@ -7,7 +7,7 @@ import type { MouseEvent } from 'react';
 import { Languages, ChevronLeft, ChevronRight, LogOut, ShieldCheck, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { navItems } from '@/components/nav-items';
-import { mayLeavePage } from '@/lib/command-palette';
+import { keepDraft, mayLeavePage } from '@/lib/command-palette';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 // Same breakpoint as Tailwind's md (48rem), so it tracks the user's font size like the CSS does.
@@ -71,11 +71,8 @@ export function Sidebar({
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     onMobileClose?.();
-    // A click that opens a new tab leaves nothing behind.
-    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !mayLeavePage()) {
-      event.preventDefault();
-      return;
-    }
+    keepDraft(event);
+    if (event.defaultPrevented) return;
     if (href === '/workspace' && pathname === '/workspace') {
       event.preventDefault();
       router.replace('/workspace');

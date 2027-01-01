@@ -3,8 +3,9 @@ import { db } from '@/db';
 import { addDays, HUB_TIME_ZONE } from '@/lib/activity-calendar';
 import { DatabaseError } from '@/lib/errors';
 
-// An approval writes a version with the text it found, so it is no edit.
-const IS_EDIT = sql`v.edit_source not in ('approve', 'bulk_approve', 'unapprove')`;
+// A status change writes a version with the text it found, and pre_autosave keeps the old text before an edit: no edits.
+const IS_EDIT = sql`v.edit_source not in
+  ('approve', 'bulk_approve', 'bulk_approve_undo', 'unapprove', 'bulk_unapprove', 'auto_approve_demotion', 'pre_autosave')`;
 
 const inDays = (from: string, to: string) => sql`
   v.created_at >= (${from}::date)::timestamp at time zone ${HUB_TIME_ZONE}
@@ -26,13 +27,16 @@ export async function getDailyEdits(from: string, to: string): Promise<Array<{ d
 
 export type PackActivity = { pack: string; rows: number; recent: number };
 
-/** Every pack with its rows and how many of them were last edited on or after `since`. Rows without a pack are mod rows. */
-export async function getPackActivity(since: string): Promise<PackActivity[]> {
+/** Every pack with its rows and how many of them were edited on or after `since`. Rows without a pack are mod rows. */
+export async function getPackActivity(since: string, today: string): Promise<PackActivity[]> {
   try {
     const rows = await db.execute<PackActivity>(sql`
       select dlc_tag as pack, count(*)::int as rows,
-        (count(*) filter (where last_edited_at >= (${since}::date)::timestamp at time zone ${HUB_TIME_ZONE}))::int as recent
+        count(edited.translation_id)::int as recent
       from translations
+      left join (
+        select distinct v.translation_id from translation_versions v where ${inDays(since, today)} and ${IS_EDIT}
+      ) edited on edited.translation_id = translations.id
       where dlc_tag is not null
       group by dlc_tag
       order by rows desc, dlc_tag`);
@@ -90,13 +94,13 @@ export async function listTextChanges(input: {
   }
 }
 
-/** Edits of a range of days per pack, busiest first. */
-export async function getEditsByPack(from: string, to: string): Promise<Array<{ pack: string; count: number }>> {
+/** Edits of a range of days per pack, busiest first; null for the rows of mods. */
+export async function getEditsByPack(from: string, to: string): Promise<Array<{ pack: string | null; count: number }>> {
   try {
-    const rows = await db.execute<{ pack: string; count: number }>(sql`
+    const rows = await db.execute<{ pack: string | null; count: number }>(sql`
       select t.dlc_tag as pack, count(*)::int as count
       from translation_versions v join translations t on t.id = v.translation_id
-      where ${inDays(from, to)} and ${IS_EDIT} and t.dlc_tag is not null
+      where ${inDays(from, to)} and ${IS_EDIT}
       group by 1 order by 2 desc, 1`);
     return [...rows];
   } catch (error) {

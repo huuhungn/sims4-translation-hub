@@ -2,6 +2,7 @@ export const HUB_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
 const DAY_MS = 86_400_000;
 const utcDay = (day: string) => Date.parse(`${day}T00:00:00Z`);
+const weekdayOf = (day: string) => (new Date(utcDay(day)).getUTCDay() + 6) % 7;
 const toDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** The calendar day (YYYY-MM-DD) of a moment, as the owner of the hub sees it. */
@@ -13,9 +14,9 @@ export function addDays(day: string, days: number): string {
   return toDay(utcDay(day) + days * DAY_MS);
 }
 
-/** A real calendar day, not only the right shape: 2026-02-30 is refused. */
+/** A real calendar day of this century, not only the right shape: 2026-02-30 is refused. */
 export function isDay(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(utcDay(value)) && toDay(utcDay(value)) === value;
+  return typeof value === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(utcDay(value)) && toDay(utcDay(value)) === value;
 }
 
 /** dd/mm/yyyy without a detour through the time zone of the machine. */
@@ -32,12 +33,16 @@ export function heatLevel(count: number, max: number): HeatLevel {
   return Math.ceil(Math.sqrt(Math.min(1, count / max)) * 4) as HeatLevel;
 }
 
+/** The Monday a calendar of `weeks` weeks starts on. */
+export function calendarStart(today: string, weeks: number): string {
+  return addDays(today, -weekdayOf(today) - (weeks - 1) * 7);
+}
+
 /** Columns of Monday-first weeks that end with the week of `today`; the days after today are left out. */
 export function buildCalendar(counts: Array<{ day: string; count: number }>, today: string, weeks: number): CalendarDay[][] {
   const byDay = new Map(counts.map((row) => [row.day, row.count]));
-  const weekday = (new Date(utcDay(today)).getUTCDay() + 6) % 7;
-  const first = addDays(today, -weekday - (weeks - 1) * 7);
-  const days = Array.from({ length: (weeks - 1) * 7 + weekday + 1 }, (_, index) => {
+  const first = calendarStart(today, weeks);
+  const days = Array.from({ length: (weeks - 1) * 7 + weekdayOf(today) + 1 }, (_, index) => {
     const day = addDays(first, index);
     return { day, count: byDay.get(day) ?? 0 };
   });

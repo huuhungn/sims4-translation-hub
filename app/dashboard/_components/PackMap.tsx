@@ -60,7 +60,7 @@ function TileMap({ tiles, aspect, className }: { tiles: Tile[]; aspect: number; 
         const label = (
           <>
             {/* A tile too narrow for a name shows its code. */}
-            <span className="line-clamp-2 text-xs font-bold">{width * aspect < 15 ? item.key : shortName(item.name)}</span>
+            <span className="line-clamp-2 text-xs font-bold">{width * aspect < 15 && item.href ? item.key : shortName(item.name)}</span>
             <span className="block truncate text-[11px] tabular-nums">{formatNumber(item.value)}</span>
           </>
         );

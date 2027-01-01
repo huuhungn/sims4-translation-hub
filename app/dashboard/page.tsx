@@ -6,7 +6,7 @@ import { PackMap } from '@/app/dashboard/_components/PackMap';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { Plumbob } from '@/components/Plumbob';
 import { TextChangeList } from '@/components/TextChangeList';
-import { addDays, formatDay, HUB_TIME_ZONE, hubDay } from '@/lib/activity-calendar';
+import { addDays, calendarStart, formatDay, HUB_TIME_ZONE, hubDay } from '@/lib/activity-calendar';
 import { formatNumber } from '@/lib/format-number';
 import { cn } from '@/lib/utils';
 import { getDailyEdits, getPackActivity, listTextChanges } from '@/services/activity.service';
@@ -35,7 +35,7 @@ function Skeleton({ className }: { className: string }) {
 }
 
 async function Edits({ today }: { today: string }) {
-  const counts = await getDailyEdits(addDays(today, -7 * WEEKS), today);
+  const counts = await getDailyEdits(calendarStart(today, WEEKS), today);
   const since = addDays(today, -6);
   const week = counts.filter((row) => row.day >= since).reduce((sum, row) => sum + row.count, 0);
   const busiest = counts.reduce<{ day: string; count: number } | null>((best, row) => (best && best.count >= row.count ? best : row), null);
@@ -59,7 +59,7 @@ async function Edits({ today }: { today: string }) {
 }
 
 async function Packs({ today }: { today: string }) {
-  return <PackMap packs={await getPackActivity(addDays(today, -6))} />;
+  return <PackMap packs={await getPackActivity(addDays(today, -6), today)} />;
 }
 
 async function LatestChanges({ today }: { today: string }) {

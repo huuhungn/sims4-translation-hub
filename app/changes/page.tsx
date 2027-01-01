@@ -22,11 +22,12 @@ const hrefOf = (range: Range, before?: number) => {
 };
 
 async function Changes({ range, before }: { range: Range; before?: number }) {
-  const [{ changes, nextBefore }, packs] = await Promise.all([
+  const [{ changes, nextBefore }, edits] = await Promise.all([
     listTextChanges({ ...range, before }),
     getEditsByPack(range.from, range.to),
   ]);
-  const total = packs.reduce((sum, row) => sum + row.count, 0);
+  const total = edits.reduce((sum, row) => sum + row.count, 0);
+  const packs = edits.filter((row): row is { pack: string; count: number } => row.pack !== null);
   // The open pack stays visible wherever it ranks.
   const isTop = (row: { pack: string }, index: number) => index < 8 || row.pack === range.pack;
   const top = packs.filter(isTop);
@@ -51,8 +52,9 @@ async function Changes({ range, before }: { range: Range; before?: number }) {
 
   return (
     <>
-      {packs.length > 0 ? (
-        <nav aria-label="Lọc theo pack" className="flex flex-wrap gap-2">
+      {total > 0 ? (
+        <nav aria-label="Lọc theo pack" className="flex flex-wrap items-center gap-2">
+          <p className="w-full text-sm text-muted-foreground">Lượt sửa theo pack, tính cả lượt lưu mà chữ không đổi.</p>
           {[{ pack: undefined, count: total }, ...top].map(renderChip)}
           {rest.length > 0 ? (
             <details className="w-full">

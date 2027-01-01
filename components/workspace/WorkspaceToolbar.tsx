@@ -1,3 +1,4 @@
+import { keepDraft, mayLeavePage } from '@/lib/command-palette';
 import type { ComponentProps, Dispatch, RefObject, SetStateAction } from 'react';
 import Link from 'next/link';
 import {
@@ -143,7 +144,7 @@ export function WorkspaceToolbar({
             disabled={optionsLoading || Boolean(optionsError)}
             className="min-w-[190px]"
             onChange={(nextValue) => {
-              if (!nextValue) return;
+              if (!nextValue || !mayLeavePage()) return;
               clearSelection();
               setSelectedId(null);
               setHistoryStack([]);
@@ -162,7 +163,9 @@ export function WorkspaceToolbar({
               leadingIcon={<Gamepad2 className="h-4 w-4" />}
               disabled={optionsLoading || vanillaPackOptions.length === 0}
               className="min-w-[220px]"
-              onChange={changePackSelection}
+              onChange={(nextValues) => {
+                if (mayLeavePage()) changePackSelection(nextValues);
+              }}
               onOpen={() => void refreshApprovedCounts().catch(() => undefined)}
             />
           ) : (
@@ -175,6 +178,7 @@ export function WorkspaceToolbar({
                 disabled={optionsLoading || modProjectOptions.length === 0}
                 className="min-w-[220px] sm:max-w-[320px]"
                 onChange={(nextValue) => {
+                  if (!mayLeavePage()) return;
                   clearSelection();
                   setSelectedId(null);
                   setHistoryStack([]);
@@ -193,6 +197,7 @@ export function WorkspaceToolbar({
                 disabled={optionsLoading || modFileOptions.length === 0}
                 className="min-w-[200px] sm:max-w-[320px]"
                 onChange={(nextValue) => {
+                  if (!mayLeavePage()) return;
                   clearSelection();
                   setSelectedId(null);
                   setHistoryStack([]);
@@ -281,6 +286,7 @@ export function WorkspaceToolbar({
         <div className="flex flex-wrap items-center justify-end gap-3">
           <Link
             href="/workspace/source-changes"
+            onClick={keepDraft}
             lang="vi"
             className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title="Dòng có bản tiếng Anh đổi sau khi đã lưu bản dịch"

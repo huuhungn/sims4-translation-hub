@@ -11,7 +11,7 @@ test('days are added across a year and only real days are accepted', () => {
   assert.equal(addDays('2026-12-30', 3), '2027-01-02');
   assert.equal(addDays('2027-01-01', -1), '2026-12-31');
   assert.equal(formatDay('2027-01-02'), '02/01/2027');
-  for (const day of ['2026-02-30', '2026-13-01', '26-1-1', '', undefined, ['2026-01-01']]) assert.equal(isDay(day), false, String(day));
+  for (const day of ['2026-02-30', '2026-13-01', '9999-12-31', '0000-01-01', '26-1-1', '', undefined, ['2026-01-01']]) assert.equal(isDay(day), false, String(day));
   assert.equal(isDay('2028-02-29'), true);
 });
 

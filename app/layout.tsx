@@ -7,7 +7,7 @@ import { THEME_INIT_SCRIPT } from '@/lib/theme';
 const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: 'Sims 4 Translation Hub',
+  // The title comes from AppShell, which knows the open page.
   description: 'Quản lý dịch thuật cộng tác có AI hỗ trợ.',
 };
 

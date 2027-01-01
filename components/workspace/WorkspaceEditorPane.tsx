@@ -481,7 +481,7 @@ export function WorkspaceEditorPane({
               ) : null}
             </div>
 
-            <GameUsage stringKey={detail.instanceId} />
+            <GameUsage stringKey={detail.instanceId} text={draftText || (detail.vietnameseText ?? '')} />
 
             <div className="rounded-2xl border border-border bg-card/90 p-4">
               <div className="flex items-center justify-between gap-3">

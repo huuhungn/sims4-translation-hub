@@ -15,6 +15,38 @@ function pushPart(parts: DiffPart[], kind: DiffPart['kind'], text: string) {
   else parts.push({ kind, text });
 }
 
+/** One removed and one added run per changed passage, instead of word by word: a rewritten phrase stays readable. */
+export function groupChanges(parts: DiffPart[]): DiffPart[] {
+  const out: DiffPart[] = [];
+  let removed = '';
+  let added = '';
+  let gap = '';
+  const flush = () => {
+    if (removed) out.push({ kind: 'removed', text: removed });
+    if (added) out.push({ kind: 'added', text: added });
+    if (gap) out.push({ kind: 'same', text: gap });
+    removed = added = gap = '';
+  };
+  for (const part of parts) {
+    if (part.kind === 'same') {
+      // Only the space between two changed words: part of both runs if another change follows.
+      if (!part.text.trim() && (removed || added)) gap += part.text;
+      else {
+        flush();
+        out.push({ ...part });
+      }
+      continue;
+    }
+    if (removed) removed += gap;
+    if (added) added += gap;
+    gap = '';
+    if (part.kind === 'removed') removed += part.text;
+    else added += part.text;
+  }
+  flush();
+  return out;
+}
+
 export function diffWords(previous: string, current: string): DiffPart[] {
   if (previous === current) return previous ? [{ kind: 'same', text: previous }] : [];
   const a = tokenize(previous);

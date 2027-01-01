@@ -6,7 +6,7 @@ import { FileText, LoaderCircle, Search } from 'lucide-react';
 import { ModalDialog } from '@/components/admin/ModalDialog';
 import { navItems } from '@/components/nav-items';
 import type { WorkspaceListItemOf } from '@/contracts/workspace';
-import { BEFORE_PALETTE_OPEN_EVENT, matchesQuery, moveHighlight } from '@/lib/command-palette';
+import { matchesQuery, mayLeavePage, moveHighlight } from '@/lib/command-palette';
 import { cn } from '@/lib/utils';
 import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
 
@@ -76,7 +76,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const open = (href: string) => {
     onClose();
-    if (window.dispatchEvent(new Event(BEFORE_PALETTE_OPEN_EVENT, { cancelable: true }))) router.push(href);
+    if (mayLeavePage()) router.push(href);
   };
 
   const highlightRow = (index: number) => {

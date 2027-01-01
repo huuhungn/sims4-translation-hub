@@ -80,6 +80,18 @@
   --teal-badge-foreground: 15 118 110;
   --teal-badge-border: 13 148 136 / 0.28;
 
+  /* Activity scale (calendar and pack map): none, then four steps of one green, each with its text colour. */
+  --heat-0: 226 242 241;
+  --heat-1: 191 235 218;
+  --heat-2: 134 217 187;
+  --heat-3: 69 191 148;
+  --heat-4: 18 161 115;
+  --heat-0-ink: 23 34 49;
+  --heat-1-ink: 23 34 49;
+  --heat-2-ink: 23 34 49;
+  --heat-3-ink: 23 34 49;
+  --heat-4-ink: 10 20 30;
+
   /* Misc */
   --radius: 0.75rem;
   --sidebar: 18 67 79;             /* #12434F */
@@ -150,7 +162,8 @@ html {
 body {
   background-color: rgb(var(--background));
   color: rgb(var(--foreground));
-  font-family: var(--font-sans);
+  /* Not var(--font-sans): `@theme inline` emits no such variable, so it resolves to Tailwind's system stack. */
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -234,6 +247,13 @@ body {
   background: rgb(var(--sims-plumbob) / 0.78);
 }
 
+/* The theme toggle animates the new theme itself (components/ThemeToggle.tsx); no default cross-fade on top. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 ::selection {
   background: rgb(var(--sims-sky) / 0.22);
   color: rgb(var(--foreground));
@@ -280,6 +300,17 @@ body {
   --teal-badge-foreground: 94 234 212;
 
   --sims-plumbob-soft: 16 60 48;
+
+  --heat-0: 26 48 55;
+  --heat-1: 20 71 60;
+  --heat-2: 19 98 78;
+  --heat-3: 28 159 115;
+  --heat-4: 61 220 159;
+  --heat-0-ink: 226 238 240;
+  --heat-1-ink: 226 238 240;
+  --heat-2-ink: 226 238 240;
+  --heat-3-ink: 8 18 22;
+  --heat-4-ink: 8 18 22;
 
   --sidebar: 8 32 38;
 
@@ -635,4 +666,73 @@ body {
     animation-duration: 1s !important;
     animation-iteration-count: infinite !important;
   }
+}
+
+@layer utilities {
+  .heat-0 {
+    background-color: rgb(var(--heat-0));
+    color: rgb(var(--heat-0-ink));
+  }
+  .heat-1 {
+    background-color: rgb(var(--heat-1));
+    color: rgb(var(--heat-1-ink));
+  }
+  .heat-2 {
+    background-color: rgb(var(--heat-2));
+    color: rgb(var(--heat-2-ink));
+  }
+  .heat-3 {
+    background-color: rgb(var(--heat-3));
+    color: rgb(var(--heat-3-ink));
+  }
+  .heat-4 {
+    background-color: rgb(var(--heat-4));
+    color: rgb(var(--heat-4-ink));
+  }
+}
+
+/* The plumbob turns: light moves over its faces. Opacity only, and still under reduced motion. */
+.plumbob-face {
+  animation: plumbob-turn 6s ease-in-out infinite;
+}
+
+.plumbob-float {
+  animation: plumbob-float 6s ease-in-out infinite;
+}
+
+@keyframes plumbob-turn {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  33% {
+    opacity: 0.45;
+  }
+  66% {
+    opacity: 0.08;
+  }
+}
+
+@keyframes plumbob-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plumbob-face,
+  .plumbob-float {
+    animation: none;
+  }
+}
+
+/* The in-game preview keeps the game's light panels in both themes: stored font colours were chosen for them. */
+.game-paper {
+  background: #fbfdff;
+  color: #1d3557;
+  box-shadow: 0 1px 2px rgb(12 35 64 / 0.3), 0 10px 24px -8px rgb(12 35 64 / 0.45);
+}
+
+.game-stage {
+  background: linear-gradient(160deg, #5fb0d8, #3b7fb4 55%, #2f5f94);
 }

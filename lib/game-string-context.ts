@@ -6,6 +6,18 @@ export interface GameStringContextInput {
   genderLocales: string[];
 }
 
+/** Only a handful of objects hold more strings; those lists stop here. */
+export const GAME_OBJECT_STRING_LIMIT = 250;
+
+/** A string of a game object with its current translation. */
+export type GameObjectString = {
+  translationId: number;
+  stringKey: string;
+  field: string;
+  englishText: string;
+  vietnameseText: string;
+};
+
 /** Translations store keys as "0x" + upper-case hex; accept any case and missing zero padding. */
 export function normalizeGameStringKey(raw: string): string | null {
   const match = /^(?:0x)?([0-9a-f]{1,8})$/i.exec(raw.trim());

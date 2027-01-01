@@ -24,6 +24,14 @@ function contrast(a: number[], b: number[]) {
   return (high + 0.05) / (low + 0.05);
 }
 
+test('text on every step of the activity scale reaches the WCAG AA ratio in both themes', () => {
+  for (const dark of [false, true]) {
+    for (const step of [0, 1, 2, 3, 4]) {
+      assert.ok(contrast(token(`heat-${step}`, dark), token(`heat-${step}-ink`, dark)) >= 4.5, `step ${step}, dark ${dark}`);
+    }
+  }
+});
+
 test('primary buttons and primary text reach the WCAG AA ratio in both themes', () => {
   assert.ok(contrast(token('primary-foreground'), token('primary')) >= 4.5);
   assert.ok(contrast(token('primary'), token('card')) >= 4.5);

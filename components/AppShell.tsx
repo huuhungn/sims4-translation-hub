@@ -6,11 +6,14 @@ import { MotionConfig } from 'framer-motion';
 import { Languages, Menu, Search } from 'lucide-react';
 import { CommandPalette } from '@/components/CommandPalette';
 import { Sidebar } from '@/components/Sidebar';
+import { pageTitle } from '@/components/nav-items';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   // framer-motion animations ignore the CSS reduced-motion rule; this makes them honor the OS setting too.
   return (
     <MotionConfig reducedMotion="user">
+      <title>{pageTitle(pathname)}</title>
       <AppShellContent>{children}</AppShellContent>
     </MotionConfig>
   );

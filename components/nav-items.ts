@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Database,
   FolderKanban,
+  History,
   Languages,
   LayoutDashboard,
   ListChecks,
@@ -18,6 +19,7 @@ import {
 export const navItems = [
   { name: 'Tổng quan', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Không gian dịch', href: '/workspace', icon: CheckSquare },
+  { name: 'Thay đổi', href: '/changes', icon: History },
   { name: 'Tác vụ AI', href: '/ai-tasks', icon: ListChecks },
   { name: 'Dự án', href: '/projects', icon: FolderKanban },
   { name: 'Từ điển', href: '/dictionary', icon: Database },
@@ -30,3 +32,9 @@ export const navItems = [
   { name: 'Kho tri thức', href: '/knowledge-base', icon: ServerCog },
   { name: 'Tài liệu', href: '/docs', icon: BookOpenText },
 ];
+
+/** The browser tab names the open page, so several hub tabs can be told apart. */
+export function pageTitle(pathname: string | null): string {
+  const item = navItems.find(({ href }) => pathname === href || pathname?.startsWith(`${href}/`));
+  return item ? `${item.name} · Sims 4 Hub` : 'Sims 4 Hub';
+}

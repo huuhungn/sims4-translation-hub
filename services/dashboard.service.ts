@@ -55,7 +55,15 @@ export async function getDashboardMetrics() {
         .groupBy(projects.id, projects.name)
         .orderBy(desc(sql<number>`count(${translations.id})`))
         .limit(5),
-      getOpsQueueHealth(),
+      // The queue lives in Redis: without it the numbers of the database are still worth showing. A lost connection
+      // queues the commands for ever instead of failing, so the wait has an end.
+      Promise.race([
+        getOpsQueueHealth(),
+        new Promise<never>((_, reject) => setTimeout(reject, 3000, new Error('no answer from Redis in 3 s')).unref()),
+      ]).catch((error: unknown) => {
+        console.warn('[dashboard] Queue health is unavailable:', error);
+        return null;
+      }),
     ]);
 
     const progressPercent =

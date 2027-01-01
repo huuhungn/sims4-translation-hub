@@ -89,7 +89,7 @@ function overlapFix({ droppable, file, winner }: Finding & { kind: 'overlap' | '
   if (droppable.length === 2) return 'Giữ bản mới hơn và bỏ tệp kia ra khỏi Mods.';
   if (droppable.length === 1) {
     const [spare, kept] = droppable[0] === file ? ['Tệp 1', 'Tệp 2'] : ['Tệp 2', 'Tệp 1'];
-    return `Nếu muốn dùng câu chữ của ${kept}, bỏ ${spare} ra khỏi Mods. Đừng xóa ${kept}, vì trong đó còn nội dung khác.`;
+    return `Nếu muốn dùng câu chữ của ${kept}, bỏ ${spare} ra khỏi Mods. Đừng xóa ${kept}, vì làm vậy có thể mất bản dịch đang hiện hoặc nội dung khác.`;
   }
   const keepBoth = 'Đừng xóa tệp nào, vì mỗi tệp còn nội dung riêng.';
   return winner

@@ -134,10 +134,12 @@ function countVietnamese(texts: Iterable<string>) {
   return { total, found };
 }
 
-/** The path up to the outermost folder named Mods. */
+/** The path up to the Mods folder: the picked folder, one right inside it, or the one in "The Sims 4". */
 function modsFolderOf(path: string): string | undefined {
   const names = path.split('/');
-  const mods = names.slice(0, -1).findIndex((name) => name.toLowerCase() === 'mods');
+  const lower = path.toLowerCase().split('/');
+  // Deeper ones belong to a mod: "WW/old/mods" must not hide the rest of a picked "WW".
+  const mods = lower.findIndex((name, i) => name === 'mods' && i < names.length - 1 && (i < 2 || lower[i - 1] === 'the sims 4'));
   return mods < 0 ? undefined : names.slice(0, mods + 1).join('/');
 }
 
@@ -534,8 +536,7 @@ function overlapFinding({ first, second, ...overlap }: Overlap, groups: Map<stri
 /** Whether `kept` covers the same original text once the file of `table` is deleted. */
 function keepsTranslation(group: Table[], table: Table, kept: PackageScan): boolean {
   const original = group.findIndex((item) => !item.vietnamese);
-  // Without the original in sight, only a copy of the very same table is sure to replace it.
-  if (original < 0) return group.some((item) => kept.tables.includes(item));
-  if (group.indexOf(table) > original) return true;
-  return group.slice(0, original).some((item) => kept.tables.includes(item));
+  // Only a copy of the very same table can replace the original, and one that loads before it must stay before it.
+  const isShown = group.indexOf(table) < original;
+  return group.slice(0, isShown ? original : undefined).some((item) => kept.tables.includes(item));
 }

@@ -163,6 +163,9 @@ test('a file is not called a duplicate when deleting it would lose something', a
   // a.package is the only copy that loads before the original table.
   const guarded = await check(file('a.package', pack({ mod: VI })), file('m.package', pack({ mod: EN })), file('z.package', pack({ other: VI, more: { 8: 'Nhà cửa' } })));
   assert.deepEqual(kinds(guarded.findings), ['overlap']);
+  // b.package is hidden and only needs another name; the texts of z.package sit in another table.
+  const hidden = await check(file('a.package', pack({ mod: EN })), file('b.package', pack({ mod: VI })), file('z.package', pack({ other: VI })));
+  assert.deepEqual(kinds(hidden.findings), ['hidden', 'uncertain', 'overlap']);
   // The copies also hold a part of the mod itself.
   const withMod = rawPackage([table(1, VI), TUNING]);
   const merged = await check(file('a.package', withMod), file('b.package', withMod));
@@ -204,6 +207,8 @@ test('only the Mods folder of the game counts when a parent was picked', async (
   );
   assert.deepEqual(report, { modsFolder: 'EA/The Sims 4/Mods', packages: 2, vietnamesePackages: 1, vietnameseStrings: 3, findings: [] });
   assert.equal((await check(at('VietHoa/vi.package', pack({ mod: VI })))).modsFolder, undefined, 'a folder inside Mods was picked');
+  const nested = await check(at('WW/amod.package', pack({ mod: EN })), at('WW/vi.package', pack({ mod: VI })), at('WW/old/mods/x.package', pack({ x: EN })));
+  assert.deepEqual([nested.modsFolder, nested.packages, kinds(nested.findings)], [undefined, 3, ['hidden']]);
 });
 
 test('two translations behind the original name it as the one that shows', async () => {

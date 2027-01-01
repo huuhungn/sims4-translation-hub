@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { GameStringUse } from '@/db/schema/gameStringContexts';
+import { GamePreview } from '@/components/workspace/GamePreview';
 import type { GameStringContextInput } from '@/lib/game-string-context';
 
 function describeUse(use: GameStringUse): { what: string; name: string } {
@@ -44,7 +45,7 @@ export function GameUsageDetails({ usage }: { usage: GameStringContextInput }) {
   );
 }
 
-export function GameUsage({ stringKey }: { stringKey: string }) {
+export function GameUsage({ stringKey, text }: { stringKey: string; text: string }) {
   const [loaded, setLoaded] = useState<{ key: string; usage: GameStringContextInput | null } | null>(null);
 
   useEffect(() => {
@@ -57,5 +58,11 @@ export function GameUsage({ stringKey }: { stringKey: string }) {
     return () => controller.abort();
   }, [stringKey]);
 
-  return loaded?.key === stringKey && loaded.usage ? <GameUsageDetails usage={loaded.usage} /> : null;
+  if (loaded?.key !== stringKey || !loaded.usage) return null;
+  return (
+    <>
+      <GamePreview key={stringKey} stringKey={stringKey} uses={loaded.usage.contexts} text={text} />
+      <GameUsageDetails usage={loaded.usage} />
+    </>
+  );
 }

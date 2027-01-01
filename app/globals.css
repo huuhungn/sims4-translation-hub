@@ -725,3 +725,14 @@ body {
     animation: none;
   }
 }
+
+/* The in-game preview keeps the game's light panels in both themes: stored font colours were chosen for them. */
+.game-paper {
+  background: #fbfdff;
+  color: #1d3557;
+  box-shadow: 0 1px 2px rgb(12 35 64 / 0.3), 0 10px 24px -8px rgb(12 35 64 / 0.45);
+}
+
+.game-stage {
+  background: linear-gradient(160deg, #5fb0d8, #3b7fb4 55%, #2f5f94);
+}

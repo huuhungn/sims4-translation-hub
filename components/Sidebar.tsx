@@ -17,6 +17,40 @@ const subscribeMobile = (onChange: () => void) => {
   return () => query.removeEventListener('change', onChange);
 };
 
+const COLLAPSED_KEY = 'sidebar-collapsed';
+const collapsedListeners = new Set<() => void>();
+// Holds the choice when storage is blocked, so the button keeps working.
+let memoryCollapsed: boolean | null = null;
+
+function readCollapsed(): boolean {
+  if (memoryCollapsed !== null) return memoryCollapsed;
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setCollapsed(next: boolean) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
+    memoryCollapsed = null;
+  } catch {
+    memoryCollapsed = next;
+  }
+  collapsedListeners.forEach((listener) => listener());
+}
+
+const subscribeCollapsed = (onChange: () => void) => {
+  collapsedListeners.add(onChange);
+  return () => {
+    collapsedListeners.delete(onChange);
+  };
+};
+
+const footerButton =
+  'inline-flex h-11 min-w-11 flex-1 cursor-pointer items-center justify-center rounded-lg text-sidebar-foreground/88 transition-colors duration-200 hover:bg-white/14 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70 disabled:cursor-not-allowed disabled:opacity-60';
+
 export function Sidebar({
   mobileOpen = false,
   onMobileClose,
@@ -28,13 +62,11 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const isCollapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false);
   const [loggingOut, setLoggingOut] = useState(false);
   const isMobile = useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
   // The mobile drawer always shows labels; the collapsed rail is a desktop preference.
   const collapsed = isCollapsed && !mobileOpen;
-
-  const toggleCollapsed = () => setIsCollapsed((current) => !current);
 
   const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     onMobileClose?.();
@@ -98,7 +130,7 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav aria-label="Điều hướng chính" className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">
+      <nav aria-label="Điều hướng chính" className="sidebar-scrollbar mt-3 flex-1 space-y-0.5 overflow-y-auto px-3 pr-2 pb-2">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (
@@ -109,7 +141,7 @@ export function Sidebar({
               title={collapsed ? item.name : undefined}
               aria-label={item.name}
               className={cn(
-                'group flex min-h-11 items-center rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
+                'group flex min-h-11 items-center rounded-lg py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
                 collapsed ? 'justify-center px-2' : 'items-center gap-3 px-3',
                 isActive
                   ? 'border border-white/25 bg-white/18 text-sidebar-foreground shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14)]'
@@ -159,61 +191,40 @@ export function Sidebar({
           </div>
         </div>
 
-        <ThemeToggle collapsed={collapsed} />
-
-        <button
-          type="button"
-          onClick={async () => {
-            setLoggingOut(true);
-            try {
-              const response = await fetch('/api/auth/logout', { method: 'POST' });
-              if (!response.ok) {
-                throw new Error('Yêu cầu đăng xuất thất bại');
+        <div className={cn('flex gap-1', collapsed && 'flex-col')}>
+          <ThemeToggle className={footerButton} />
+          <button
+            type="button"
+            onClick={async () => {
+              setLoggingOut(true);
+              try {
+                const response = await fetch('/api/auth/logout', { method: 'POST' });
+                if (!response.ok) {
+                  throw new Error('Yêu cầu đăng xuất thất bại');
+                }
+                router.replace('/login');
+                router.refresh();
+              } catch {
+                setLoggingOut(false);
               }
-              router.replace('/login');
-              router.refresh();
-            } catch {
-              setLoggingOut(false);
-            }
-          }}
-          disabled={loggingOut}
-          className={cn(
-            'inline-flex min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/8 px-3 py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/14 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70 disabled:cursor-not-allowed disabled:opacity-60',
-            collapsed ? 'justify-center' : 'justify-between'
-          )}
-          aria-label="Đăng xuất"
-          title={collapsed ? 'Đăng xuất' : undefined}
-        >
-          <LogOut className="h-4 w-4" />
-          <span
-            className={cn(
-              'whitespace-nowrap transition-all duration-300',
-              collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
-            )}
+            }}
+            disabled={loggingOut}
+            className={footerButton}
+            aria-label="Đăng xuất"
+            title="Đăng xuất"
           >
-            {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className={cn(
-            'hidden min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/12 px-3 md:inline-flex py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/16 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
-            collapsed ? 'justify-center' : 'justify-between'
-          )}
-          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-        >
-          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          <span
-            className={cn(
-              'whitespace-nowrap transition-all duration-300',
-              collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
-            )}
+            <LogOut className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollapsed(!isCollapsed)}
+            className={cn(footerButton, 'max-md:hidden')}
+            aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
           >
-            {collapsed ? 'Mở rộng' : 'Thu gọn'}
-          </span>
-        </button>
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
     </aside>
   );

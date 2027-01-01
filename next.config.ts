@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // AGENTS.md is written by hand; without this every `next dev` rewrites it.
+  agentRules: false,
   /** Exclude Node.js-only packages from the Next.js webpack bundle */
   // unzipper (through exceljs) lazily requires the optional @aws-sdk/client-s3, which the bundler cannot resolve.
   serverExternalPackages: ['postgres', 'drizzle-orm', 'unzipper'],

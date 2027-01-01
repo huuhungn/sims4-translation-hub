@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { THEME_STORAGE_KEY } from '@/lib/theme';
 
 type Theme = 'light' | 'dark' | 'system';
@@ -29,6 +28,33 @@ function applyTheme(theme: Theme) {
   const dark = theme === 'dark' || (theme === 'system' && window.matchMedia(DARK_QUERY).matches);
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+}
+
+/** Reveals the new theme as a circle growing from the button; a plain switch without the API or with reduced motion. */
+function revealTheme(theme: Theme, origin: DOMRect) {
+  const root = document.documentElement;
+  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia(DARK_QUERY).matches);
+  if (
+    dark === root.classList.contains('dark') ||
+    typeof document.startViewTransition !== 'function' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    setTheme(theme);
+    return;
+  }
+  const x = origin.left + origin.width / 2;
+  const y = origin.top + origin.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document
+    .startViewTransition(() => setTheme(theme))
+    .ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+      );
+    })
+    // A skipped transition (hidden tab, second click) still switched the theme.
+    .catch(() => {});
 }
 
 function setTheme(theme: Theme) {
@@ -63,7 +89,7 @@ function subscribe(onChange: () => void) {
   };
 }
 
-export function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
+export function ThemeToggle({ className }: { className?: string }) {
   const theme = useSyncExternalStore(subscribe, readTheme, () => 'system' as Theme);
   const Icon = ICON[theme];
   const next = NEXT_THEME[theme];
@@ -71,23 +97,12 @@ export function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <button
       type="button"
-      onClick={() => setTheme(next)}
+      onClick={(event) => revealTheme(next, event.currentTarget.getBoundingClientRect())}
       aria-label={`Giao diện: ${LABEL[theme]}. Chuyển sang ${LABEL[next]}.`}
-      title={collapsed ? `Giao diện: ${LABEL[theme]}` : undefined}
-      className={cn(
-        'inline-flex min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/8 px-3 py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/14 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
-        collapsed ? 'justify-center' : 'justify-between'
-      )}
+      title={`Giao diện: ${LABEL[theme]}`}
+      className={className}
     >
       <Icon className="h-4 w-4" />
-      <span
-        className={cn(
-          'whitespace-nowrap transition-all duration-300',
-          collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
-        )}
-      >
-        Giao diện: {LABEL[theme]}
-      </span>
     </button>
   );
 }

@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { GameStringUse } from '@/db/schema/gameStringContexts';
+import { mayLeavePage } from '@/lib/command-palette';
 import { GAME_OBJECT_STRING_LIMIT, type GameObjectString } from '@/lib/game-string-context';
 import { findPartner, gameFrameOf, isHeadingField, renderGameText, type GameFrame } from '@/lib/game-text';
 import { cn } from '@/lib/utils';
@@ -124,6 +125,9 @@ export function GamePreview({ stringKey, uses, text }: { stringKey: string; uses
               <li key={entry.stringKey}>
                 <Link
                   href={buildWorkspaceFocusHref({ translationId: entry.translationId })}
+                  onClick={(event) => {
+                    if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !mayLeavePage()) event.preventDefault();
+                  }}
                   className="block rounded-lg px-2 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="font-mono text-xs text-muted-foreground">{entry.field}</span>

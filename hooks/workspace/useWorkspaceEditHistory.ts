@@ -1,207 +1,102 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type RefObject,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { EDIT_HISTORY_LIMIT } from '@/app/workspace/_lib/constants';
-import type { SaveState, WorkspaceEditOperation, WorkspaceTextChange } from '@/app/workspace/_lib/types';
-import type { WorkspaceDetail, WorkspaceListItem } from '@/contracts/workspace';
+import type { WorkspaceTextChange } from '@/app/workspace/_lib/types';
+import { saveTextChanges } from '@/app/workspace/_lib/save-text-changes';
+import { guardPageLeave } from '@/lib/command-palette';
+import { formatNumber } from '@/lib/format-number';
 
-/** Unsaved find-and-replace edits of the listed rows, with their undo and redo. */
+type EditHistory = { undo: WorkspaceTextChange[][]; redo: WorkspaceTextChange[][] };
+const NO_HISTORY: EditHistory = { undo: [], redo: [] };
+
+const reverse = (changes: WorkspaceTextChange[]) =>
+  changes.map(({ id, previous, next }) => ({ id, previous: next, next: previous }));
+const push = (stack: WorkspaceTextChange[][], changes: WorkspaceTextChange[]) =>
+  changes.length > 0 ? [...stack, changes].slice(-EDIT_HISTORY_LIMIT) : stack;
+
+/** Saves find-and-replace changes to the hub, with their undo and redo, which save the other text again. */
 export function useWorkspaceEditHistory({
-  setItems,
-  setDetail,
-  selectedIdRef,
-  initialDraftTextRef,
-  draftSyncStateRef,
-  setDraftText,
-  setSaveState,
-  resetDraftHistory,
   refreshWorkspaceData,
   setErrorMessage,
   setSuccessMessage,
 }: {
-  setItems: Dispatch<SetStateAction<WorkspaceListItem[]>>;
-  setDetail: Dispatch<SetStateAction<WorkspaceDetail | null>>;
-  selectedIdRef: RefObject<string | null>;
-  initialDraftTextRef: RefObject<string>;
-  draftSyncStateRef: RefObject<{ dirty: boolean }>;
-  setDraftText: Dispatch<SetStateAction<string>>;
-  setSaveState: Dispatch<SetStateAction<SaveState>>;
-  resetDraftHistory: () => void;
   refreshWorkspaceData: (options?: { list?: boolean; detail?: boolean; suggestions?: boolean }) => void;
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
   setSuccessMessage: Dispatch<SetStateAction<string | null>>;
 }) {
-  const [pendingTextOverrides, setPendingTextOverrides] = useState<Record<string, string>>({});
-  const [historyStack, setHistoryStack] = useState<WorkspaceEditOperation[]>([]);
-  const [futureStack, setFutureStack] = useState<WorkspaceEditOperation[]>([]);
-  const historyStackRef = useRef<WorkspaceEditOperation[]>([]);
-  const futureStackRef = useRef<WorkspaceEditOperation[]>([]);
-  const pendingTextOverridesRef = useRef<Record<string, string>>({});
-  const canUndo = historyStack.length > 0;
-  const canRedo = futureStack.length > 0;
-  const hasUnsavedReplacements = Object.keys(pendingTextOverrides).length > 0;
-  const showReplaceHistoryControls = canUndo || canRedo || hasUnsavedReplacements;
+  const [history, setHistory] = useState(NO_HISTORY);
+  const [saveProgress, setSaveProgress] = useState<{ saved: number; total: number } | null>(null);
+  const savingRef = useRef(false);
+  const saving = saveProgress !== null;
 
-  useEffect(() => {
-    historyStackRef.current = historyStack;
-  }, [historyStack]);
+  // Leaving now would drop the rows that are still waiting.
+  useEffect(() => (saving ? guardPageLeave(() => true) : undefined), [saving]);
 
-  useEffect(() => {
-    futureStackRef.current = futureStack;
-  }, [futureStack]);
+  /** Saves the changes and says how it went. `left` are the rows that were not tried or failed, without the conflicts. */
+  const save = useCallback(
+    async (changes: WorkspaceTextChange[], doneMessage: string) => {
+      savingRef.current = true;
+      setErrorMessage(null);
+      setSuccessMessage(null);
+      setSaveProgress({ saved: 0, total: changes.length });
+      const result = await saveTextChanges(changes, (saved) => setSaveProgress({ saved, total: changes.length }));
+      savingRef.current = false;
+      setSaveProgress(null);
+      refreshWorkspaceData({ list: true, detail: true, suggestions: false });
 
-  useEffect(() => {
-    pendingTextOverridesRef.current = pendingTextOverrides;
-  }, [pendingTextOverrides]);
+      const saved = `${doneMessage} ${formatNumber(result.saved.length)} dòng.`;
+      const problems = [
+        result.conflicts > 0
+          ? `Bỏ qua ${formatNumber(result.conflicts)} dòng vì nội dung trên máy chủ vừa đổi, hãy xem lại bản mới.`
+          : '',
+        result.error ? `Còn ${formatNumber(result.left.length)} dòng chưa ghi: ${result.error}` : '',
+      ].filter(Boolean);
+      if (problems.length > 0) setErrorMessage([saved, ...problems].join(' '));
+      else setSuccessMessage(saved);
+      return { ...result, complete: problems.length === 0 };
+    },
+    [refreshWorkspaceData, setErrorMessage, setSuccessMessage]
+  );
 
-  useEffect(() => {
-    if (Object.keys(pendingTextOverrides).length === 0) {
-      return;
-    }
+  const saveReplacements = useCallback(
+    async (changes: WorkspaceTextChange[]) => {
+      if (savingRef.current || changes.length === 0) return false;
+      const { saved, complete } = await save(changes, 'Đã thay và ghi');
+      if (saved.length > 0) setHistory((current) => ({ undo: push(current.undo, saved), redo: [] }));
+      return complete;
+    },
+    [save]
+  );
 
-    setItems((current) =>
-      current.map((item) => {
-        const overrideText = pendingTextOverrides[item.id];
-        return overrideText === undefined ? item : { ...item, vietnameseText: overrideText, translatedText: overrideText };
-      })
-    );
-  }, [pendingTextOverrides, setItems]);
+  const handleUndo = useCallback(async () => {
+    const changes = history.undo.at(-1);
+    if (savingRef.current || !changes) return;
+    const { saved, left } = await save(reverse(changes), 'Đã hoàn tác');
+    setHistory((current) => ({
+      undo: push(current.undo.filter((entry) => entry !== changes), reverse(left)),
+      redo: push(current.redo, reverse(saved)),
+    }));
+  }, [history.undo, save]);
 
-  const applyTextChanges = useCallback((changes: WorkspaceTextChange[], direction: 'undo' | 'redo') => {
-    if (changes.length === 0) {
-      return;
-    }
+  const handleRedo = useCallback(async () => {
+    const changes = history.redo.at(-1);
+    if (savingRef.current || !changes) return;
+    const { saved, left } = await save(changes, 'Đã làm lại');
+    setHistory((current) => ({
+      undo: push(current.undo, saved),
+      redo: push(current.redo.filter((entry) => entry !== changes), left),
+    }));
+  }, [history.redo, save]);
 
-    const nextTextById = new Map<string, string>();
-    for (const change of changes) {
-      nextTextById.set(change.id, direction === 'undo' ? change.previous : change.next);
-    }
-
-    setItems((current) =>
-      current.map((item) => {
-        const nextText = nextTextById.get(item.id);
-        return nextText === undefined ? item : { ...item, vietnameseText: nextText, translatedText: nextText };
-      })
-    );
-
-    setPendingTextOverrides((current) => {
-      const nextOverrides = { ...current };
-      nextTextById.forEach((nextText, id) => {
-        nextOverrides[id] = nextText;
-      });
-      return nextOverrides;
-    });
-
-    setDetail((current) =>
-      current && nextTextById.has(current.id)
-        ? {
-            ...current,
-            vietnameseText: nextTextById.get(current.id) as string,
-            translatedText: nextTextById.get(current.id) as string,
-          }
-        : current
-    );
-
-    const activeSelectedId = selectedIdRef.current;
-    if (activeSelectedId !== null && nextTextById.has(activeSelectedId)) {
-      const nextSelectedText = nextTextById.get(activeSelectedId) as string;
-      initialDraftTextRef.current = nextSelectedText;
-      setDraftText(nextSelectedText);
-      setSaveState('idle');
-      resetDraftHistory();
-      draftSyncStateRef.current.dirty = false;
-    }
-  }, [
-    draftSyncStateRef,
-    initialDraftTextRef,
-    resetDraftHistory,
-    selectedIdRef,
-    setDetail,
-    setDraftText,
-    setItems,
-    setSaveState,
-  ]);
-
-  const pushEditOperation = useCallback((operation: WorkspaceEditOperation) => {
-    if (operation.changes.length === 0) {
-      return;
-    }
-
-    setHistoryStack((current) => {
-      const next = [...current, operation];
-      if (next.length > EDIT_HISTORY_LIMIT) {
-        return next.slice(next.length - EDIT_HISTORY_LIMIT);
-      }
-      return next;
-    });
-    setFutureStack([]);
-  }, []);
-
-  const handleUndo = useCallback(() => {
-    const stack = historyStackRef.current;
-    if (stack.length === 0) {
-      return;
-    }
-
-    const operation = stack[stack.length - 1];
-    applyTextChanges(operation.changes, 'undo');
-    setHistoryStack((current) => current.slice(0, -1));
-    setFutureStack((current) => [...current, operation]);
-    setErrorMessage(null);
-    setSuccessMessage(operation.label === 'bulk_replace' ? 'Đã hoàn tác lần thay thế.' : 'Đã hoàn tác.');
-  }, [applyTextChanges, setErrorMessage, setSuccessMessage]);
-
-  const handleRedo = useCallback(() => {
-    const stack = futureStackRef.current;
-    if (stack.length === 0) {
-      return;
-    }
-
-    const operation = stack[stack.length - 1];
-    applyTextChanges(operation.changes, 'redo');
-    setFutureStack((current) => current.slice(0, -1));
-    setHistoryStack((current) => {
-      const next = [...current, operation];
-      if (next.length > EDIT_HISTORY_LIMIT) {
-        return next.slice(next.length - EDIT_HISTORY_LIMIT);
-      }
-      return next;
-    });
-    setErrorMessage(null);
-    setSuccessMessage(operation.label === 'bulk_replace' ? 'Đã làm lại lần thay thế.' : 'Đã làm lại.');
-  }, [applyTextChanges, setErrorMessage, setSuccessMessage]);
-
-  const handleClearUnsavedReplacements = useCallback(() => {
-    if (Object.keys(pendingTextOverridesRef.current).length === 0) {
-      return;
-    }
-    setPendingTextOverrides({});
-    setHistoryStack([]);
-    setFutureStack([]);
-    setSaveState('idle');
-    refreshWorkspaceData({ list: true, detail: true, suggestions: false });
-    setSuccessMessage('Đã xóa các thay thế cục bộ và tải lại các dòng của Không gian dịch.');
-  }, [refreshWorkspaceData, setSaveState, setSuccessMessage]);
+  const clearEditHistory = useCallback(() => setHistory(NO_HISTORY), []);
 
   return {
-    pendingTextOverrides,
-    setPendingTextOverrides,
-    setHistoryStack,
-    setFutureStack,
-    canUndo,
-    canRedo,
-    hasUnsavedReplacements,
-    showReplaceHistoryControls,
-    applyTextChanges,
-    pushEditOperation,
+    canUndo: history.undo.length > 0 && !saving,
+    canRedo: history.redo.length > 0 && !saving,
+    showReplaceHistoryControls: history.undo.length > 0 || history.redo.length > 0,
+    saveProgress,
+    saveReplacements,
+    clearEditHistory,
     handleUndo,
     handleRedo,
-    handleClearUnsavedReplacements,
   };
 }

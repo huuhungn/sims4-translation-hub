@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import type { WorkspaceConfirmDialogState, WorkspaceEditOperation } from '@/app/workspace/_lib/types';
+import type { WorkspaceConfirmDialogState } from '@/app/workspace/_lib/types';
 import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 import type { WorkspaceDetail, WorkspaceListItem } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
@@ -22,9 +22,7 @@ export function useConfirmDialog({
   setSelectedIds,
   setFocusedExternalItem,
   setEditingSuggestionId,
-  setPendingTextOverrides,
-  setHistoryStack,
-  setFutureStack,
+  clearEditHistory,
   setErrorMessage,
   setSuccessMessage,
   setDeletingSuggestionId,
@@ -56,9 +54,7 @@ export function useConfirmDialog({
   setSelectedIds: Dispatch<SetStateAction<string[]>>;
   setFocusedExternalItem: Dispatch<SetStateAction<WorkspaceListItem | null>>;
   setEditingSuggestionId: Dispatch<SetStateAction<number | null>>;
-  setPendingTextOverrides: Dispatch<SetStateAction<Record<string, string>>>;
-  setHistoryStack: Dispatch<SetStateAction<WorkspaceEditOperation[]>>;
-  setFutureStack: Dispatch<SetStateAction<WorkspaceEditOperation[]>>;
+  clearEditHistory: () => void;
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
   setSuccessMessage: Dispatch<SetStateAction<string | null>>;
   setDeletingSuggestionId: Dispatch<SetStateAction<number | null>>;
@@ -222,9 +218,7 @@ export function useConfirmDialog({
           clearSelection();
           clearEditorState();
           setItems([]);
-          setPendingTextOverrides({});
-          setHistoryStack([]);
-          setFutureStack([]);
+          clearEditHistory();
           refreshWorkspaceData({ list: true, detail: true, suggestions: true });
           const skippedProtected = data.skippedProtected ?? 0;
           setSuccessMessage(

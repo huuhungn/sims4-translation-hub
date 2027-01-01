@@ -78,11 +78,6 @@ export type WorkspaceTextChange = {
   next: string;
 };
 
-export type WorkspaceEditOperation = {
-  label: 'edit' | 'candidate' | 'bulk_replace';
-  changes: WorkspaceTextChange[];
-};
-
 export type DraftSelectionRange = {
   start: number;
   end: number;

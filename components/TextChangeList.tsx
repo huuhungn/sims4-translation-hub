@@ -1,11 +1,8 @@
 import Link from 'next/link';
-import { diffWords, groupChanges } from '@/components/workspace/source-diff';
+import { DiffText, gameLines } from '@/components/DiffText';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
 import type { TextChange } from '@/services/activity.service';
-
-/** The stored text writes a line break as the two characters the game uses. */
-const lines = (text: string) => text.replace(/\\n/g, '\n');
 
 /** Text changes, newest first: the English source, then the words that left and the words that came. */
 export function TextChangeList({ changes }: { changes: TextChange[] }) {
@@ -24,19 +21,13 @@ export function TextChangeList({ changes }: { changes: TextChange[] }) {
               {change.instanceId}
             </Link>
           </div>
-          <p className="mt-1 line-clamp-3 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground" lang="en">{lines(change.englishText)}</p>
+          <p className="mt-1 line-clamp-3 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground" lang="en">{gameLines(change.englishText)}</p>
           <p className="mt-1.5 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground">
-            {change.previousText === null
-              ? lines(change.text)
-              : groupChanges(diffWords(lines(change.previousText), lines(change.text))).map((part, index) =>
-                  part.kind === 'removed' ? (
-                    <del key={index} className="rounded bg-rose-500/15 px-0.5 text-rose-700 decoration-rose-500/60">{part.text}</del>
-                  ) : part.kind === 'added' ? (
-                    <ins key={index} className="rounded bg-emerald-500/15 px-0.5 text-emerald-800 no-underline">{part.text}</ins>
-                  ) : (
-                    <span key={index}>{part.text}</span>
-                  ),
-                )}
+            {change.previousText === null ? (
+              gameLines(change.text)
+            ) : (
+              <DiffText before={change.previousText} after={change.text} />
+            )}
           </p>
         </li>
       ))}

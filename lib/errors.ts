@@ -30,6 +30,13 @@ export class ValidationError extends AppError {
   }
 }
 
+export class ConflictError extends AppError {
+  constructor(message: string) {
+    super(message, 409, 'CONFLICT');
+    this.name = 'ConflictError';
+  }
+}
+
 export class DatabaseError extends AppError {
   constructor(message: string, public readonly originalError?: unknown) {
     super(message, 500, 'DATABASE_ERROR');

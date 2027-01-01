@@ -4,7 +4,6 @@ import { normalizeWorkspaceOption } from '@/app/workspace/_lib/suggestion-option
 import type { WorkspaceDetail, WorkspaceListItem } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import type { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
-import type { useWorkspaceEditHistory } from '@/hooks/workspace/useWorkspaceEditHistory';
 import type { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import type { WorkspaceFilter } from '@/hooks/workspace/useWorkspaceScope';
 import type { TranslationStatus } from '@/types';
@@ -27,7 +26,6 @@ export function useRowMutations({
   setFocusedExternalItem,
   setAllWorkspaceSelected,
   setDetailRefreshToken,
-  setPendingTextOverrides,
   setDraftText,
   setSaveState,
   resetDraftHistory,
@@ -39,8 +37,7 @@ export function useRowMutations({
   Pick<
     ReturnType<typeof useDraftEditor>,
     'draftText' | 'setDraftText' | 'setSaveState' | 'initialDraftTextRef' | 'draftSyncStateRef' | 'resetDraftHistory'
-  > &
-  Pick<ReturnType<typeof useWorkspaceEditHistory>, 'setPendingTextOverrides'> & {
+  > & {
     visibleItems: WorkspaceListItem[];
     selectedId: string | null;
     selectedIdRef: RefObject<string | null>;
@@ -122,14 +119,6 @@ export function useRowMutations({
     startTransition(() => {
       removeItem(id);
     });
-    setPendingTextOverrides((current) => {
-      if (!(id in current)) {
-        return current;
-      }
-      const next = { ...current };
-      delete next[id];
-      return next;
-    });
 
     if (!nextId) {
       clearEditorState();
@@ -146,13 +135,6 @@ export function useRowMutations({
 
     startTransition(() => {
       removeItems(deletedIds);
-    });
-    setPendingTextOverrides((current) => {
-      const next = { ...current };
-      deletedSet.forEach((id) => {
-        delete next[id];
-      });
-      return next;
     });
     setAllWorkspaceSelected(false);
     setSelectedIds([]);

@@ -33,7 +33,6 @@ function render(item: Partial<Parameters<typeof WorkspaceListRow>[0]['item']>, h
       isSelected: false,
       isProcessing: false,
       hasSuggestions,
-      isUnsaved: false,
       onRowSelect: () => undefined,
       onRowToggleSelect: () => undefined,
       onCopyInstanceId: () => undefined,

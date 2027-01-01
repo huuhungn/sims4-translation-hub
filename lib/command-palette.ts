@@ -10,16 +10,31 @@ export function keepDraft(event: Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shift
   if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !mayLeavePage()) event.preventDefault();
 }
 
-/** `blocks` runs when the hub, the browser tab or a reload is about to leave the page; true stops it. */
+/** The Navigation API, which TypeScript 5 does not know yet. */
+type HistoryMove = Event & { navigationType: string; destination: { sameDocument: boolean } };
+declare global {
+  interface Window {
+    navigation?: EventTarget;
+  }
+}
+
+/** `blocks` runs when the hub, Back or Forward, the browser tab or a reload is about to leave the page; true stops it. */
 export function guardPageLeave(blocks: () => boolean): () => void {
   const onLeave = (event: Event) => {
     if (blocks()) event.preventDefault();
   };
   window.addEventListener(BEFORE_LEAVE_EVENT, onLeave);
   window.addEventListener('beforeunload', onLeave);
+  // Back and Forward inside the hub load no page, so `beforeunload` stays silent.
+  const onNavigate = (event: Event) => {
+    const { navigationType, destination } = event as HistoryMove;
+    if (navigationType === 'traverse' && destination.sameDocument && event.cancelable) onLeave(event);
+  };
+  window.navigation?.addEventListener('navigate', onNavigate);
   return () => {
     window.removeEventListener(BEFORE_LEAVE_EVENT, onLeave);
     window.removeEventListener('beforeunload', onLeave);
+    window.navigation?.removeEventListener('navigate', onNavigate);
   };
 }
 

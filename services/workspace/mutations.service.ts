@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { translations, lot51StringSources, projectFiles, translationVersions, auditLog } from '@/db/schema';
 import { and, eq, inArray, or } from 'drizzle-orm';
-import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import { ConflictError, DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { TranslationStatus } from '@/types';
 import { scheduleSemanticRemoval, scheduleSemanticSync, type SemanticScheduleResult } from '@/services/semantic-memory.service';
 import type { WorkspaceBatchTransitionItemOf } from '@/contracts/workspace';
@@ -178,8 +178,9 @@ export async function autosaveWorkspaceString(
   id: string | number,
   vietnameseText: string,
   editedBy: string,
-  options: { projectId?: string; fileId?: string } = {}
-): Promise<{ id: number; rowId: string; translationId: number; status: TranslationStatus; version: number; updatedAt: Date }> {
+  /** expectedText: the stored text the edit was made on; the save stops when the row holds another text by now. */
+  options: { projectId?: string; fileId?: string; expectedText?: string } = {}
+): Promise<{ id: number; rowId: string; translationId: number; status: TranslationStatus; version: number; updatedAt: Date; vietnameseText: string }> {
   if (!normalizeWorkspaceVietnameseTextForSave(vietnameseText).trim()) throw new ValidationError('vietnameseText cannot be empty');
 
   try {
@@ -206,6 +207,9 @@ export async function autosaveWorkspaceString(
 
       if (!existing) {
         throw new NotFoundError('Workspace string', id);
+      }
+      if (options.expectedText !== undefined && existing.vietnameseText !== options.expectedText) {
+        throw new ConflictError(`Workspace string #${id} holds another text by now.`);
       }
 
       const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText, existing.sourceText);
@@ -261,6 +265,7 @@ export async function autosaveWorkspaceString(
           status: translations.status,
           version: translations.version,
           updatedAt: translations.updatedAt,
+          vietnameseText: translations.vietnameseText,
         });
 
       await tx.insert(translationVersions).values({
@@ -295,7 +300,7 @@ export async function autosaveWorkspaceString(
       translationId: result.id,
     };
   } catch (error) {
-    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    if (error instanceof NotFoundError || error instanceof ValidationError || error instanceof ConflictError) throw error;
     throw new DatabaseError(`Failed to autosave workspace string #${id}`, error);
   }
 }

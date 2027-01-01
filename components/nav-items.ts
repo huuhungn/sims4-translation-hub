@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Database,
   FolderKanban,
+  History,
   Languages,
   LayoutDashboard,
   ListChecks,
@@ -18,6 +19,7 @@ import {
 export const navItems = [
   { name: 'Tổng quan', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Không gian dịch', href: '/workspace', icon: CheckSquare },
+  { name: 'Thay đổi', href: '/changes', icon: History },
   { name: 'Tác vụ AI', href: '/ai-tasks', icon: ListChecks },
   { name: 'Dự án', href: '/projects', icon: FolderKanban },
   { name: 'Từ điển', href: '/dictionary', icon: Database },

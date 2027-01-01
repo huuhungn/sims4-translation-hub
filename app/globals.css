@@ -690,3 +690,38 @@ body {
     color: rgb(var(--heat-4-ink));
   }
 }
+
+/* The plumbob turns: light moves over its faces. Opacity only, and still under reduced motion. */
+.plumbob-face {
+  animation: plumbob-turn 6s ease-in-out infinite;
+}
+
+.plumbob-float {
+  animation: plumbob-float 6s ease-in-out infinite;
+}
+
+@keyframes plumbob-turn {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  33% {
+    opacity: 0.45;
+  }
+  66% {
+    opacity: 0.08;
+  }
+}
+
+@keyframes plumbob-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plumbob-face,
+  .plumbob-float {
+    animation: none;
+  }
+}

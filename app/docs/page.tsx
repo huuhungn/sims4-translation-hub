@@ -63,6 +63,7 @@ const futureSections = [
   'Bảng thuật ngữ',
   'Tải lên CSV',
   'Chuyển đổi',
+  'Kiểm tra Mods',
   'Cài đặt prompt',
   'Kho tri thức',
 ];

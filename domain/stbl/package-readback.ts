@@ -1,24 +1,23 @@
 import { inflateSync } from 'node:zlib';
+import {
+  assertPlausibleSize,
+  COMPRESSION_DELETED,
+  COMPRESSION_ZLIB,
+  hexKey,
+  readPackageHeader,
+  readPackageIndex,
+  STBL_TYPE,
+  toStblResource,
+  unpackStored,
+  type StblResource,
+} from './package-format';
+
+export { decompressRefPack, hexKey, readStbl, STBL_TYPE, type StblResource } from './package-format';
 
 /**
  * Independent reader for the .package files the hub writes and the game ships, used to read an export back
- * from disk and to list the game's English strings. It does not share code with lib/package-writer.ts on purpose:
- * a readback that reused the writer's layout constants could not catch a writer bug.
+ * from disk and to list the game's English strings. package-format.ts holds the parser.
  */
-
-export const STBL_TYPE = 0x220557da;
-const COMPRESSION_NONE = 0x0000;
-const COMPRESSION_ZLIB = 0x5a42;
-/** EA's RefPack (QFS), which the game's own string packages use */
-const COMPRESSION_REFPACK = 0xffff;
-const COMPRESSION_DELETED = 0xffe0;
-
-export interface StblResource {
-  type: number;
-  group: number;
-  instance: bigint;
-  strings: Map<number, string>;
-}
 
 /**
  * Keys that two tables carry with different texts. The game looks a string up by key alone, so which text
@@ -39,162 +38,20 @@ export function findKeyConflicts(tables: StblResource[], packs: Map<bigint, Expe
 }
 
 /** Reads every STBL resource of a DBPF 2.x package. Deleted entries (delta packages) are skipped. */
-/** Far above any real string table (the game's largest are a few MB). */
-const MAX_STBL_BYTES = 128 * 1024 * 1024;
-
 export function readPackageStbls(bytes: Uint8Array): StblResource[] {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== 'DBPF') {
-    throw new Error('Not a DBPF package (missing DBPF magic).');
-  }
-  if (view.getUint32(4, true) !== 2) {
-    throw new Error(`Unsupported DBPF major version ${view.getUint32(4, true)}.`);
-  }
-  const count = view.getUint32(36, true);
-  const indexOffset = Number(view.getBigUint64(64, true)) || view.getUint32(40, true);
-
-  let pos = indexOffset;
-  const u32 = () => {
-    const value = view.getUint32(pos, true);
-    pos += 4;
-    return value;
-  };
-  const flags = u32();
-  const constType = flags & 1 ? u32() : undefined;
-  const constGroup = flags & 2 ? u32() : undefined;
-  const constInstanceHigh = flags & 4 ? u32() : undefined;
-
+  const { count, indexOffset } = readPackageHeader(bytes);
   const resources: StblResource[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const type = constType ?? u32();
-    const group = constGroup ?? u32();
-    const instanceHigh = constInstanceHigh ?? u32();
-    const instanceLow = u32();
-    const offset = u32();
-    const rawSize = u32();
-    const memSize = u32();
-    const extended = (rawSize & 0x80000000) !== 0;
-    const fileSize = rawSize & 0x7fffffff;
-    let compression = COMPRESSION_NONE;
-    if (extended) {
-      compression = view.getUint16(pos, true);
-      pos += 4; // compression u16 + committed u16
-    }
-    if (type !== STBL_TYPE || compression === COMPRESSION_DELETED) {
-      continue;
-    }
-    // The size comes from the file itself, which can be an upload: refuse to allocate for an implausible table.
-    if (memSize > MAX_STBL_BYTES) {
-      throw new Error(`STBL resource ${i} claims ${memSize} bytes, over the ${MAX_STBL_BYTES}-byte limit.`);
-    }
-
-    const stored = bytes.subarray(offset, offset + fileSize);
-    let data: Uint8Array;
-    if (compression === COMPRESSION_ZLIB) {
-      data = inflateSync(stored, { maxOutputLength: Math.max(memSize, 1) });
-    } else if (compression === COMPRESSION_REFPACK) {
-      data = decompressRefPack(stored, memSize);
-    } else if (compression === COMPRESSION_NONE) {
-      data = stored;
-    } else {
-      throw new Error(`STBL resource ${i} uses unsupported compression 0x${compression.toString(16)}.`);
-    }
-    if (data.length !== memSize) {
-      throw new Error(`STBL resource ${i}: inflated ${data.length} bytes, index says ${memSize}.`);
-    }
-    resources.push({
-      type,
-      group,
-      instance: (BigInt(instanceHigh) << BigInt(32)) | BigInt(instanceLow),
-      strings: readStbl(data),
-    });
+  for (const entry of readPackageIndex(bytes.subarray(indexOffset), count)) {
+    if (entry.type !== STBL_TYPE || entry.compression === COMPRESSION_DELETED) continue;
+    assertPlausibleSize(entry);
+    const stored = bytes.subarray(entry.offset, entry.offset + entry.fileSize);
+    const data =
+      entry.compression === COMPRESSION_ZLIB
+        ? inflateSync(stored, { maxOutputLength: Math.max(entry.memSize, 1) })
+        : unpackStored(entry, stored);
+    resources.push(toStblResource(entry, data));
   }
   return resources;
-}
-
-/** Decompresses an EA RefPack (QFS) stream: a 0xFB header, then literal runs and back-references. */
-export function decompressRefPack(input: Uint8Array, maxSize = Number.MAX_SAFE_INTEGER): Uint8Array {
-  const flags = input[0];
-  if (input[1] !== 0xfb) {
-    throw new Error('Not a RefPack stream (missing 0xFB signature).');
-  }
-  const sizeBytes = flags & 0x80 ? 4 : 3;
-  let pos = 2 + (flags & 0x01 ? sizeBytes : 0); // optional compressed-size field
-  let size = 0;
-  for (let i = 0; i < sizeBytes; i += 1) size = size * 256 + input[pos + i];
-  pos += sizeBytes;
-  // The size comes from the stream itself: checked against the index before allocating, so a corrupt package cannot ask for 4 GiB.
-  if (size > maxSize) throw new Error(`RefPack stream claims ${size} bytes, index says ${maxSize}.`);
-
-  const out = new Uint8Array(size);
-  let outPos = 0;
-  while (pos < input.length) {
-    const b0 = input[pos++];
-    let plain: number;
-    let copy = 0;
-    let offset = 0;
-    if (b0 < 0x80) {
-      const b1 = input[pos++];
-      plain = b0 & 0x03;
-      copy = ((b0 & 0x1c) >> 2) + 3;
-      offset = ((b0 & 0x60) << 3) + b1 + 1;
-    } else if (b0 < 0xc0) {
-      const b1 = input[pos++];
-      const b2 = input[pos++];
-      plain = (b1 & 0xc0) >> 6;
-      copy = (b0 & 0x3f) + 4;
-      offset = ((b1 & 0x3f) << 8) + b2 + 1;
-    } else if (b0 < 0xe0) {
-      const b1 = input[pos++];
-      const b2 = input[pos++];
-      const b3 = input[pos++];
-      plain = b0 & 0x03;
-      copy = ((b0 & 0x0c) << 6) + b3 + 5;
-      offset = ((b0 & 0x10) << 12) + (b1 << 8) + b2 + 1;
-    } else if (b0 < 0xfc) {
-      plain = ((b0 & 0x1f) << 2) + 4;
-    } else {
-      plain = b0 & 0x03; // end marker with its last literals
-    }
-    if (outPos + plain + copy > size || pos + plain > input.length || offset > outPos + plain) {
-      throw new Error('Corrupt RefPack stream.');
-    }
-    out.set(input.subarray(pos, pos + plain), outPos);
-    pos += plain;
-    outPos += plain;
-    for (let i = 0; i < copy; i += 1, outPos += 1) out[outPos] = out[outPos - offset]; // may overlap: byte by byte
-    if (b0 >= 0xfc) break;
-  }
-  if (outPos !== size) {
-    throw new Error(`RefPack stream ended at ${outPos} of ${size} bytes.`);
-  }
-  return out;
-}
-
-/** Parses an STBL v5 resource into key -> text. */
-export function readStbl(data: Uint8Array): Map<number, string> {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  if (new TextDecoder().decode(data.subarray(0, 4)) !== 'STBL') {
-    throw new Error('Not an STBL resource (missing STBL magic).');
-  }
-  if (view.getUint16(4, true) !== 5) {
-    throw new Error(`Unsupported STBL version ${view.getUint16(4, true)}.`);
-  }
-  const count = Number(view.getBigUint64(7, true));
-  const decoder = new TextDecoder('utf-8', { fatal: true });
-  const strings = new Map<number, string>();
-  let pos = 21; // magic 4, version 2, compressed 1, count 8, reserved 2, strings length 4
-  for (let i = 0; i < count; i += 1) {
-    const key = view.getUint32(pos, true);
-    const length = view.getUint16(pos + 5, true); // after the u8 flags byte
-    pos += 7;
-    strings.set(key, decoder.decode(data.subarray(pos, pos + length)));
-    pos += length;
-  }
-  if (pos !== data.length) {
-    throw new Error(`STBL has ${data.length - pos} trailing bytes after ${count} entries.`);
-  }
-  return strings;
 }
 
 /** Removes the "[XXXX] " test-package marker when it matches the key; other text is returned unchanged. */
@@ -276,5 +133,3 @@ export function compareWithExpected(
   }
   return result;
 }
-
-export const hexKey = (key: number) => `0x${key.toString(16).toUpperCase().padStart(8, '0')}`;

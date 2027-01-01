@@ -7,6 +7,7 @@ import { appendLog, type KnowledgeLog } from '../app/knowledge-base/logs';
 import { AdminSearchInput } from '../components/admin/AdminSearchInput';
 import { CommunityTmImportCard } from '../components/CommunityTmImportCard';
 import { ConverterPage } from '../components/converter/ConverterPage';
+import { ModsCheckPage } from '../components/mods-check/ModsCheckPage';
 import { PromptTextFields } from '../components/prompts/PromptTextFields';
 
 test('the search box keeps a focus ring when a page passes its own classes', () => {
@@ -17,7 +18,7 @@ test('the search box keeps a focus ring when a page passes its own classes', () 
 });
 
 test('status regions exist before there is anything to announce', () => {
-  for (const component of [CommunityTmImportCard, ConverterPage]) {
+  for (const component of [CommunityTmImportCard, ConverterPage, ModsCheckPage]) {
     assert.match(renderToStaticMarkup(createElement(component)), /role="status"/);
   }
 });

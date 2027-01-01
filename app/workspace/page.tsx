@@ -454,6 +454,7 @@ function WorkspacePageContent() {
     handleUndo,
     handleRedo,
   } = useWorkspaceEditHistory({
+    setItems,
     refreshWorkspaceData,
     setErrorMessage,
     setSuccessMessage,

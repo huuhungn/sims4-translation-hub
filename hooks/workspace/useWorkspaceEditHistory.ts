@@ -3,6 +3,7 @@ import { EDIT_HISTORY_LIMIT } from '@/app/workspace/_lib/constants';
 import type { WorkspaceTextChange } from '@/app/workspace/_lib/types';
 import { saveTextChanges } from '@/app/workspace/_lib/save-text-changes';
 import { guardPageLeave } from '@/lib/command-palette';
+import type { WorkspaceListItem } from '@/contracts/workspace';
 import { formatNumber } from '@/lib/format-number';
 
 type EditHistory = { undo: WorkspaceTextChange[][]; redo: WorkspaceTextChange[][] };
@@ -15,10 +16,12 @@ const push = (stack: WorkspaceTextChange[][], changes: WorkspaceTextChange[]) =>
 
 /** Saves find-and-replace changes to the hub, with their undo and redo, which save the other text again. */
 export function useWorkspaceEditHistory({
+  setItems,
   refreshWorkspaceData,
   setErrorMessage,
   setSuccessMessage,
 }: {
+  setItems: Dispatch<SetStateAction<WorkspaceListItem[]>>;
   refreshWorkspaceData: (options?: { list?: boolean; detail?: boolean; suggestions?: boolean }) => void;
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
   setSuccessMessage: Dispatch<SetStateAction<string | null>>;
@@ -47,20 +50,30 @@ export function useWorkspaceEditHistory({
       const result = await saveTextChanges(changes, (saved) => setSaveProgress({ saved, total: changes.length }));
       savingRef.current = false;
       setSaveProgress(null);
+      // At once, not with the refresh: a search opened before that ends would work on the old text.
+      const stored = new Map(result.saved.map(({ id, next }) => [id, next]));
+      setItems((current) =>
+        current.map((item) => {
+          const text = stored.get(item.id);
+          return text === undefined ? item : { ...item, vietnameseText: text, translatedText: text };
+        })
+      );
       refreshWorkspaceData({ list: true, detail: true, suggestions: false });
 
       const saved = `${doneMessage} ${formatNumber(result.saved.length)} dòng.`;
       const problems = [
+        result.saved.length > 0 ? saved : '',
         result.skipped > 0
           ? `Bỏ qua ${formatNumber(result.skipped)} dòng vì nội dung trên hub vừa đổi hoặc dòng đã bị xóa.`
           : '',
         result.error ? `Còn ${formatNumber(result.left.length)} dòng chưa ghi: ${result.error}` : '',
-      ].filter(Boolean);
-      setSuccessMessage(problems.length > 0 ? null : saved);
-      setErrorMessage(problems.length > 0 ? [saved, ...problems].join(' ') : null);
-      return { ...result, complete: problems.length === 0 };
+      ];
+      const complete = result.skipped === 0 && result.error === null;
+      setSuccessMessage(complete ? saved : null);
+      setErrorMessage(complete ? null : problems.filter(Boolean).join(' '));
+      return { ...result, complete };
     },
-    [refreshWorkspaceData, setErrorMessage, setSuccessMessage]
+    [refreshWorkspaceData, setErrorMessage, setItems, setSuccessMessage]
   );
 
   const saveReplacements = useCallback(

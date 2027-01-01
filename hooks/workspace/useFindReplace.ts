@@ -32,8 +32,10 @@ export function useFindReplace({
   // Ticks the user changed. They belong to one search: a list refresh keeps them, another search drops them.
   const [ticks, setTicks] = useState<{ search: string; rows: Record<string, boolean> }>({ search: '', rows: {} });
 
-  const selectedRows = useMemo(() => items.filter((item) => selectedIdSet.has(item.id)), [items, selectedIdSet]);
-  const scopeRows = selectedRows.length > 0 ? selectedRows : items;
+  // The ticked rows as the dialog opened, null for all loaded rows. An AI run that ends clears the ticks of the list,
+  // and the search must not spread to every row then.
+  const [scopeIds, setScopeIds] = useState<Set<string> | null>(null);
+  const scopeRows = useMemo(() => (scopeIds ? items.filter((item) => scopeIds.has(item.id)) : items), [items, scopeIds]);
   const search = JSON.stringify([findWhat, replaceWith, matchCase, regex, includeProtectedSyntax]);
   const request = useMemo<PreviewRequest | null>(
     () =>
@@ -86,15 +88,19 @@ export function useFindReplace({
   const openFindReplaceModal = useCallback(() => {
     if (listLoadingRef.current) return;
     setErrorMessage(null);
+    setScopeIds(items.some((item) => selectedIdSet.has(item.id)) ? selectedIdSet : null);
     setReplaceModalOpen(true);
-  }, [listLoadingRef, setErrorMessage]);
+  }, [items, listLoadingRef, selectedIdSet, setErrorMessage]);
 
   const handleReplaceTicked = async () => {
     if (!preview || answer?.request !== request) return;
     const changes = preview.rows
       .filter((row) => tickedIds.has(row.id))
       .map(({ id, before, after }) => ({ id, previous: before, next: after }));
-    if (await saveReplacements(changes)) setReplaceModalOpen(false);
+    const result = await saveReplacements(changes);
+    if (result?.complete) setReplaceModalOpen(false);
+    // The new text may match again ("boat" -> "a boat"), and a second try is for the rows that were left.
+    else if (result) setRowTicks(result.savedIds, false);
   };
 
   return {
@@ -112,7 +118,7 @@ export function useFindReplace({
       setRegex,
       includeProtectedSyntax,
       setIncludeProtectedSyntax,
-      scopeLabel: `${scopeRows.length} ${selectedRows.length > 0 ? 'dòng đã chọn' : 'dòng đã tải'}`,
+      scopeLabel: `${scopeRows.length} ${scopeIds ? 'dòng đã chọn' : 'dòng đã tải'}`,
       preview,
       previewError: request ? (answer?.error ?? null) : null,
       previewPending: request !== null && answer?.request !== request,

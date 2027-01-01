@@ -75,7 +75,8 @@ export function findWorkspaceTermRanges(
   return ranges;
 }
 
-const WORD_CHARACTERS = '\\p{L}\\p{M}\\p{N}_';
+// No plain character at either end: "[\w-x]" has to stay an error, not become a range.
+const WORD_CHARACTERS = '\\p{L}_\\p{M}\\p{N}';
 
 /** JavaScript's \w and \b know only a-z, so "\bc\b" would match inside a Vietnamese word. Here they know every letter. */
 function widenWordClasses(pattern: string): string {

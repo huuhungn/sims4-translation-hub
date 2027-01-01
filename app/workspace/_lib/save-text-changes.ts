@@ -4,7 +4,7 @@ import { saveRowText } from '@/app/workspace/_lib/workspace-api';
 const PARALLEL_SAVES = 4;
 
 /**
- * Saves each change over the text it was made on. A row that holds another text by now is a conflict and stays as it is.
+ * Saves each change over the text it was made on. A row that holds another text by now, or is gone, is skipped.
  * Any other failure stops the rest, which comes back in `left`.
  */
 export async function saveTextChanges(
@@ -14,7 +14,7 @@ export async function saveTextChanges(
 ) {
   const saved: WorkspaceTextChange[] = [];
   const left: WorkspaceTextChange[] = [];
-  let conflicts = 0;
+  let skipped = 0;
   let error: string | null = null;
   const waiting = [...changes];
 
@@ -23,7 +23,7 @@ export async function saveTextChanges(
       const change = waiting.shift()!;
       try {
         const stored = await saveRow(change.id, change);
-        if (stored === null) conflicts += 1;
+        if (stored === null) skipped += 1;
         else saved.push({ ...change, next: stored });
         onProgress(saved.length);
       } catch (caught) {
@@ -33,5 +33,5 @@ export async function saveTextChanges(
     }
   };
   await Promise.all(Array.from({ length: PARALLEL_SAVES }, work));
-  return { saved, conflicts, left: [...left, ...waiting], error: error as string | null };
+  return { saved, skipped, left: [...left, ...waiting], error: error as string | null };
 }

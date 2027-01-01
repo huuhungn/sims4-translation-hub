@@ -178,7 +178,10 @@ export async function autosaveWorkspaceString(
   id: string | number,
   vietnameseText: string,
   editedBy: string,
-  /** expectedText: the stored text the edit was made on; the save stops when the row holds another text by now. */
+  /**
+   * expectedText: the stored text a find and replace was made on. The save stops when the row holds another text by now,
+   * and it is no review: a source that changed since the last review stays marked as changed.
+   */
   options: { projectId?: string; fileId?: string; expectedText?: string } = {}
 ): Promise<{ id: number; rowId: string; translationId: number; status: TranslationStatus; version: number; updatedAt: Date; vietnameseText: string }> {
   if (!normalizeWorkspaceVietnameseTextForSave(vietnameseText).trim()) throw new ValidationError('vietnameseText cannot be empty');
@@ -254,7 +257,7 @@ export async function autosaveWorkspaceString(
           vietnameseText: normalizedText,
           status: nextStatus,
           version: nextVersion,
-          ...currentSourceReviewSnapshotSql(),
+          ...(options.expectedText === undefined ? currentSourceReviewSnapshotSql() : {}),
           lastEditedBy: editedBy,
           lastEditedAt: now,
           updatedAt: now,

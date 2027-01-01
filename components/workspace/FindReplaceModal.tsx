@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, Loader2, Replace } from 'lucide-react';
-import { memo, type ReactNode } from 'react';
+import { memo, useId, type ReactNode } from 'react';
 import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { DiffText } from '@/components/DiffText';
 import type { useFindReplace } from '@/hooks/workspace/useFindReplace';
@@ -45,6 +45,7 @@ const PreviewRow = memo(function PreviewRow({
   disabled: boolean;
   onTick: FindReplaceModalProps['setRowTicks'];
 }) {
+  const id = useId();
   return (
     <li className="[contain-intrinsic-size:auto_4rem] [content-visibility:auto]">
       <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-accent/50">
@@ -52,11 +53,13 @@ const PreviewRow = memo(function PreviewRow({
           type="checkbox"
           checked={ticked}
           disabled={disabled}
+          aria-labelledby={`${id}-key`}
+          aria-describedby={`${id}-text`}
           onChange={(event) => onTick([row.id], event.target.checked)}
           className="mt-1 h-4 w-4 shrink-0 rounded border-border bg-secondary text-blue-700 focus:ring-blue-400"
         />
-        <span className="min-w-0 flex-1 text-sm leading-relaxed text-foreground">
-          <span className="block font-mono text-xs text-muted-foreground wrap-anywhere">{row.label}</span>
+        <span id={`${id}-text`} className="min-w-0 flex-1 text-sm leading-relaxed text-foreground">
+          <span id={`${id}-key`} className="block font-mono text-xs text-muted-foreground wrap-anywhere">{row.label}</span>
           <span className="block whitespace-pre-wrap wrap-anywhere">
             <DiffText before={row.before} after={row.after} />
           </span>
@@ -74,6 +77,7 @@ const PreviewRow = memo(function PreviewRow({
 
 export function FindReplaceModal(props: FindReplaceModalProps) {
   const { isOpen, error, saveProgress, onClose, scopeLabel, preview, previewError, previewPending, tickedIds, setRowTicks } = props;
+  const errorId = useId();
   if (!isOpen) return null;
 
   const saving = saveProgress !== null;
@@ -93,7 +97,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
     <AdminFormDialog title="Tìm và thay thế" error={error} busy={saving} onClose={onClose}>
       <div className="space-y-4 px-5 py-5">
         <p className="text-sm text-muted-foreground">
-          Tìm trong {scopeLabel}. Các dòng được chọn sẽ ghi thẳng vào hub, giữ nguyên trạng thái duyệt và có thể hoàn tác.
+          Tìm trong {scopeLabel}. Các dòng được chọn ghi thẳng vào hub và có thể hoàn tác. Dòng đã duyệt vẫn là đã duyệt, dòng chưa duyệt thành bản sửa tay.
         </p>
 
         <label className="block space-y-2">
@@ -103,6 +107,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
             disabled={saving}
             spellCheck={false}
             aria-invalid={previewError !== null}
+            aria-describedby={previewError ? errorId : undefined}
             onFocus={(event) => event.target.select()}
             onChange={(event) => props.setFindWhat(event.target.value)}
             placeholder={props.regex ? 'Ví dụ: (\\d+) Simoleon' : 'Nhập nội dung cần tìm'}
@@ -131,6 +136,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
         {props.regex ? (
           <p className="text-xs text-muted-foreground">
             <code>$1</code> là nhóm ngoặc thứ nhất, <code>$&amp;</code> là cả đoạn khớp. <code>\b</code> và <code>\w</code> hiểu chữ có dấu.
+            Chỗ xuống dòng được lưu là hai ký tự <code>\n</code>, muốn tìm thì gõ <code>\\n</code> và chọn cả cú pháp được bảo vệ.
           </p>
         ) : null}
 
@@ -146,7 +152,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
                   : `Không có gì để thay trong ${scopeLabel}.`
                 : ''}
         </div>
-        {previewError ? <p role="alert" className="text-sm font-semibold text-rose-700 wrap-anywhere">{previewError}</p> : null}
+        {previewError ? <p id={errorId} role="alert" className="text-sm font-semibold text-rose-700 wrap-anywhere">{previewError}</p> : null}
         {notes.length > 0 ? (
           <ul className="space-y-1 text-xs text-amber-800">
             {notes.map((note) => <li key={note}>{note}</li>)}

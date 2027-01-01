@@ -1,5 +1,5 @@
 import type { WorkspaceListItem } from '@/contracts/workspace';
-import { LINT_CODE_LABELS, lintTranslation } from '@/lib/translation-lint';
+import { LINT_CODE_LABELS, lintTranslation, type TranslationLintIssue } from '@/lib/translation-lint';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { replaceWorkspaceText } from '@/lib/workspace-text-utils';
 
@@ -23,6 +23,9 @@ export type ReplacePreview = {
   skippedProtected: number;
 };
 
+// The message names the tag or word, so a second fault of the same kind counts as new.
+const issueKey = ({ code, message }: TranslationLintIssue) => `${code}\n${message}`;
+
 /** What a find and replace would change, row by row. Throws a SyntaxError for an invalid pattern. */
 export function previewReplace(
   items: Pick<WorkspaceListItem, 'id' | 'entryKey' | 'currentSourceText' | 'vietnameseText'>[],
@@ -30,6 +33,8 @@ export function previewReplace(
 ): ReplacePreview {
   const preview: ReplacePreview = { rows: [], matches: 0, blankRows: 0, skippedProtected: 0 };
   for (const { id, entryKey, currentSourceText: source, vietnameseText: before } of items) {
+    // A row without a translation has nothing to replace, though a pattern like ^ matches it.
+    if (!before.trim()) continue;
     const result = replaceWorkspaceText({ ...options, text: before });
     preview.skippedProtected += result.skippedProtectedCount;
     if (result.text === before) continue;
@@ -39,10 +44,10 @@ export function previewReplace(
       preview.blankRows += 1;
       continue;
     }
-    const known = new Set(lintTranslation(source, before).map((issue) => issue.code));
-    const newCodes = new Set(lintTranslation(source, after).map((issue) => issue.code).filter((code) => !known.has(code)));
+    const known = new Set(lintTranslation(source, before).map(issueKey));
+    const newIssues = lintTranslation(source, after).filter((issue) => !known.has(issueKey(issue)));
     preview.matches += result.replacementCount;
-    preview.rows.push({ id, label: entryKey, before, after, newIssues: [...newCodes].map((code) => LINT_CODE_LABELS[code]) });
+    preview.rows.push({ id, label: entryKey, before, after, newIssues: [...new Set(newIssues.map(({ code }) => LINT_CODE_LABELS[code]))] });
   }
   return preview;
 }

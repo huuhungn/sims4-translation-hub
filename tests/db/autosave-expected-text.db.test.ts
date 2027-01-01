@@ -16,7 +16,7 @@ test('PATCH with expectedText saves over that text only, and answers with the st
   const project = await seedProject();
   const file = await seedProjectFile(project.id);
   const [row] = await seedTranslations([
-    { projectId: project.id, fileId: file.id, dlcTag: 'BASE_GAME', status: 'approved', englishText: 'Boat', vietnameseText: 'Thuyền' },
+    { projectId: project.id, fileId: file.id, dlcTag: 'BASE_GAME', status: 'approved', englishText: 'Boat', vietnameseText: 'Thuyền', sourceTextAtLastReview: 'Ship' },
   ]);
   const patch = async (vietnameseText: string, expectedText: string) => {
     const request = new NextRequest('http://localhost/api/test', {
@@ -30,13 +30,13 @@ test('PATCH with expectedText saves over that text only, and answers with the st
   const stored = async () => {
     const [current] = await db.select().from(translations).where(eq(translations.id, row.id));
     const versions = await db.select().from(translationVersions).where(eq(translationVersions.translationId, row.id));
-    return { text: current.vietnameseText, status: current.status, versions: versions.length };
+    return { text: current.vietnameseText, status: current.status, reviewed: current.sourceTextAtLastReview, versions: versions.length };
   };
 
   const saved = await patch('Con Thuyền ', 'Thuyền');
   assert.deepEqual([saved.status, saved.body.data.vietnameseText], [200, 'Con Thuyền']);
   const afterSave = await stored();
-  assert.deepEqual([afterSave.text, afterSave.status], ['Con Thuyền', 'approved']);
+  assert.deepEqual([afterSave.text, afterSave.status, afterSave.reviewed], ['Con Thuyền', 'approved', 'Ship'], 'a replace is no review');
 
   const conflict = await patch('Tàu', 'Thuyền');
   assert.deepEqual([conflict.status, conflict.body.error.code], [409, 'CONFLICT']);

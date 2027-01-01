@@ -29,6 +29,7 @@ test('word patterns know Vietnamese letters', () => {
   assert.equal(regex('đỡ, đần', '\\W+', '_'), 'đỡ_đần');
   assert.equal(regex('\\b', '\\\\b', 'X'), 'X', 'an escaped backslash before b is no word edge');
   assert.throws(() => regex('a', '[\\W]', ''), SyntaxError);
+  assert.throws(() => regex('a', '[\\w-đ]', ''), SyntaxError, 'no range by accident');
   assert.throws(() => regex('a', '(', ''), SyntaxError);
   assert.throws(() => regex('a', '{0.SimFirstName}', ''), SyntaxError);
 });
@@ -66,15 +67,22 @@ test('the preview lists each changed row as the hub will store it, and names new
   assert.deepEqual([preview.matches, preview.blankRows, preview.skippedProtected], [3, 1, 0]);
 });
 
+test('the preview leaves untranslated rows out and sees a second fault of the same kind', () => {
+  const rows = [item('1', 'Boat', ''), item('2', '{0.String} {1.Money} {2.String}', '{0.String} {1.Money}')];
+  assert.deepEqual(previewReplace(rows, { findWhat: '^', replaceWith: 'X', regex: true }).rows.map(({ id }) => id), ['2']);
+  const [lost] = previewReplace(rows, { findWhat: '{1.Money}', replaceWith: 'tiền', includeProtectedSyntax: true }).rows;
+  assert.ok(lost.newIssues.length > 0);
+});
+
 const change = (id: string) => ({ id, previous: `old ${id}`, next: `new ${id}` });
 
-test('saving keeps what the server stored, counts conflicts and stops at a failure', async () => {
+test('saving keeps what the server stored, counts skipped rows and stops at a failure', async () => {
   const progress: number[] = [];
   const done = await saveTextChanges(['a', 'b', 'c'].map(change), (saved) => progress.push(saved), async (id, { next }) =>
     id === 'b' ? null : `${next}!`
   );
   assert.deepEqual(done.saved.map(({ id, next }) => `${id}:${next}`).sort(), ['a:new a!', 'c:new c!']);
-  assert.deepEqual([done.conflicts, done.left.length, done.error, progress.at(-1)], [1, 0, null, 2]);
+  assert.deepEqual([done.skipped, done.left.length, done.error, progress.at(-1)], [1, 0, null, 2]);
 
   const ids = Array.from({ length: 20 }, (_, index) => String(index));
   const tried: string[] = [];

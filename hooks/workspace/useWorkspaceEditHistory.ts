@@ -29,14 +29,20 @@ export function useWorkspaceEditHistory({
   const saving = saveProgress !== null;
 
   // Leaving now would drop the rows that are still waiting.
-  useEffect(() => (saving ? guardPageLeave(() => true) : undefined), [saving]);
+  useEffect(() => {
+    if (!saving) return;
+    return guardPageLeave(() => {
+      setErrorMessage('Đang ghi các dòng thay thế. Hãy đợi ghi xong rồi rời trang.');
+      return true;
+    });
+  }, [saving, setErrorMessage]);
 
-  /** Saves the changes and says how it went. `left` are the rows that were not tried or failed, without the conflicts. */
+  /** Saves the changes and says how it went. */
   const save = useCallback(
     async (changes: WorkspaceTextChange[], doneMessage: string) => {
       savingRef.current = true;
       setErrorMessage(null);
-      setSuccessMessage(null);
+      setSuccessMessage(`Đang ghi ${formatNumber(changes.length)} dòng…`);
       setSaveProgress({ saved: 0, total: changes.length });
       const result = await saveTextChanges(changes, (saved) => setSaveProgress({ saved, total: changes.length }));
       savingRef.current = false;
@@ -45,13 +51,13 @@ export function useWorkspaceEditHistory({
 
       const saved = `${doneMessage} ${formatNumber(result.saved.length)} dòng.`;
       const problems = [
-        result.conflicts > 0
-          ? `Bỏ qua ${formatNumber(result.conflicts)} dòng vì nội dung trên máy chủ vừa đổi, hãy xem lại bản mới.`
+        result.skipped > 0
+          ? `Bỏ qua ${formatNumber(result.skipped)} dòng vì nội dung trên hub vừa đổi hoặc dòng đã bị xóa.`
           : '',
         result.error ? `Còn ${formatNumber(result.left.length)} dòng chưa ghi: ${result.error}` : '',
       ].filter(Boolean);
-      if (problems.length > 0) setErrorMessage([saved, ...problems].join(' '));
-      else setSuccessMessage(saved);
+      setSuccessMessage(problems.length > 0 ? null : saved);
+      setErrorMessage(problems.length > 0 ? [saved, ...problems].join(' ') : null);
       return { ...result, complete: problems.length === 0 };
     },
     [refreshWorkspaceData, setErrorMessage, setSuccessMessage]
@@ -59,10 +65,10 @@ export function useWorkspaceEditHistory({
 
   const saveReplacements = useCallback(
     async (changes: WorkspaceTextChange[]) => {
-      if (savingRef.current || changes.length === 0) return false;
+      if (savingRef.current || changes.length === 0) return null;
       const { saved, complete } = await save(changes, 'Đã thay và ghi');
       if (saved.length > 0) setHistory((current) => ({ undo: push(current.undo, saved), redo: [] }));
-      return complete;
+      return { complete, savedIds: saved.map(({ id }) => id) };
     },
     [save]
   );
@@ -71,20 +77,23 @@ export function useWorkspaceEditHistory({
     const changes = history.undo.at(-1);
     if (savingRef.current || !changes) return;
     const { saved, left } = await save(reverse(changes), 'Đã hoàn tác');
-    setHistory((current) => ({
-      undo: push(current.undo.filter((entry) => entry !== changes), reverse(left)),
-      redo: push(current.redo, reverse(saved)),
-    }));
+    setHistory((current) =>
+      // Another pack or project was opened meanwhile: its history starts empty.
+      current.undo.includes(changes)
+        ? { undo: push(current.undo.filter((entry) => entry !== changes), reverse(left)), redo: push(current.redo, reverse(saved)) }
+        : current
+    );
   }, [history.undo, save]);
 
   const handleRedo = useCallback(async () => {
     const changes = history.redo.at(-1);
     if (savingRef.current || !changes) return;
     const { saved, left } = await save(changes, 'Đã làm lại');
-    setHistory((current) => ({
-      undo: push(current.undo, saved),
-      redo: push(current.redo.filter((entry) => entry !== changes), left),
-    }));
+    setHistory((current) =>
+      current.redo.includes(changes)
+        ? { undo: push(current.undo, saved), redo: push(current.redo.filter((entry) => entry !== changes), left) }
+        : current
+    );
   }, [history.redo, save]);
 
   const clearEditHistory = useCallback(() => setHistory(NO_HISTORY), []);

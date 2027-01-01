@@ -167,7 +167,7 @@ export async function queueBatchTranslate(request: { translationIds: number[] } 
   );
 }
 
-/** Writes one text over the text the page showed. Returns what the server stored, or null when the row changed meanwhile. */
+/** Writes one text over the text the page showed. Returns what the server stored, or null when the row changed or went away. */
 export async function saveRowText(rowId: string, { previous, next }: { previous: string; next: string }): Promise<string | null> {
   const url = `/api/workspace/strings/${encodeURIComponent(rowId)}`;
   const response = await fetch(url, {
@@ -175,7 +175,7 @@ export async function saveRowText(rowId: string, { previous, next }: { previous:
     headers: EDITOR_JSON_HEADERS,
     body: JSON.stringify({ vietnameseText: next, expectedText: previous }),
   });
-  if (response.status === 409) return null;
+  if (response.status === 409 || response.status === 404) return null;
   const data = await readData<ApiResponse & { data?: { vietnameseText: string } }>(response, url, 'Không ghi được dòng này.');
   return data.vietnameseText;
 }

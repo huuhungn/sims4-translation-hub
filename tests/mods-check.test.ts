@@ -143,6 +143,7 @@ test('a folder loads before the others only when Resource.cfg says so', async ()
     ['old line ends', 'Overrides/vi.package', file('Resource.cfg', new TextEncoder().encode([...general, ...raised].join('\r'))), []],
     ['no line for that depth', 'Overrides/b/vi.package', config(...general, ...raised.slice(0, 2)), [guess]],
     ['the highest line counts', 'Overrides/vi.package', config(...general, 'Priority 400', ...raised.slice(1)), [hidden]],
+    ['the highest line counts, not the last', '!x/vi.package', config(...general, 'Priority 400', 'PackedFile !x/*.package'), []],
     ['a name that only ends alike', 'my Overrides/vi.package', config(...general, ...raised), [hidden]],
     ['a dot is a dot', 'OverridesX1/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides.1/*.package'), [hidden]],
     ['below zero', 'z/vi.package', config('Priority -50', 'PackedFile z/*.package', 'Priority -100', 'PackedFile a/*.package'), []],
@@ -151,6 +152,11 @@ test('a folder loads before the others only when Resource.cfg says so', async ()
     ['cannot be read', 'Overrides/vi.package', unreadable, [guess]],
     ['cannot be read, one folder', 'a/vi.package', unreadable, [hidden]],
     ['a line with a comment', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides\\*.package # mine'), [guess]],
+    ['a comment that ends like a file', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides\\*.package // see notes.txt'), [guess]],
+    ['a comment after the number', 'Overrides/vi.package', config(...general, 'Priority 600 # mine', ...raised.slice(1)), [guess]],
+    ['another way to write the number', 'Overrides/vi.package', config(...general, 'Priority=600', ...raised.slice(1)), [guess]],
+    ['this folder', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile ./Overrides/*.package'), [guess]],
+    ['any depth', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides/**/*.package'), [guess]],
     ['another encoding', 'Overrides/vi.package', file('Resource.cfg', new Uint8Array(Buffer.from([...general, ...raised].join('\n'), 'utf16le'))), [guess]],
     ['a slow pattern', 'Overrides/vi.package', config(...general, 'PackedFile *m*m*m*m*m*mX.package'), [guess]],
     ['far too large', 'Overrides/vi.package', config(...general, `#${' '.repeat(20_000)}`), [guess]],
@@ -161,6 +167,13 @@ test('a folder loads before the others only when Resource.cfg says so', async ()
   const deep = file('1/2/3/vi.package', pack({ mod: { ...VI, 4: 'Khu vườn' } }));
   const { packages, findings } = await check(file('a.package', pack({ mod: VI })), deep, config(...general));
   assert.deepEqual([packages, findings], [1, []]);
+  const below = (depth: number) => file(`${'x/'.repeat(depth)}vi.package`, pack({ mod: VI }));
+  assert.equal((await check(below(5), below(6))).packages, 1, 'the file the game writes covers five folders');
+
+  const inGame = (mod: ModFile) => Object.assign(mod, { path: `Docs/The Sims 4/${mod.path}` });
+  const other = Object.assign(config(...general, ...raised), { path: 'Docs/Mods/Resource.cfg' });
+  const report = await check(other, inGame(file('a/mod.package', pack({ mod: EN }))), inGame(file('Overrides/vi.package', pack({ mod: VI }))));
+  assert.deepEqual(kinds(report.findings), ['hidden'], 'the file of another Mods folder');
 });
 
 test('an order nobody has seen in the game is called a guess', async () => {

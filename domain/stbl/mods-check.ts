@@ -30,6 +30,8 @@ const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const MAX_SAMPLES = 3;
 /** The Resource.cfg of the game is under 200 bytes. */
 const MAX_CONFIG_BYTES = 16 * 1024;
+/** The file the game writes covers five folders below Mods and the file name. */
+const MAX_DEFAULT_DEPTH = 6;
 
 export interface ModFile {
   /** With "/" separators, starting at the folder that was picked; a bare file name when files were picked one by one. */
@@ -169,23 +171,23 @@ function belowMods(path: string): string[] {
  */
 async function readPriorities(files: ModFile[], modsFolder: string | undefined): Promise<((path: string) => number | undefined) | undefined> {
   const config = files.find(({ path }) => belowMods(path).join('/') === 'resource.cfg' && (modsFolder === undefined || path.startsWith(`${modsFolder}/`)));
-  if (!config) return () => 0;
+  if (!config) return (path) => (belowMods(path).length <= MAX_DEFAULT_DEPTH ? 0 : undefined);
   if (config.size > MAX_CONFIG_BYTES) return undefined;
   const bytes = await config.read(0, config.size).catch(() => undefined);
   const rules: { priority: number; pattern: RegExp }[] = [];
   let priority = 0;
   for (const line of new TextDecoder().decode(bytes).split(/[\r\n]+/)) {
-    const [, command, value] = /^\s*(Priority|PackedFile)\s+(.*)$/i.exec(line) ?? [];
+    const [, command, value] = /^\s*(Priority|PackedFile)\b(.*)$/i.exec(line) ?? [];
     if (!command) continue;
     if (command.toLowerCase() === 'priority') {
+      if (!/^\s+-?\d+\s*$/.test(value)) return undefined;
       priority = Number(value);
-      if (!Number.isInteger(priority)) return undefined;
       continue;
     }
     const names = value.trim().replace(/^"(.*)"$/, '$1').toLowerCase().split(/[\\/]/);
-    if (/^[\w* ]+\.(?!package$)\w+$/.test(names.at(-1)!)) continue; // the lines for other files, such as *.tmcatalog
+    if (!/\.package/i.test(value) && /^[\w* ]+\.\w+$/.test(names.at(-1)!)) continue; // the lines for other files, such as *.tmcatalog
     // More than two stars in one name would make a slow pattern; no real file has them.
-    if (names.some((name) => !name || name.split('*').length > 3) || !names.at(-1)!.endsWith('.package')) return undefined;
+    if (names.some((name) => /^\.*$|\*\*/.test(name) || name.split('*').length > 3) || !names.at(-1)!.endsWith('.package')) return undefined;
     const pattern = names.map((name) => name.replace(/[.+?^${}()|[\]]/g, '\\$&').replaceAll('*', '[^/]*')).join('/');
     rules.push({ priority, pattern: new RegExp(`^${pattern}$`) });
   }

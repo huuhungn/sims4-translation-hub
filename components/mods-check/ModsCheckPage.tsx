@@ -158,7 +158,7 @@ export function ModsCheckPage() {
         {state.phase === 'done' && <Results report={state.report} loose={state.loose} />}
 
         <AdminInfoCallout title="Giới hạn" tone="slate" className="text-foreground/80">
-          Trang chỉ xem bảng chữ tiếng Anh trong tệp .package, là nơi bản Việt hóa thay vào. Chưa xét tệp .ts4script, các ngôn ngữ khác và tệp nằm quá sâu nên game không nạp. Thứ tự ưu tiên tính theo tên thư mục và tên tệp; tên bắt đầu giống nhau rồi khác ở dấu _ có thể được game xếp khác.
+          Trang chỉ xem bảng chữ tiếng Anh trong tệp .package, là nơi bản Việt hóa thay vào. Chưa xét tệp .ts4script, các ngôn ngữ khác và tệp nằm quá sâu nên game không nạp. Thứ tự ưu tiên tính theo tên thư mục và tên tệp; với hai tệp nằm ở hai độ sâu khác nhau, hai thư mục có tên kiểu mod và mod 2, hoặc tên khác nhau ở dấu _ hay dấu ngoặc, trang chỉ đoán và ghi rõ là chưa chắc.
         </AdminInfoCallout>
       </div>
     </div>

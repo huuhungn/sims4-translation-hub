@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { describeFinding } from '../components/mods-check/finding-text';
-import { checkMods, compareLoadOrder, isVietnamese, type Finding, type ModFile } from '../domain/stbl/mods-check';
+import { checkMods, compareLoadOrder, isOrderKnown, isVietnamese, type Finding, type ModFile } from '../domain/stbl/mods-check';
 import { readPackageStbls } from '../domain/stbl/package-readback';
 import { buildStblInstance, writeStblPackage } from '../domain/stbl/package-writer';
 import { writeStbl } from '../domain/stbl/stbl-writer';
@@ -120,6 +120,70 @@ test('a translation that loads after the original mod is hidden', async () => {
   for (const path of ['a/!mod.vi.package', 'Overrides/mod.vi.package']) {
     assert.deepEqual((await check(file('a/mod.package', mod), file(path, vi))).findings, [], path);
   }
+});
+
+test('an order nobody has seen in the game is called a guess', async () => {
+  for (const [a, b, known] of [
+    ['a/x', 'b/x', true], ['!x', 'x', true], ['mod', 'mod_vi', true], ['mod', 'mod 2', true], ['Overrides/a/b/x', 'x', true], ['A/x', 'a/x', true],
+    ['x', 'a/x', false], ['a/b/x', 'a/x', false], ['_x', 'x', false], ['[me] x', 'x', false], ['a_x', 'abx', false], ['mod/x', 'mod 2/x', false],
+  ] as const) {
+    for (const [left, right] of [[a, b], [b, a]]) assert.equal(isOrderKnown(`Mods/${left}.package`, `Mods/${right}.package`), known, `${left} and ${right}`);
+  }
+
+  const mod = pack({ mod: { ...EN, 4: 'New line' } });
+  const vi = pack({ mod: VI });
+  // The usual layout: the translation in Mods itself, the mod in a folder. Both sides of the guess say the same.
+  for (const viPath of ['vi.package', 'a.package']) {
+    const { findings } = await check(file('food/mod.package', mod), file(viPath, vi));
+    assert.deepEqual(kinds(findings), ['hidden', 'missing'], viPath);
+    for (const finding of findings) assert.deepEqual([finding.severity, (finding as { guessed?: true }).guessed], ['warning', true]);
+    assert.match(describeFinding(findings[0]).what, /chưa rõ game dùng bản nào, nên 3 câu/);
+    assert.equal(fixOf(findings, 'missing'), 'Tìm bản dịch khớp với phiên bản mod đang dùng.', 'no advice to remove the file');
+  }
+  const safe = await check(file('food/mod.package', mod), file('a.package', vi), file('food/!vi.package', vi));
+  assert.equal(safe.findings.some(({ kind }) => kind === 'hidden'), false, 'the copy beside the mod shows either way');
+
+  // With more packages: a surely known hider is named, and a second original that may win is not overlooked.
+  const en = pack({ mod: EN });
+  const sure = await check(file('a.package', en), file('b/mod.package', en), file('b/vi.package', vi));
+  assert.deepEqual(sure.findings.map((finding) => [finding.kind, finding.severity, (finding as { other?: string }).other]), [['hidden', 'error', 'Mods/b/mod.package']]);
+  const second = await check(file('a.package', vi), file('food/!vi.package', vi), file('food/mod.package', en), file('zoo/deep/mod.package', en));
+  assert.ok(second.findings.some((finding) => finding.kind === 'hidden' && finding.other === 'Mods/zoo/deep/mod.package' && finding.guessed));
+  const two = await check(file('VietHoa/v1.package', vi), file('VietHoa/v2.package', pack({ mod: { ...VI, 2: 'Người dùng' } })), file('zmod.package', en));
+  assert.match(describeFinding(two.findings.find(({ kind }) => kind === 'overlap')!).what, /game có lẽ chỉ dùng bản trong/);
+});
+
+test('a copy is not called spare when only a guess says the other one shows', async () => {
+  const mod = file('food/mod.package', pack({ mod: EN }));
+  const vi = pack({ mod: VI });
+  const droppable = async (...paths: string[]) => {
+    const { findings } = await check(mod, ...paths.map((path) => file(path, vi)));
+    return (findings.find(({ kind }) => kind === 'duplicate' || kind === 'overlap') as { droppable: string[] }).droppable;
+  };
+  assert.deepEqual(await droppable('a.package', 'food/!vi.package'), ['Mods/a.package'], 'the one that surely shows stays');
+  assert.deepEqual(await droppable('a.package', 'zoo/deep/vi.package'), [], 'either may be the one that shows');
+  assert.deepEqual(await droppable('food/vi.package', 'z.package'), ['Mods/food/vi.package'], 'surely hidden by the mod');
+  const partial = await check(file('a/a.package', pack({ mod: { 1: 'Lô đất' } })), file('a/x.package', vi), file('m.package', vi), file('a/z.package', pack({ mod: EN })));
+  assert.equal(partial.findings.some((finding) => 'droppable' in finding && finding.kind !== 'missing' && finding.droppable.includes('Mods/m.package')), false, 'a third translation would take over');
+});
+
+test('cards about the same files agree and a badly merged file does not stop the check', async () => {
+  const both = rawPackage([table(1, { ...EN, 4: 'New line', 5: 'Newer line' }), table(1, VI)]);
+  assert.equal((await check(file('a.package', rawPackage([table(1, VI)])), file('food/mod.package', both))).packages, 2);
+
+  const vi = pack({ mod: VI });
+  const cards = (await check(file('Overrides/b.package', pack({ mod: { 1: VI[1], 2: VI[2] } })), file('a/v.package', vi), file('a/w.package', vi))).findings;
+  const gone = cards.flatMap((finding) => (finding.kind === 'duplicate' ? [finding.file] : []));
+  assert.ok(gone.length > 0);
+  for (const finding of cards) if (finding.kind === 'overlap') assert.ok(!gone.includes(finding.file) && !gone.includes(finding.other));
+
+  // z.package holds text 5 only in the table that !m.package replaces.
+  const [one, two] = [{ 1: VI[1], 2: VI[2] }, { 5: 'Vườn cũ' }];
+  const { findings } = await check(
+    file('!m.package', rawPackage([table(1, one), TUNING])), file('a.package', rawPackage([table(1, one), table(2, two)])),
+    file('z.package', rawPackage([table(1, { ...one, ...two }), table(2, { 9: 'Nhà cửa' })])),
+  );
+  assert.equal(findings.some((finding) => finding.kind === 'duplicate' && finding.file === 'Mods/a.package'), false);
 });
 
 test('keys the translation lacks are blank unless another loaded table has them', async () => {

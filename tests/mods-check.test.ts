@@ -98,14 +98,14 @@ test('a tiny table follows the rest of its file', async () => {
   assert.deepEqual(kinds(report.findings), [], 'a.package loads first');
 });
 
-test('Overrides loads first, then folders and files by name', () => {
+test('folders and files load by name', () => {
   const sorted = [
     'Mods/zoo/a.package', 'Mods/Alpha/mod.package', 'Mods/Alpha/!mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/Overrides/z.package',
   ].sort(compareLoadOrder);
   assert.deepEqual(sorted, [
-    'Mods/Overrides/z.package', 'Mods/Alpha/!mod.package', 'Mods/Alpha/mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/zoo/a.package',
+    'Mods/Alpha/!mod.package', 'Mods/Alpha/mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/Overrides/z.package', 'Mods/zoo/a.package',
   ]);
-  assert.ok(compareLoadOrder('The Sims 4/Mods/Overrides/z.package', 'The Sims 4/Mods/a.package') < 0, 'a parent of Mods was picked');
+  assert.ok(compareLoadOrder('The Sims 4/Mods/a.package', 'The Sims 4/Mods/Overrides/z.package') < 0, 'a parent of Mods was picked');
   assert.ok(compareLoadOrder('!z.package', 'a.package') < 0, 'files picked one by one');
 });
 
@@ -117,14 +117,68 @@ test('a translation that loads after the original mod is hidden', async () => {
     kind: 'hidden', severity: 'error', file: 'Mods/b/!mod.vi.package', other: 'Mods/a/mod.package', keys: 3, droppable: ['Mods/b/!mod.vi.package'],
     samples: [1, 2, 3].map((key) => ({ key, text: VI[key], otherText: EN[key] })),
   }]);
-  for (const path of ['a/!mod.vi.package', 'Overrides/mod.vi.package']) {
-    assert.deepEqual((await check(file('a/mod.package', mod), file(path, vi))).findings, [], path);
-  }
+  assert.deepEqual((await check(file('a/mod.package', mod), file('a/!mod.vi.package', vi))).findings, []);
+});
+
+test('a folder loads before the others only when Resource.cfg says so', async () => {
+  const config = (...lines: string[]) => file('Resource.cfg', new TextEncoder().encode(lines.join('\r\n')));
+  // What the game writes: one priority for every folder.
+  const general = ['Priority 500', 'PackedFile *.package', 'PackedFile */*.package', 'PackedFile */*/*.package'];
+  const raised = ['Priority 600', 'PackedFile Overrides\\*.package', 'PackedFile "overrides\\*\\*.package"'];
+  const hidden = { kind: 'hidden', guessed: false };
+  const guess = { kind: 'hidden', guessed: true };
+  const look = async (path: string, ...configs: ModFile[]) =>
+    (await check(file('a/mod.package', pack({ mod: EN })), file(path, pack({ mod: VI })), ...configs)).findings.map((finding) => ({
+      kind: finding.kind,
+      guessed: 'guessed' in finding && finding.guessed,
+    }));
+
+  assert.deepEqual(await look('Overrides/vi.package'), [hidden]);
+  const unreadable = Object.assign(config(...general), { read: () => Promise.reject(new Error('locked')) });
+  const cases: [string, string, ModFile, object[]][] = [
+    ['the file the game writes', 'Overrides/vi.package', config(...general), [hidden]],
+    ['lines for the folder', 'Overrides/vi.package', config(...general, '', ...raised), []],
+    ['lines for the folder below it', 'Overrides/b/vi.package', config('# mine', ...general, ...raised), []],
+    ['lines for other files', 'Overrides/vi.package', config(...general, ...raised, 'PackedFile */Delta/tmscenario1.tmdelta', 'PackedFile Data/*Strings.tmcatalog'), []],
+    ['old line ends', 'Overrides/vi.package', file('Resource.cfg', new TextEncoder().encode([...general, ...raised].join('\r'))), []],
+    ['no line for that depth', 'Overrides/b/vi.package', config(...general, ...raised.slice(0, 2)), [guess]],
+    ['the highest line counts', 'Overrides/vi.package', config(...general, 'Priority 400', ...raised.slice(1)), [hidden]],
+    ['the highest line counts, not the last', '!x/vi.package', config(...general, 'Priority 400', 'PackedFile !x/*.package'), []],
+    ['a name that only ends alike', 'my Overrides/vi.package', config(...general, ...raised), [hidden]],
+    ['a dot is a dot', 'OverridesX1/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides.1/*.package'), [hidden]],
+    ['below zero', 'z/vi.package', config('Priority -50', 'PackedFile z/*.package', 'Priority -100', 'PackedFile a/*.package'), []],
+    ['a backup has its own', 'Overrides/vi.package', Object.assign(config(...general, ...raised), { path: 'Mods/old/Mods/Resource.cfg' }), [hidden]],
+    // Nothing is certain between two folders, the names still are inside one.
+    ['cannot be read', 'Overrides/vi.package', unreadable, [guess]],
+    ['cannot be read, one folder', 'a/vi.package', unreadable, [hidden]],
+    ['a line with a comment', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides\\*.package # mine'), [guess]],
+    ['a comment that ends like a file', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides\\*.package // see notes.txt'), [guess]],
+    ['a comment after the number', 'Overrides/vi.package', config(...general, 'Priority 600 # mine', ...raised.slice(1)), [guess]],
+    ['another way to write the number', 'Overrides/vi.package', config(...general, 'Priority=600', ...raised.slice(1)), [guess]],
+    ['this folder', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile ./Overrides/*.package'), [guess]],
+    ['any depth', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides/**/*.package'), [guess]],
+    ['another encoding', 'Overrides/vi.package', file('Resource.cfg', new Uint8Array(Buffer.from([...general, ...raised].join('\n'), 'utf16le'))), [guess]],
+    ['a slow pattern', 'Overrides/vi.package', config(...general, 'PackedFile *m*m*m*m*m*mX.package'), [guess]],
+    ['far too large', 'Overrides/vi.package', config(...general, `#${' '.repeat(20_000)}`), [guess]],
+  ];
+  for (const [name, path, cfg, expected] of cases) assert.deepEqual(await look(path, cfg), expected, name);
+
+  // The game does not load a file that no line covers, so it can neither replace nor hide another one.
+  const deep = file('1/2/3/vi.package', pack({ mod: { ...VI, 4: 'Khu vườn' } }));
+  const { packages, findings } = await check(file('a.package', pack({ mod: VI })), deep, config(...general));
+  assert.deepEqual([packages, findings], [1, []]);
+  const below = (depth: number) => file(`${'x/'.repeat(depth)}vi.package`, pack({ mod: VI }));
+  assert.equal((await check(below(5), below(6))).packages, 1, 'the file the game writes covers five folders');
+
+  const inGame = (mod: ModFile) => Object.assign(mod, { path: `Docs/The Sims 4/${mod.path}` });
+  const other = Object.assign(config(...general, ...raised), { path: 'Docs/Mods/Resource.cfg' });
+  const report = await check(other, inGame(file('a/mod.package', pack({ mod: EN }))), inGame(file('Overrides/vi.package', pack({ mod: VI }))));
+  assert.deepEqual(kinds(report.findings), ['hidden'], 'the file of another Mods folder');
 });
 
 test('an order nobody has seen in the game is called a guess', async () => {
   for (const [a, b, known] of [
-    ['a/x', 'b/x', true], ['!x', 'x', true], ['mod', 'mod_vi', true], ['mod', 'mod 2', true], ['Overrides/a/b/x', 'x', true], ['A/x', 'a/x', true],
+    ['a/x', 'b/x', true], ['!x', 'x', true], ['mod', 'mod_vi', true], ['mod', 'mod 2', true], ['A/x', 'a/x', true],
     ['x', 'a/x', false], ['a/b/x', 'a/x', false], ['_x', 'x', false], ['[me] x', 'x', false], ['a_x', 'abx', false], ['mod/x', 'mod 2/x', false],
   ] as const) {
     for (const [left, right] of [[a, b], [b, a]]) assert.equal(isOrderKnown(`Mods/${left}.package`, `Mods/${right}.package`), known, `${left} and ${right}`);
@@ -172,7 +226,7 @@ test('cards about the same files agree and a badly merged file does not stop the
   assert.equal((await check(file('a.package', rawPackage([table(1, VI)])), file('food/mod.package', both))).packages, 2);
 
   const vi = pack({ mod: VI });
-  const cards = (await check(file('Overrides/b.package', pack({ mod: { 1: VI[1], 2: VI[2] } })), file('a/v.package', vi), file('a/w.package', vi))).findings;
+  const cards = (await check(file('!/b.package', pack({ mod: { 1: VI[1], 2: VI[2] } })), file('a/v.package', vi), file('a/w.package', vi))).findings;
   const gone = cards.flatMap((finding) => (finding.kind === 'duplicate' ? [finding.file] : []));
   assert.ok(gone.length > 0);
   for (const finding of cards) if (finding.kind === 'overlap') assert.ok(!gone.includes(finding.file) && !gone.includes(finding.other));

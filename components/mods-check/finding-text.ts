@@ -28,7 +28,7 @@ const BROKEN = {
   },
 };
 
-const HIDDEN_FIX = 'tệp tiếng Việt cùng thư mục với mod gốc và thêm dấu ! vào đầu tên tệp (nhiều dấu ! hơn tên tệp của mod gốc), hoặc chuyển tệp vào Mods\\Overrides.';
+const HIDDEN_FIX = 'tệp tiếng Việt cùng thư mục với mod gốc và thêm dấu ! vào đầu tên tệp (nhiều dấu ! hơn tên tệp của mod gốc).';
 
 const count = (value: number) => value.toLocaleString('vi-VN');
 

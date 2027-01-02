@@ -28,6 +28,10 @@ const MAX_INDEX_FLAGS_BYTES = 16;
 /** Unpacked string tables of one package; the whole game translated is about 30 MB. */
 const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const MAX_SAMPLES = 3;
+/** The Resource.cfg of the game is under 200 bytes. */
+const MAX_CONFIG_BYTES = 16 * 1024;
+/** The file the game writes covers five folders below Mods and the file name. */
+const MAX_DEFAULT_DEPTH = 6;
 
 export interface ModFile {
   /** With "/" separators, starting at the folder that was picked; a bare file name when files were picked one by one. */
@@ -99,6 +103,8 @@ interface Table {
 
 interface PackageScan {
   file: ModFile;
+  /** see readPriorities; undefined when the game's order of folders is unknown */
+  priority?: number;
   tables: Table[];
   /** no resource besides Vietnamese text, so deleting the file loses nothing else */
   onlyVietnamese: boolean;
@@ -159,30 +165,61 @@ function belowMods(path: string): string[] {
 }
 
 /**
- * Sorts the package the game prefers first: Mods\Overrides beats everything, then the folder or file name that sorts
- * first. "!" sorts before letters, digits and the other usual first characters, which is why renaming with it works.
+ * The priority Mods\Resource.cfg gives to each path, the highest one loads first, or undefined for a file the game does
+ * not load. The file the game writes has one priority for everything: a folder such as Mods\Overrides is only special
+ * once the player adds lines for it. No result when there is a file but it cannot be read or understood.
+ */
+async function readPriorities(files: ModFile[], modsFolder: string | undefined): Promise<((path: string) => number | undefined) | undefined> {
+  const config = files.find(({ path }) => belowMods(path).join('/') === 'resource.cfg' && (modsFolder === undefined || path.startsWith(`${modsFolder}/`)));
+  if (!config) return (path) => (belowMods(path).length <= MAX_DEFAULT_DEPTH ? 0 : undefined);
+  if (config.size > MAX_CONFIG_BYTES) return undefined;
+  const bytes = await config.read(0, config.size).catch(() => undefined);
+  const rules: { priority: number; pattern: RegExp }[] = [];
+  let priority = 0;
+  for (const line of new TextDecoder().decode(bytes).split(/[\r\n]+/)) {
+    const [, command, value] = /^\s*(Priority|PackedFile)\b(.*)$/i.exec(line) ?? [];
+    if (!command) continue;
+    if (command.toLowerCase() === 'priority') {
+      if (!/^\s+-?\d+\s*$/.test(value)) return undefined;
+      priority = Number(value);
+      continue;
+    }
+    const names = value.trim().replace(/^"(.*)"$/, '$1').toLowerCase().split(/[\\/]/);
+    if (!/\.package/i.test(value) && /^[\w* ]+\.\w+$/.test(names.at(-1)!)) continue; // the lines for other files, such as *.tmcatalog
+    // More than two stars in one name would make a slow pattern; no real file has them.
+    if (names.some((name) => /^\.*$|\*\*/.test(name) || name.split('*').length > 3) || !names.at(-1)!.endsWith('.package')) return undefined;
+    const pattern = names.map((name) => name.replace(/[.+?^${}()|[\]]/g, '\\$&').replaceAll('*', '[^/]*')).join('/');
+    rules.push({ priority, pattern: new RegExp(`^${pattern}$`) });
+  }
+  if (rules.length === 0) return undefined;
+  return (path) => {
+    const name = belowMods(path).join('/');
+    const found = rules.flatMap((rule) => (rule.pattern.test(name) ? [rule.priority] : []));
+    return found.length > 0 ? Math.max(...found) : undefined;
+  };
+}
+
+/**
+ * Sorts the package the game prefers first among those of one priority: the folder or file name that sorts first.
+ * "!" sorts before letters, digits and the other usual first characters, which is why renaming with it works.
  * Where isOrderKnown says no, this is a guess.
  */
 export function compareLoadOrder(a: string, b: string): number {
   const [left, right] = [belowMods(a), belowMods(b)];
-  if (isOverride(left) !== isOverride(right)) return isOverride(left) ? -1 : 1;
   for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
     if (left[i] !== right[i]) return left[i] < right[i] ? -1 : 1;
   }
   return left.length - right.length;
 }
 
-const isOverride = (names: string[]) => names.length > 1 && names[0] === 'overrides';
-
 /**
- * Whether the order of two packages was seen in the game.
+ * Whether the order of two packages of one priority was seen in the game.
  * shortcut: files at different depths, folders like "mod" and "mod 2" (it depends on whether the game compares whole
  * paths), and "_" or a bracket against a letter (lower or upper case) are not tested; drop a case here once someone
  * tests it in the game.
  */
 export function isOrderKnown(a: string, b: string): boolean {
   const [left, right] = [belowMods(a), belowMods(b)];
-  if (isOverride(left) !== isOverride(right)) return true;
   if (left.length !== right.length) return false;
   const level = left.findIndex((name, i) => name !== right[i]);
   if (level < 0) return true;
@@ -250,8 +287,8 @@ async function readTable(file: ModFile, entry: PackageEntry) {
 const isEnglishTable = (entry: PackageEntry) => entry.type === STBL_TYPE && entry.instanceHigh >>> 24 === 0;
 const tableId = (entry: PackageEntry) => `${entry.group}:${entry.instanceHigh}:${entry.instanceLow}`;
 
-async function scanPackage(file: ModFile, fileIndex: number, signal?: AbortSignal): Promise<PackageScan> {
-  const scan: PackageScan = { file, tables: [], onlyVietnamese: true, vietnameseKeys: 0 };
+async function scanPackage(file: ModFile, fileIndex: number, priority: number | undefined, signal?: AbortSignal): Promise<PackageScan> {
+  const scan: PackageScan = { file, priority, tables: [], onlyVietnamese: true, vietnameseKeys: 0 };
   const unsure: Table[] = [];
   let unpacked = 0;
   try {
@@ -350,14 +387,17 @@ async function forEachFile<T>(items: T[], signal: AbortSignal | undefined, work:
 export async function checkMods(files: ModFile[], { signal, onProgress }: CheckOptions = {}): Promise<ModsReport> {
   // In load order, so the first table of every group below is the one the game uses.
   const modsFolder = findModsFolder(files);
+  const priorityOf = await readPriorities(files, modsFolder);
   const packages = files
     // "._name" files are leftovers of macOS zips.
     .filter(({ path }) => /(^|\/)(?!\._)[^/]*\.package$/i.test(path) && (modsFolder === undefined || path.startsWith(`${modsFolder}/`)))
-    .sort((a, b) => compareLoadOrder(a.path, b.path));
+    .map((file) => ({ file, priority: priorityOf?.(file.path) }))
+    .filter(({ priority }) => !priorityOf || priority !== undefined)
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareLoadOrder(a.file.path, b.file.path));
   const scans: PackageScan[] = new Array(packages.length);
   let done = 0;
-  await forEachFile(packages, signal, async (file, index) => {
-    scans[index] = await scanPackage(file, index, signal);
+  await forEachFile(packages, signal, async ({ file, priority }, index) => {
+    scans[index] = await scanPackage(file, index, priority, signal);
     done += 1;
     onProgress?.('read', done, packages.length);
   });
@@ -405,7 +445,7 @@ function findProblems(scans: PackageScan[]): Finding[] {
   const pathOf = (table: Table) => scans[table.file].file.path;
   const groups = groupTables(scans);
   const isLoaded = (table: Table) => groups.get(table.id)?.[0] === table;
-  const isGuess = (a: Table, b: Table) => !isOrderKnown(pathOf(a), pathOf(b));
+  const isGuess = (a: Table, b: Table) => !isKnownBetween(scans[a.file], scans[b.file]);
 
   const pairs = new Map<string, PairFinding & { kind: 'hidden' | 'missing' | 'uncertain' }>();
   const report = (kind: 'hidden' | 'missing' | 'uncertain', file: Table, other: Table, guessed: boolean, sample: Sample) => {
@@ -560,8 +600,13 @@ interface Overlap {
   samples: Sample[];
 }
 
+/** Files of one folder share every priority a player would write, so their names decide even when it is unknown. */
+const isKnownBetween = (a: PackageScan, b: PackageScan) =>
+  a.priority !== b.priority || (isOrderKnown(a.file.path, b.file.path) && (a.priority !== undefined || folderOf(a) === folderOf(b)));
+const folderOf = ({ file }: PackageScan) => file.path.slice(0, file.path.lastIndexOf('/') + 1);
+
 /** Scans are in load order, so the lower file number loads first. */
-const surelyBefore = (scans: PackageScan[], a: Table, b: Table) => a.file < b.file && isOrderKnown(scans[a.file].file.path, scans[b.file].file.path);
+const surelyBefore = (scans: PackageScan[], a: Table, b: Table) => a.file < b.file && isKnownBetween(scans[a.file], scans[b.file]);
 
 function overlapFinding({ first, second, ...overlap }: Overlap, groups: Map<string, Table[]>, scans: PackageScan[]): Finding & { kind: 'overlap' | 'duplicate' } {
   const canGo = (scan: PackageScan, kept: PackageScan) =>

@@ -121,21 +121,46 @@ test('a translation that loads after the original mod is hidden', async () => {
 });
 
 test('a folder loads before the others only when Resource.cfg says so', async () => {
-  const mods = [file('a/mod.package', pack({ mod: EN })), file('Overrides/b/mod.vi.package', pack({ mod: VI }))];
   const config = (...lines: string[]) => file('Resource.cfg', new TextEncoder().encode(lines.join('\r\n')));
   // What the game writes: one priority for every folder.
   const general = ['Priority 500', 'PackedFile *.package', 'PackedFile */*.package', 'PackedFile */*/*.package'];
-  const unsure = { kind: 'hidden', guessed: true };
-  const hidden = async (...files: ModFile[]) =>
-    (await check(...mods, ...files)).findings.map((finding) => ({ kind: finding.kind, guessed: 'guessed' in finding && finding.guessed }));
+  const raised = ['Priority 600', 'PackedFile Overrides\\*.package', 'PackedFile "overrides\\*\\*.package"'];
+  const hidden = { kind: 'hidden', guessed: false };
+  const guess = { kind: 'hidden', guessed: true };
+  const look = async (path: string, ...configs: ModFile[]) =>
+    (await check(file('a/mod.package', pack({ mod: EN })), file(path, pack({ mod: VI })), ...configs)).findings.map((finding) => ({
+      kind: finding.kind,
+      guessed: 'guessed' in finding && finding.guessed,
+    }));
 
-  assert.deepEqual(await hidden(), [unsure]);
-  assert.deepEqual(await hidden(config(...general)), [unsure]);
-  const raised = config(...general, '', 'Priority 600', 'PackedFile Overrides\\*.package', 'PackedFile "overrides\\*\\*.package"');
-  assert.deepEqual(await hidden(raised), []);
-  assert.deepEqual(await hidden(config(...general, 'Priority 600', 'PackedFile Overrides/*.package')), [unsure], 'the line covers no deeper folder');
-  assert.deepEqual(await hidden(config('Priority 400', 'PackedFile Overrides/*/*.package', ...general)), [unsure], 'the highest line counts');
-  assert.deepEqual(await hidden(Object.assign(config(...general), { read: () => Promise.reject(new Error('locked')) })), [unsure], 'an unreadable file');
+  assert.deepEqual(await look('Overrides/vi.package'), [hidden]);
+  const unreadable = Object.assign(config(...general), { read: () => Promise.reject(new Error('locked')) });
+  const cases: [string, string, ModFile, object[]][] = [
+    ['the file the game writes', 'Overrides/vi.package', config(...general), [hidden]],
+    ['lines for the folder', 'Overrides/vi.package', config(...general, '', ...raised), []],
+    ['lines for the folder below it', 'Overrides/b/vi.package', config('# mine', ...general, ...raised), []],
+    ['lines for other files', 'Overrides/vi.package', config(...general, ...raised, 'PackedFile */Delta/tmscenario1.tmdelta', 'PackedFile Data/*Strings.tmcatalog'), []],
+    ['old line ends', 'Overrides/vi.package', file('Resource.cfg', new TextEncoder().encode([...general, ...raised].join('\r'))), []],
+    ['no line for that depth', 'Overrides/b/vi.package', config(...general, ...raised.slice(0, 2)), [guess]],
+    ['the highest line counts', 'Overrides/vi.package', config(...general, 'Priority 400', ...raised.slice(1)), [hidden]],
+    ['a name that only ends alike', 'my Overrides/vi.package', config(...general, ...raised), [hidden]],
+    ['a dot is a dot', 'OverridesX1/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides.1/*.package'), [hidden]],
+    ['below zero', 'z/vi.package', config('Priority -50', 'PackedFile z/*.package', 'Priority -100', 'PackedFile a/*.package'), []],
+    ['a backup has its own', 'Overrides/vi.package', Object.assign(config(...general, ...raised), { path: 'Mods/old/Mods/Resource.cfg' }), [hidden]],
+    // Nothing is certain between two folders, the names still are inside one.
+    ['cannot be read', 'Overrides/vi.package', unreadable, [guess]],
+    ['cannot be read, one folder', 'a/vi.package', unreadable, [hidden]],
+    ['a line with a comment', 'Overrides/vi.package', config(...general, 'Priority 600', 'PackedFile Overrides\\*.package # mine'), [guess]],
+    ['another encoding', 'Overrides/vi.package', file('Resource.cfg', new Uint8Array(Buffer.from([...general, ...raised].join('\n'), 'utf16le'))), [guess]],
+    ['a slow pattern', 'Overrides/vi.package', config(...general, 'PackedFile *m*m*m*m*m*mX.package'), [guess]],
+    ['far too large', 'Overrides/vi.package', config(...general, `#${' '.repeat(20_000)}`), [guess]],
+  ];
+  for (const [name, path, cfg, expected] of cases) assert.deepEqual(await look(path, cfg), expected, name);
+
+  // The game does not load a file that no line covers, so it can neither replace nor hide another one.
+  const deep = file('1/2/3/vi.package', pack({ mod: { ...VI, 4: 'Khu vườn' } }));
+  const { packages, findings } = await check(file('a.package', pack({ mod: VI })), deep, config(...general));
+  assert.deepEqual([packages, findings], [1, []]);
 });
 
 test('an order nobody has seen in the game is called a guess', async () => {

@@ -29,7 +29,7 @@ const MAX_INDEX_FLAGS_BYTES = 16;
 const MAX_UNPACKED_BYTES = 256 * 1024 * 1024;
 const MAX_SAMPLES = 3;
 /** The Resource.cfg of the game is under 200 bytes. */
-const MAX_CONFIG_BYTES = 64 * 1024;
+const MAX_CONFIG_BYTES = 16 * 1024;
 
 export interface ModFile {
   /** With "/" separators, starting at the folder that was picked; a bare file name when files were picked one by one. */
@@ -101,8 +101,8 @@ interface Table {
 
 interface PackageScan {
   file: ModFile;
-  /** see readPriorities */
-  priority: number;
+  /** see readPriorities; undefined when the game's order of folders is unknown */
+  priority?: number;
   tables: Table[];
   /** no resource besides Vietnamese text, so deleting the file loses nothing else */
   onlyVietnamese: boolean;
@@ -163,26 +163,37 @@ function belowMods(path: string): string[] {
 }
 
 /**
- * The priority Mods\Resource.cfg gives to a path; the highest one loads first. The file the game writes has one
- * priority for everything: a folder such as Mods\Overrides is only special once the player adds lines for it.
+ * The priority Mods\Resource.cfg gives to each path, the highest one loads first, or undefined for a file the game does
+ * not load. The file the game writes has one priority for everything: a folder such as Mods\Overrides is only special
+ * once the player adds lines for it. No result when there is a file but it cannot be read or understood.
  */
-async function readPriorities(files: ModFile[], modsFolder: string | undefined): Promise<(path: string) => number> {
+async function readPriorities(files: ModFile[], modsFolder: string | undefined): Promise<((path: string) => number | undefined) | undefined> {
   const config = files.find(({ path }) => belowMods(path).join('/') === 'resource.cfg' && (modsFolder === undefined || path.startsWith(`${modsFolder}/`)));
-  // Without a readable one every package is equal, as in the file the game writes.
-  const bytes = await config?.read(0, Math.min(config.size, MAX_CONFIG_BYTES)).catch(() => undefined);
+  if (!config) return () => 0;
+  if (config.size > MAX_CONFIG_BYTES) return undefined;
+  const bytes = await config.read(0, config.size).catch(() => undefined);
   const rules: { priority: number; pattern: RegExp }[] = [];
   let priority = 0;
-  for (const line of new TextDecoder().decode(bytes).split(/\r?\n/)) {
-    const [, command, value] = /^\s*(Priority|PackedFile)\s+"?(.+?)"?\s*$/i.exec(line) ?? [];
-    if (command?.toLowerCase() === 'priority') priority = Number.parseInt(value, 10) || 0;
-    else if (command) {
-      const pattern = value.toLowerCase().replaceAll('\\', '/').replace(/[.+?^${}()|[\]]/g, '\\$&').replace(/\*+/g, '[^/]*');
-      rules.push({ priority, pattern: new RegExp(`^${pattern}$`) });
+  for (const line of new TextDecoder().decode(bytes).split(/[\r\n]+/)) {
+    const [, command, value] = /^\s*(Priority|PackedFile)\s+(.*)$/i.exec(line) ?? [];
+    if (!command) continue;
+    if (command.toLowerCase() === 'priority') {
+      priority = Number(value);
+      if (!Number.isInteger(priority)) return undefined;
+      continue;
     }
+    const names = value.trim().replace(/^"(.*)"$/, '$1').toLowerCase().split(/[\\/]/);
+    if (/^[\w* ]+\.(?!package$)\w+$/.test(names.at(-1)!)) continue; // the lines for other files, such as *.tmcatalog
+    // More than two stars in one name would make a slow pattern; no real file has them.
+    if (names.some((name) => !name || name.split('*').length > 3) || !names.at(-1)!.endsWith('.package')) return undefined;
+    const pattern = names.map((name) => name.replace(/[.+?^${}()|[\]]/g, '\\$&').replaceAll('*', '[^/]*')).join('/');
+    rules.push({ priority, pattern: new RegExp(`^${pattern}$`) });
   }
+  if (rules.length === 0) return undefined;
   return (path) => {
     const name = belowMods(path).join('/');
-    return Math.max(0, ...rules.flatMap((rule) => (rule.pattern.test(name) ? [rule.priority] : [])));
+    const found = rules.flatMap((rule) => (rule.pattern.test(name) ? [rule.priority] : []));
+    return found.length > 0 ? Math.max(...found) : undefined;
   };
 }
 
@@ -274,7 +285,7 @@ async function readTable(file: ModFile, entry: PackageEntry) {
 const isEnglishTable = (entry: PackageEntry) => entry.type === STBL_TYPE && entry.instanceHigh >>> 24 === 0;
 const tableId = (entry: PackageEntry) => `${entry.group}:${entry.instanceHigh}:${entry.instanceLow}`;
 
-async function scanPackage(file: ModFile, fileIndex: number, priority: number, signal?: AbortSignal): Promise<PackageScan> {
+async function scanPackage(file: ModFile, fileIndex: number, priority: number | undefined, signal?: AbortSignal): Promise<PackageScan> {
   const scan: PackageScan = { file, priority, tables: [], onlyVietnamese: true, vietnameseKeys: 0 };
   const unsure: Table[] = [];
   let unpacked = 0;
@@ -378,11 +389,13 @@ export async function checkMods(files: ModFile[], { signal, onProgress }: CheckO
   const packages = files
     // "._name" files are leftovers of macOS zips.
     .filter(({ path }) => /(^|\/)(?!\._)[^/]*\.package$/i.test(path) && (modsFolder === undefined || path.startsWith(`${modsFolder}/`)))
-    .sort((a, b) => priorityOf(b.path) - priorityOf(a.path) || compareLoadOrder(a.path, b.path));
+    .map((file) => ({ file, priority: priorityOf?.(file.path) }))
+    .filter(({ priority }) => !priorityOf || priority !== undefined)
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareLoadOrder(a.file.path, b.file.path));
   const scans: PackageScan[] = new Array(packages.length);
   let done = 0;
-  await forEachFile(packages, signal, async (file, index) => {
-    scans[index] = await scanPackage(file, index, priorityOf(file.path), signal);
+  await forEachFile(packages, signal, async ({ file, priority }, index) => {
+    scans[index] = await scanPackage(file, index, priority, signal);
     done += 1;
     onProgress?.('read', done, packages.length);
   });
@@ -585,7 +598,10 @@ interface Overlap {
   samples: Sample[];
 }
 
-const isKnownBetween = (a: PackageScan, b: PackageScan) => a.priority !== b.priority || isOrderKnown(a.file.path, b.file.path);
+/** Files of one folder share every priority a player would write, so their names decide even when it is unknown. */
+const isKnownBetween = (a: PackageScan, b: PackageScan) =>
+  a.priority !== b.priority || (isOrderKnown(a.file.path, b.file.path) && (a.priority !== undefined || folderOf(a) === folderOf(b)));
+const folderOf = ({ file }: PackageScan) => file.path.slice(0, file.path.lastIndexOf('/') + 1);
 
 /** Scans are in load order, so the lower file number loads first. */
 const surelyBefore = (scans: PackageScan[], a: Table, b: Table) => a.file < b.file && isKnownBetween(scans[a.file], scans[b.file]);

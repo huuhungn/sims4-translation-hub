@@ -98,14 +98,14 @@ test('a tiny table follows the rest of its file', async () => {
   assert.deepEqual(kinds(report.findings), [], 'a.package loads first');
 });
 
-test('Overrides loads first, then folders and files by name', () => {
+test('folders and files load by name', () => {
   const sorted = [
     'Mods/zoo/a.package', 'Mods/Alpha/mod.package', 'Mods/Alpha/!mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/Overrides/z.package',
   ].sort(compareLoadOrder);
   assert.deepEqual(sorted, [
-    'Mods/Overrides/z.package', 'Mods/Alpha/!mod.package', 'Mods/Alpha/mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/zoo/a.package',
+    'Mods/Alpha/!mod.package', 'Mods/Alpha/mod.package', 'Mods/Alpha Two/a.package', 'Mods/beta.package', 'Mods/Overrides/z.package', 'Mods/zoo/a.package',
   ]);
-  assert.ok(compareLoadOrder('The Sims 4/Mods/Overrides/z.package', 'The Sims 4/Mods/a.package') < 0, 'a parent of Mods was picked');
+  assert.ok(compareLoadOrder('The Sims 4/Mods/a.package', 'The Sims 4/Mods/Overrides/z.package') < 0, 'a parent of Mods was picked');
   assert.ok(compareLoadOrder('!z.package', 'a.package') < 0, 'files picked one by one');
 });
 
@@ -117,14 +117,30 @@ test('a translation that loads after the original mod is hidden', async () => {
     kind: 'hidden', severity: 'error', file: 'Mods/b/!mod.vi.package', other: 'Mods/a/mod.package', keys: 3, droppable: ['Mods/b/!mod.vi.package'],
     samples: [1, 2, 3].map((key) => ({ key, text: VI[key], otherText: EN[key] })),
   }]);
-  for (const path of ['a/!mod.vi.package', 'Overrides/mod.vi.package']) {
-    assert.deepEqual((await check(file('a/mod.package', mod), file(path, vi))).findings, [], path);
-  }
+  assert.deepEqual((await check(file('a/mod.package', mod), file('a/!mod.vi.package', vi))).findings, []);
+});
+
+test('a folder loads before the others only when Resource.cfg says so', async () => {
+  const mods = [file('a/mod.package', pack({ mod: EN })), file('Overrides/b/mod.vi.package', pack({ mod: VI }))];
+  const config = (...lines: string[]) => file('Resource.cfg', new TextEncoder().encode(lines.join('\r\n')));
+  // What the game writes: one priority for every folder.
+  const general = ['Priority 500', 'PackedFile *.package', 'PackedFile */*.package', 'PackedFile */*/*.package'];
+  const unsure = { kind: 'hidden', guessed: true };
+  const hidden = async (...files: ModFile[]) =>
+    (await check(...mods, ...files)).findings.map((finding) => ({ kind: finding.kind, guessed: 'guessed' in finding && finding.guessed }));
+
+  assert.deepEqual(await hidden(), [unsure]);
+  assert.deepEqual(await hidden(config(...general)), [unsure]);
+  const raised = config(...general, '', 'Priority 600', 'PackedFile Overrides\\*.package', 'PackedFile "overrides\\*\\*.package"');
+  assert.deepEqual(await hidden(raised), []);
+  assert.deepEqual(await hidden(config(...general, 'Priority 600', 'PackedFile Overrides/*.package')), [unsure], 'the line covers no deeper folder');
+  assert.deepEqual(await hidden(config('Priority 400', 'PackedFile Overrides/*/*.package', ...general)), [unsure], 'the highest line counts');
+  assert.deepEqual(await hidden(Object.assign(config(...general), { read: () => Promise.reject(new Error('locked')) })), [unsure], 'an unreadable file');
 });
 
 test('an order nobody has seen in the game is called a guess', async () => {
   for (const [a, b, known] of [
-    ['a/x', 'b/x', true], ['!x', 'x', true], ['mod', 'mod_vi', true], ['mod', 'mod 2', true], ['Overrides/a/b/x', 'x', true], ['A/x', 'a/x', true],
+    ['a/x', 'b/x', true], ['!x', 'x', true], ['mod', 'mod_vi', true], ['mod', 'mod 2', true], ['A/x', 'a/x', true],
     ['x', 'a/x', false], ['a/b/x', 'a/x', false], ['_x', 'x', false], ['[me] x', 'x', false], ['a_x', 'abx', false], ['mod/x', 'mod 2/x', false],
   ] as const) {
     for (const [left, right] of [[a, b], [b, a]]) assert.equal(isOrderKnown(`Mods/${left}.package`, `Mods/${right}.package`), known, `${left} and ${right}`);
@@ -172,7 +188,7 @@ test('cards about the same files agree and a badly merged file does not stop the
   assert.equal((await check(file('a.package', rawPackage([table(1, VI)])), file('food/mod.package', both))).packages, 2);
 
   const vi = pack({ mod: VI });
-  const cards = (await check(file('Overrides/b.package', pack({ mod: { 1: VI[1], 2: VI[2] } })), file('a/v.package', vi), file('a/w.package', vi))).findings;
+  const cards = (await check(file('!/b.package', pack({ mod: { 1: VI[1], 2: VI[2] } })), file('a/v.package', vi), file('a/w.package', vi))).findings;
   const gone = cards.flatMap((finding) => (finding.kind === 'duplicate' ? [finding.file] : []));
   assert.ok(gone.length > 0);
   for (const finding of cards) if (finding.kind === 'overlap') assert.ok(!gone.includes(finding.file) && !gone.includes(finding.other));

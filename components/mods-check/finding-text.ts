@@ -57,7 +57,7 @@ export function describeFinding(finding: Finding): FindingText {
       return {
         title: 'Bản dịch thiếu câu',
         what: `Tệp tiếng Việt thay cả bảng chữ của mod nhưng thiếu ${count(finding.keys)} câu, nên các câu đó ${finding.guessed ? 'có thể ' : ''}bị trống trong game.`,
-        fix: `Tìm bản dịch khớp với phiên bản mod đang dùng. ${finding.guessed ? '' : finding.droppable.length > 0 ? 'Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods.' : 'Đừng xóa tệp tiếng Việt này, vì trong đó còn nội dung khác.'}`.trim(),
+        fix: `Tìm bản dịch khớp với phiên bản mod đang dùng. ${finding.guessed ? '' : finding.droppable.length > 0 ? 'Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods, mod sẽ trở lại tiếng Anh.' : 'Đừng xóa tệp tiếng Việt này, vì trong đó còn nội dung khác.'}`.trim(),
         fileLabel: 'Tệp tiếng Việt',
         otherLabel: 'Mod gốc',
       };

@@ -498,20 +498,25 @@ function findProblems(scans: PackageScan[]): Finding[] {
   // A key the winning table lacks still shows when another loaded table has it.
   const wanted = new Set(replaced.flatMap(({ keys }) => keys));
   const shown = new Map<number, Set<string>>();
+  // The same for tables that only a guess places behind another copy of theirs.
+  const maybeShown = new Map<number, Set<string>>();
   if (wanted.size > 0) {
-    for (const [winner] of groups.values()) {
-      for (const key of winner.keys) {
-        if (wanted.has(key) && (!winner.vietnamese || winner.strings.get(key)!.trim())) {
-          shown.set(key, (shown.get(key) ?? new Set()).add(winner.id));
+    for (const group of groups.values()) {
+      for (const [i, table] of group.entries()) {
+        if (i > 0 && group.some((other) => isSurelyBefore(other, table))) continue;
+        const ids = i === 0 ? shown : maybeShown;
+        for (const key of table.keys) {
+          if (wanted.has(key) && (!table.vietnamese || table.strings.get(key)!.trim())) ids.set(key, (ids.get(key) ?? new Set()).add(table.id));
         }
       }
     }
   }
+  const isElsewhere = (ids: Map<number, Set<string>>, key: number, table: Table) => [...(ids.get(key) ?? [])].some((id) => id !== table.id);
   for (const { winner, loser, keys, guessed } of replaced) {
     for (const key of keys) {
-      if ([...(shown.get(key) ?? [])].some((id) => id !== winner.id)) continue;
+      if (isElsewhere(shown, key, winner)) continue;
       if (loser.vietnamese) overlapOf(winner, loser).lost += 1;
-      else report('missing', winner, loser, guessed, { key, text: loser.strings.get(key)! });
+      else report('missing', winner, loser, guessed || isElsewhere(maybeShown, key, winner), { key, text: loser.strings.get(key)! });
     }
   }
 

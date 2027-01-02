@@ -197,7 +197,7 @@ function Results({ report, loose }: { report: ModsReport; loose: boolean }) {
           {!report.modsFolder && report.packages > 0 && (
             <p className="mt-1 text-sm font-semibold text-amber-800">
               {loose
-                ? 'Bạn chọn từng tệp nên trang không biết thư mục chứa chúng. Tệp nào được game ưu tiên chỉ tính theo tên tệp.'
+                ? 'Bạn chọn từng tệp nên trang không biết thư mục chứa chúng. Tệp nào được game ưu tiên chỉ tính theo tên tệp, còn mod gốc hay bản dịch bạn chưa chọn thì không được xét.'
                 : 'Thư mục này không phải Mods, nên kết quả có thể thiếu: mod gốc hay bản dịch khác nằm ngoài thư mục này không được xét. Hãy chọn cả thư mục Mods.'}
             </p>
           )}

@@ -167,6 +167,25 @@ test('a copy is not called spare when only a guess says the other one shows', as
   assert.equal(partial.findings.some((finding) => 'droppable' in finding && finding.kind !== 'missing' && finding.droppable.includes('Mods/m.package')), false, 'a third translation would take over');
 });
 
+test('cards about the same files agree and a badly merged file does not stop the check', async () => {
+  const both = rawPackage([table(1, { ...EN, 4: 'New line', 5: 'Newer line' }), table(1, VI)]);
+  assert.equal((await check(file('a.package', rawPackage([table(1, VI)])), file('food/mod.package', both))).packages, 2);
+
+  const vi = pack({ mod: VI });
+  const cards = (await check(file('Overrides/b.package', pack({ mod: { 1: VI[1], 2: VI[2] } })), file('a/v.package', vi), file('a/w.package', vi))).findings;
+  const gone = cards.flatMap((finding) => (finding.kind === 'duplicate' ? [finding.file] : []));
+  assert.ok(gone.length > 0);
+  for (const finding of cards) if (finding.kind === 'overlap') assert.ok(!gone.includes(finding.file) && !gone.includes(finding.other));
+
+  // z.package holds text 5 only in the table that !m.package replaces.
+  const [one, two] = [{ 1: VI[1], 2: VI[2] }, { 5: 'Vườn cũ' }];
+  const { findings } = await check(
+    file('!m.package', rawPackage([table(1, one), TUNING])), file('a.package', rawPackage([table(1, one), table(2, two)])),
+    file('z.package', rawPackage([table(1, { ...one, ...two }), table(2, { 9: 'Nhà cửa' })])),
+  );
+  assert.equal(findings.some((finding) => finding.kind === 'duplicate' && finding.file === 'Mods/a.package'), false);
+});
+
 test('keys the translation lacks are blank unless another loaded table has them', async () => {
   const mod = file('mod.package', pack({ mod: { ...EN, 4: 'New line', 5: 'Newer line', 6: ' ' } }));
   const vi = file('!mod.vi.package', pack({ mod: VI }));

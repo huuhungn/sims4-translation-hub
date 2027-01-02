@@ -480,7 +480,8 @@ function findProblems(scans: PackageScan[]): Finding[] {
     if (!translations.some((table) => originals.every((original) => isSurelyBefore(table, original)))) {
       for (const table of possible.length > 0 ? possible : translations) {
         const hider = originals.find((original) => isSurelyBefore(original, table));
-        const original = hider ?? originals.find((other) => isGuess(other, table))!;
+        const original = hider ?? originals.find((other) => isGuess(other, table));
+        if (!original) continue; // a badly merged file holds both versions of the table
         for (const [key, text] of table.strings) {
           const otherText = original.strings.get(key);
           if (text.trim() && text !== otherText) report('hidden', table, original, !hider, { key, text, otherText });
@@ -526,9 +527,9 @@ function findProblems(scans: PackageScan[]): Finding[] {
   }
 
   const overlapFindings = [...overlaps.values()].map((overlap) => overlapFinding(overlap, groups, scans));
-  // Of three equal files one card per file to remove is enough, each naming a file that stays.
+  // One card per file to remove is enough, naming a file that stays; other cards about that file would contradict it.
   const removable = new Set(overlapFindings.flatMap(({ kind, file }) => (kind === 'duplicate' ? [file] : [])));
-  return findings.concat([...pairs.values()], overlapFindings.filter((finding) => finding.kind !== 'duplicate' || !removable.has(finding.other))).sort(
+  return findings.concat([...pairs.values()], overlapFindings.filter(({ kind, file, other }) => !removable.has(other) && (kind === 'duplicate' || !removable.has(file)))).sort(
     (a, b) =>
       SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
       KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) ||
@@ -579,5 +580,8 @@ function keepsTranslation(group: Table[], table: Table, kept: PackageScan, scans
   const rivals = group.filter((item) => item.file !== table.file && !kept.tables.includes(item));
   const isHidden = rivals.some((rival) => surelyBefore(scans, rival, table));
   // Only a copy of the very same table can take over, and when `table` may be the one that shows it must surely come next.
-  return group.some((item) => kept.tables.includes(item) && (isHidden || rivals.every((rival) => surelyBefore(scans, item, rival))));
+  const takesOver = (item: Table) =>
+    rivals.every((rival) => surelyBefore(scans, item, rival)) &&
+    [...table.strings].every(([key, text]) => !text.trim() || item.strings.get(key)?.trim());
+  return group.some((item) => kept.tables.includes(item) && (isHidden || takesOver(item)));
 }

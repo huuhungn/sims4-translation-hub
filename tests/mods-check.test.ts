@@ -196,6 +196,18 @@ test('keys the translation lacks are blank unless another loaded table has them'
   }]);
 });
 
+test('a blank line is only a guess when another table that may load has the text', async () => {
+  const mod = file('mod.package', pack({ mod: { ...EN, 4: 'New line' } }));
+  const vi = file('!vi.package', pack({ mod: VI }));
+  const other = file('a.package', pack({ extra: { 9: 'Other' } }));
+  const missing = async (path: string) =>
+    (await check(vi, mod, other, file(path, pack({ extra: { 4: 'New line', 9: 'Other' } })))).findings.map((finding) => [finding.kind, finding.severity, describeFinding(finding).fix]);
+  assert.deepEqual(await missing('zoo/old.package'), [['missing', 'warning', 'Tìm bản dịch khớp với phiên bản mod đang dùng.']], 'unknown whether a.package or zoo/old.package loads first');
+  const [[kind, severity, fix]] = await missing('b.package');
+  assert.deepEqual([kind, severity], ['missing', 'error'], 'a.package surely replaces the table with the text');
+  assert.match(fix, /tạm bỏ tệp tiếng Việt này ra khỏi Mods, mod sẽ trở lại tiếng Anh/);
+});
+
 test('the same key in a different table of the original is uncertain', async () => {
   const { findings } = await check(file('mod.package', pack({ mod: { ...EN, 3: VI[3] } })), file('vi.package', pack({ other: VI })));
   assert.deepEqual(findings, [{

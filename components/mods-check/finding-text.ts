@@ -57,7 +57,7 @@ export function describeFinding(finding: Finding): FindingText {
       return {
         title: 'Bản dịch thiếu câu',
         what: `Tệp tiếng Việt thay cả bảng chữ của mod nhưng thiếu ${count(finding.keys)} câu, nên các câu đó ${finding.guessed ? 'có thể ' : ''}bị trống trong game.`,
-        fix: `Tìm bản dịch khớp với phiên bản mod đang dùng. ${finding.droppable.length > 0 ? 'Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods.' : 'Đừng xóa tệp tiếng Việt này, vì trong đó còn nội dung khác.'}`,
+        fix: `Tìm bản dịch khớp với phiên bản mod đang dùng. ${finding.guessed ? '' : finding.droppable.length > 0 ? 'Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods.' : 'Đừng xóa tệp tiếng Việt này, vì trong đó còn nội dung khác.'}`.trim(),
         fileLabel: 'Tệp tiếng Việt',
         otherLabel: 'Mod gốc',
       };
@@ -102,7 +102,7 @@ function overlapFix({ droppable, file, winner }: Finding & { kind: 'overlap' | '
     const [spare, kept] = droppable[0] === file ? ['Tệp 1', 'Tệp 2'] : ['Tệp 2', 'Tệp 1'];
     return `Nếu muốn dùng câu chữ của ${kept}, bỏ ${spare} ra khỏi Mods. Đừng xóa ${kept}, vì làm vậy có thể mất bản dịch đang hiện hoặc nội dung khác.`;
   }
-  const keepBoth = 'Đừng xóa tệp nào, vì mỗi tệp còn nội dung riêng.';
+  const keepBoth = 'Đừng xóa tệp nào, vì bỏ tệp nào cũng có thể làm mất bản dịch đang hiện hoặc nội dung riêng.';
   return winner
     ? `${keepBoth} Muốn ưu tiên tệp nào thì để hai tệp cùng thư mục rồi thêm dấu ! vào đầu tên tệp đó (nhiều dấu ! hơn tệp kia).`
     : `${keepBoth} Nếu chữ hiện ra vẫn đúng ý thì không cần làm gì.`;

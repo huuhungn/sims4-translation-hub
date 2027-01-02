@@ -52,7 +52,7 @@ interface PairFinding {
   samples: Sample[];
   /** the files of the pair that hold nothing else the player would miss once they are gone */
   droppable: string[];
-  /** which of the two loads first is a guess, see isOrderKnown */
+  /** which file the game takes the table from is a guess, see isOrderKnown */
   guessed?: true;
 }
 
@@ -176,8 +176,9 @@ const isOverride = (names: string[]) => names.length > 1 && names[0] === 'overri
 
 /**
  * Whether the order of two packages was seen in the game.
- * shortcut: files at different depths, and "_" or a bracket against a letter (it depends on whether the game compares
- * in lower or upper case), are not tested; drop a case here once someone tests it in the game.
+ * shortcut: files at different depths, folders like "mod" and "mod 2" (it depends on whether the game compares whole
+ * paths), and "_" or a bracket against a letter (lower or upper case) are not tested; drop a case here once someone
+ * tests it in the game.
  */
 export function isOrderKnown(a: string, b: string): boolean {
   const [left, right] = [belowMods(a), belowMods(b)];
@@ -187,7 +188,9 @@ export function isOrderKnown(a: string, b: string): boolean {
   if (level < 0) return true;
   const [name, other] = [left[level], right[level]];
   const at = name.split('').findIndex((char, i) => char !== other[i]);
-  const chars = at < 0 ? '' : name[at] + (other[at] ?? '');
+  const isPrefix = at < 0 || other[at] === undefined;
+  if (isPrefix) return level === left.length - 1;
+  const chars = name[at] + other[at];
   return !(/[[-`]/.test(chars) && /[a-z]/.test(chars));
 }
 
@@ -405,17 +408,16 @@ function findProblems(scans: PackageScan[]): Finding[] {
   const isGuess = (a: Table, b: Table) => !isOrderKnown(pathOf(a), pathOf(b));
 
   const pairs = new Map<string, PairFinding & { kind: 'hidden' | 'missing' | 'uncertain' }>();
-  const report = (kind: 'hidden' | 'missing' | 'uncertain', file: Table, other: Table, sample: Sample) => {
-    const id = `${kind}:${file.file}:${other.file}`;
+  const report = (kind: 'hidden' | 'missing' | 'uncertain', file: Table, other: Table, guessed: boolean, sample: Sample) => {
+    const id = `${kind}:${file.file}:${other.file}:${guessed}`;
     let finding = pairs.get(id);
     if (!finding) {
       const scan = scans[file.file];
       // Nothing but the translation of this one mod.
       const isSpare = scan.onlyVietnamese && scan.tables.every(({ id }) => groups.get(id)!.some((table) => table.file === other.file));
       const droppable = isSpare ? [pathOf(file)] : [];
-      const guessed = kind !== 'uncertain' && isGuess(file, other);
       const severity = kind === 'uncertain' || guessed ? 'warning' : 'error';
-      finding = { kind, severity, file: pathOf(file), other: pathOf(other), droppable, keys: 0, samples: [], ...(guessed && { guessed }) };
+      finding = { kind, severity, file: pathOf(file), other: pathOf(other), droppable, keys: 0, samples: [], ...(guessed && { guessed: true }) };
       pairs.set(id, finding);
     }
     addSample(finding, sample);
@@ -457,51 +459,58 @@ function findProblems(scans: PackageScan[]): Finding[] {
     }
   }
 
-  const reportHidden = (table: Table, original: Table) => {
-    for (const [key, text] of table.strings) {
-      const otherText = original.strings.get(key);
-      if (text.trim() && text !== otherText) report('hidden', table, original, { key, text, otherText });
-    }
-  };
-  const replaced: { winner: Table; loser: Table; keys: number[] }[] = [];
+  const isSurelyBefore = (a: Table, b: Table) => surelyBefore(scans, a, b);
+  const replaced: { winner: Table; loser: Table; keys: number[]; guessed: boolean }[] = [];
   for (const [winner, ...losers] of groups.values()) {
     const others = losers.filter((table) => table.file !== winner.file);
     const copies = others.filter((table) => table.vietnamese);
+    const guessed = others.some((table) => isGuess(winner, table));
     for (const [i, table] of copies.entries()) {
       for (const earlier of [winner, ...copies.slice(0, i)]) {
         if (!earlier.vietnamese || earlier.file === table.file) continue;
         const overlap = overlapOf(earlier, table);
         overlap.winner = pathOf(winner);
-        if (isGuess(winner, earlier) || isGuess(winner, table)) overlap.guessed = true;
+        if (guessed) overlap.guessed = true;
       }
     }
-    if (!winner.vietnamese) {
-      for (const table of copies) reportHidden(table, winner);
-      continue;
+    const translations = winner.vietnamese ? [winner, ...copies] : copies;
+    const originals = [winner, ...others].filter((table) => !table.vietnamese);
+    // The translations the game may be using: nothing surely loads before them.
+    const possible = translations.filter((table) => ![winner, ...others].some((other) => isSurelyBefore(other, table)));
+    if (!translations.some((table) => originals.every((original) => isSurelyBefore(table, original)))) {
+      for (const table of possible.length > 0 ? possible : translations) {
+        const hider = originals.find((original) => isSurelyBefore(original, table));
+        const original = hider ?? originals.find((other) => isGuess(other, table))!;
+        for (const [key, text] of table.strings) {
+          const otherText = original.strings.get(key);
+          if (text.trim() && text !== otherText) report('hidden', table, original, !hider, { key, text, otherText });
+        }
+      }
     }
-    const rival = others.find((table) => !table.vietnamese && isGuess(winner, table));
-    if (rival && !copies.some((table) => surelyBefore(scans, table, rival))) reportHidden(winner, rival);
-    const original = others.find((table) => !table.vietnamese); // later originals would not load anyway
-    for (const loser of original ? [original, ...copies] : copies) {
-      const keys = [...loser.strings].flatMap(([key, text]) => (text.trim() && !winner.strings.get(key)?.trim() ? [key] : []));
-      replaced.push({ winner, loser, keys });
+    if (possible.length === 0) continue;
+    // Later originals would not load anyway.
+    for (const loser of [...originals.slice(0, 1), ...(winner.vietnamese ? copies : [])]) {
+      const keys = [...loser.strings].flatMap(([key, text]) => (text.trim() && !possible[0].strings.get(key)?.trim() ? [key] : []));
+      replaced.push({ winner: possible[0], loser, keys, guessed });
     }
   }
   // A key the winning table lacks still shows when another loaded table has it.
   const wanted = new Set(replaced.flatMap(({ keys }) => keys));
-  const shown = new Set<number>();
+  const shown = new Map<number, Set<string>>();
   if (wanted.size > 0) {
     for (const [winner] of groups.values()) {
       for (const key of winner.keys) {
-        if (wanted.has(key) && (!winner.vietnamese || winner.strings.get(key)!.trim())) shown.add(key);
+        if (wanted.has(key) && (!winner.vietnamese || winner.strings.get(key)!.trim())) {
+          shown.set(key, (shown.get(key) ?? new Set()).add(winner.id));
+        }
       }
     }
   }
-  for (const { winner, loser, keys } of replaced) {
+  for (const { winner, loser, keys, guessed } of replaced) {
     for (const key of keys) {
-      if (shown.has(key)) continue;
+      if ([...(shown.get(key) ?? [])].some((id) => id !== winner.id)) continue;
       if (loser.vietnamese) overlapOf(winner, loser).lost += 1;
-      else report('missing', winner, loser, { key, text: loser.strings.get(key)! });
+      else report('missing', winner, loser, guessed, { key, text: loser.strings.get(key)! });
     }
   }
 
@@ -511,7 +520,7 @@ function findProblems(scans: PackageScan[]): Finding[] {
       for (const table of owners.get(key) ?? []) {
         const text = table.strings.get(key)!;
         if (table.file === original.file || !isLoaded(table) || text === otherText) continue;
-        if (text.trim() && otherText.trim()) report('uncertain', table, original, { key, text, otherText });
+        if (text.trim() && otherText.trim()) report('uncertain', table, original, false, { key, text, otherText });
       }
     }
   }
@@ -567,8 +576,8 @@ function overlapFinding({ first, second, ...overlap }: Overlap, groups: Map<stri
 
 /** Whether `kept` covers the same original text once the file of `table` is deleted. */
 function keepsTranslation(group: Table[], table: Table, kept: PackageScan, scans: PackageScan[]): boolean {
-  const originals = group.filter((item) => !item.vietnamese);
-  const isHidden = originals.some((original) => surelyBefore(scans, original, table));
-  // Only a copy of the very same table can replace the original, and one that may load before it must surely stay before it.
-  return group.some((item) => kept.tables.includes(item) && (isHidden || originals.every((original) => surelyBefore(scans, item, original))));
+  const rivals = group.filter((item) => item.file !== table.file && !kept.tables.includes(item));
+  const isHidden = rivals.some((rival) => surelyBefore(scans, rival, table));
+  // Only a copy of the very same table can take over, and when `table` may be the one that shows it must surely come next.
+  return group.some((item) => kept.tables.includes(item) && (isHidden || rivals.every((rival) => surelyBefore(scans, item, rival))));
 }

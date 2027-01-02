@@ -28,6 +28,8 @@ const BROKEN = {
   },
 };
 
+const HIDDEN_FIX = 'tệp tiếng Việt cùng thư mục với mod gốc và thêm dấu ! vào đầu tên tệp (nhiều dấu ! hơn tên tệp của mod gốc), hoặc chuyển tệp vào Mods\\Overrides.';
+
 const count = (value: number) => value.toLocaleString('vi-VN');
 
 export function describeFinding(finding: Finding): FindingText {
@@ -35,17 +37,26 @@ export function describeFinding(finding: Finding): FindingText {
     case 'broken':
       return { ...BROKEN[finding.reason], fileLabel: 'Tệp', otherLabel: '' };
     case 'hidden':
+      if (finding.guessed) {
+        return {
+          title: 'Bản dịch có thể không hiện',
+          what: `Mod gốc cũng có bảng chữ này. Với tên và chỗ để hai tệp như hiện giờ, chưa rõ game dùng bản nào, nên ${count(finding.keys)} câu tiếng Việt có thể không hiện.`,
+          fix: `Nếu vào game đã thấy tiếng Việt thì không cần làm gì. Nếu chưa, để ${HIDDEN_FIX}`,
+          fileLabel: 'Tệp tiếng Việt',
+          otherLabel: 'Mod gốc',
+        };
+      }
       return {
         title: 'Bản dịch không hiện',
         what: `Game dùng bảng chữ của mod gốc, nên ${count(finding.keys)} câu tiếng Việt trong tệp này không hiện.`,
-        fix: 'Để tệp tiếng Việt cùng thư mục với mod gốc và thêm dấu ! vào đầu tên tệp (nhiều dấu ! hơn tên tệp của mod gốc), hoặc chuyển tệp vào Mods\\Overrides.',
+        fix: `Để ${HIDDEN_FIX}`,
         fileLabel: 'Tệp tiếng Việt',
         otherLabel: 'Mod gốc',
       };
     case 'missing':
       return {
         title: 'Bản dịch thiếu câu',
-        what: `Tệp tiếng Việt thay cả bảng chữ của mod nhưng thiếu ${count(finding.keys)} câu, nên các câu đó bị trống trong game.`,
+        what: `Tệp tiếng Việt thay cả bảng chữ của mod nhưng thiếu ${count(finding.keys)} câu, nên các câu đó ${finding.guessed ? 'có thể ' : ''}bị trống trong game.`,
         fix: `Tìm bản dịch khớp với phiên bản mod đang dùng. ${finding.droppable.length > 0 ? 'Nếu chưa có, tạm bỏ tệp tiếng Việt này ra khỏi Mods.' : 'Đừng xóa tệp tiếng Việt này, vì trong đó còn nội dung khác.'}`,
         fileLabel: 'Tệp tiếng Việt',
         otherLabel: 'Mod gốc',
@@ -72,7 +83,7 @@ export function describeFinding(finding: Finding): FindingText {
           ? 'Hai tệp dùng chung một bảng chữ nhưng không có câu nào chung.'
           : `Hai tệp có chung ${count(finding.keys)} câu, ${finding.different > 0 ? `trong đó ${count(finding.different)} câu khác chữ` : 'chữ giống hệt nhau'}.`;
       const shownText = finding.winner
-        ? `Với bảng chữ trùng nhau, game chỉ dùng bản trong ${finding.winner}.`
+        ? `Với bảng chữ trùng nhau, game ${finding.guessed ? 'có lẽ ' : ''}chỉ dùng bản trong ${finding.winner}.`
         : finding.different > 0 && 'Các câu này nằm trong hai bảng chữ khác nhau, nên game hiện câu nào là may rủi.';
       return {
         title: 'Hai bản dịch chồng nhau',
@@ -97,6 +108,6 @@ function overlapFix({ droppable, file, winner }: Finding & { kind: 'overlap' | '
     : `${keepBoth} Nếu chữ hiện ra vẫn đúng ý thì không cần làm gì.`;
 }
 
-function lostText({ lost }: { lost: number }) {
-  return lost > 0 && `${count(lost)} câu chỉ có trong bảng chữ bị thay, nên đang bị trống trong game.`;
+function lostText({ lost, guessed }: { lost: number; guessed?: true }) {
+  return lost > 0 && `${count(lost)} câu chỉ có trong bảng chữ bị thay, nên ${guessed ? 'có thể ' : ''}đang bị trống trong game.`;
 }
